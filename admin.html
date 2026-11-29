@@ -448,6 +448,15 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
       <div class="field"><label>RENEW AMOUNT TEXT (e.g. 500 BDT)</label><input id="renewAmount" placeholder="500 BDT"></div>
      </div>
 
+     <div class="subhead">Home Page Image Banner</div>
+     <div class="notice">Add a public HTTPS image URL. The banner appears above the scrolling headline in a fixed 16:9 frame.</div>
+     <div class="form-grid">
+      <div class="field"><label>BANNER IMAGE URL</label><input id="homeBannerUrl" type="url" placeholder="https://example.com/banner.jpg"></div>
+      <div class="field"><label>SHOW HOME IMAGE BANNER</label><select id="showHomeBanner"><option value="false">Hide</option><option value="true">Show</option></select></div>
+     </div>
+     <div class="subhead">Home Page Theme</div>
+     <div class="field"><label>CHOOSE HOME PAGE THEME</label><select id="homeTheme"><option value="original">Original Dark Blue</option><option value="emerald">Emerald Green</option><option value="purple">Purple Night</option><option value="ocean">Ocean Cyan</option></select></div>
+
      <div class="subhead">Scrolling Headlines</div>
      <div class="field"><label>HOME PAGE SCROLLING HEADLINE</label><input id="homeHeadline" placeholder="Welcome to Answer Site"></div>
      <div class="field"><label>RENEW ACCOUNT SCROLLING HEADLINE</label><input id="renewHeadline" placeholder="Renew your account"></div>
@@ -2160,6 +2169,9 @@ async function loadSettings(){
   $("depositRenewCost").value=homeRates.depositRenewCost.toFixed(2);
   $("homeHeadline").value=d.homeHeadline||"";
   $("renewHeadline").value=d.renewHeadline||"";
+   $("homeBannerUrl").value=d.homeBannerUrl||"";
+   $("showHomeBanner").value=String(d.showHomeBanner===true);
+   $("homeTheme").value=["original","emerald","purple","ocean"].includes(d.homeTheme)?d.homeTheme:"original";
   $("postAnswerHeadline").value=d.postAnswerHeadline||"Post New Answer";
   $("myAnswerHeadline").value=d.myAnswerHeadline||"My Answer";
   $("topUsersHeadline").value=d.topUsersHeadline||"Top Users";
@@ -2210,6 +2222,9 @@ $("saveSettingsBtn").addEventListener("click",async()=>{
   depositRenewCost:Number(depRenewVal.toFixed(2)),
   homeHeadline:$("homeHeadline").value,
   renewHeadline:$("renewHeadline").value,
+   homeBannerUrl:$("homeBannerUrl").value.trim(),
+   showHomeBanner:$("showHomeBanner").value==="true",
+   homeTheme:$("homeTheme").value,
   postAnswerHeadline:$("postAnswerHeadline").value.trim(),
   myAnswerHeadline:$("myAnswerHeadline").value.trim(),
   topUsersHeadline:$("topUsersHeadline").value.trim(),

@@ -119,13 +119,20 @@
         footer{text-align:center;color:#64748b;font-size:10px;padding:15px 12px;border-top:1px solid rgba(56,189,248,.1)}
         @media(max-width:380px){.login-card{padding:25px 18px}.contact-buttons{grid-template-columns:1fr}.brand{font-size:19px}}
         @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
-      </style>
+      
+        .login-reload-btn{width:38px;height:38px;border:1px solid var(--line);border-radius:11px;background:rgba(56,189,248,.1);color:var(--cyan);display:grid;place-items:center;cursor:pointer;transition:transform .25s ease,background .25s ease,box-shadow .25s ease}
+        .login-reload-btn:hover{transform:rotate(35deg);background:var(--blue);color:#fff;box-shadow:0 0 18px rgba(37,99,235,.35)}
+        .topbar{justify-content:space-between}
+        .login-card{animation:loginCardIn .55s cubic-bezier(.2,.7,.2,1) both}
+        @keyframes loginCardIn{from{opacity:0;transform:translateY(14px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+</style>
       <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./app-icon.svg" type="image/svg+xml">
 </head>
     <body>
       <header class="topbar">
         <a class="brand" href="login.html"><i class="fa-solid fa-layer-group"></i><span>ANSWER SITE</span></a>
+        <button type="button" class="login-reload-btn" onclick="window.location.reload()" title="Reload Login Page" aria-label="Reload Login Page"><i class="fa-solid fa-rotate-right"></i></button>
       </header>
 
       <main class="page">

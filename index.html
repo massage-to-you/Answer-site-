@@ -3149,7 +3149,7 @@
       // Keep the original Answer Site home theme; admin appearance presets never alter user Home colors.
     }
 
-    async function applySiteSettings()
+    async function applySiteSettings() {
       try {
         const [homeSnap, gwSnap] = await Promise.all([
           getDoc(doc(db, "siteSettings", "home")),

@@ -106,6 +106,26 @@ td{color:#e2e8f0}
 .kyc-note-card{background:#080e1d;border:1px solid #ffffff16;border-radius:12px;padding:12px;margin-top:10px}
 @media(max-width:900px){.stats{grid-template-columns:repeat(2,1fr)}.form-grid-3{grid-template-columns:1fr}main{padding:14px}}
 @media(max-width:540px){.topbar{padding:8px 10px}.top-brand{font-size:12px}main{padding:10px}.page-head{align-items:flex-start;flex-wrap:wrap}.page-head h1{font-size:18px}.grid2,.form-grid,.form-grid-3,.detail-grid{grid-template-columns:1fr}.stat{padding:10px}.stat-num{font-size:20px}.modal-card{padding:13px}}
+
+/* Premium responsive admin UI */
+.admin-reload-btn i{transition:transform .35s ease}.admin-reload-btn:hover i{transform:rotate(180deg)}
+.section.active{animation:adminSectionIn .32s ease both}
+@keyframes adminSectionIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.panel,.stat,.login-card,.modal-card{transition:border-color .22s ease,box-shadow .22s ease,transform .22s ease}
+.panel:hover,.stat:hover{border-color:#e5a93c38;box-shadow:0 12px 32px #0005}
+.page-head h1{background:linear-gradient(90deg,#fff,#cbd5e1);-webkit-background-clip:text;background-clip:text;color:transparent}
+.table-wrap{border:1px solid #ffffff10;border-radius:11px}
+table{border-collapse:separate;border-spacing:0}
+th{position:sticky;top:0;background:#17233e;z-index:1;letter-spacing:.55px}
+tbody tr{transition:background .18s ease}
+tbody tr:hover{background:#ffffff09}
+td,th{padding:12px 10px}
+.btn{box-shadow:0 5px 14px #0002}
+.btn:hover{transform:translateY(-1px);box-shadow:0 8px 20px #0004}
+.field input,.field select,.field textarea,.search{transition:border-color .2s ease,box-shadow .2s ease,background .2s ease}
+.field input:focus,.field select:focus,.field textarea:focus,.search:focus{background:#0b1428}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+@media(max-width:540px){.admin-reload-btn{padding:9px 10px;font-size:10px}.top-actions{gap:5px}}
 </style>
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="./app-icon.svg" type="image/svg+xml">
@@ -133,6 +153,7 @@ td{color:#e2e8f0}
   </div>
   <div class="top-actions">
    <a href="index.html" class="btn secondary" style="text-decoration:none;"><i class="fa-solid fa-house"></i> Home</a>
+   <button class="btn secondary admin-reload-btn" id="adminReloadBtn" onclick="window.location.reload()" title="Reload Admin Panel"><i class="fa-solid fa-rotate-right"></i> Reload</button>
    <span class="tag">SECURE ADMIN</span>
    <button class="btn secondary" id="logoutBtn">Logout</button>
   </div>
@@ -416,6 +437,27 @@ td{color:#e2e8f0}
       <div class="field"><label>SHOW HOME NOTICE</label><select id="showHomeNotice"><option value="true">Show</option><option value="false">Hide</option></select></div>
       <div class="field"><label>SHOW USER GUIDE</label><select id="showUserGuide"><option value="true">Show</option><option value="false">Hide</option></select></div>
       <div class="field"><label>SHOW WEBSITE RULES</label><select id="showUserRules"><option value="true">Show</option><option value="false">Hide</option></select></div>
+     </div>
+     <div class="divider" style="height:1px;background:var(--line);margin:18px 0"></div>
+     <div class="subhead"><i class="fa-solid fa-layer-group"></i> Home Page Section Control</div>
+     <div class="notice">Show / hide sections, change their order (smaller number appears first), and edit their visible headings. Changes apply live on the Home Page.</div>
+     <div class="table-wrap"><table style="min-width:590px"><thead><tr><th>HOME SECTION</th><th>VISIBILITY</th><th>ORDER</th><th>HEADLINE / LABEL</th></tr></thead><tbody>
+      <tr><td>Balance &amp; Deposit</td><td><select id="layout-wallet-visible"><option value="true">Show</option><option value="false">Hide</option></select></td><td><input id="layout-wallet-order" type="number" min="1" max="99" value="1"></td><td><input id="layout-wallet-title" value="Balance &amp; Deposit"></td></tr>
+      <tr><td>Scrolling Headline</td><td><select id="layout-headline-visible"><option value="true">Show</option><option value="false">Hide</option></select></td><td><input id="layout-headline-order" type="number" min="1" max="99" value="2"></td><td><input id="layout-headline-title" value="Welcome to Answer Site"></td></tr>
+      <tr><td>Notice</td><td><select id="layout-notice-visible"><option value="true">Show</option><option value="false">Hide</option></select></td><td><input id="layout-notice-order" type="number" min="1" max="99" value="3"></td><td><input id="layout-notice-title" value="Notice"></td></tr>
+      <tr><td>User Guide</td><td><select id="layout-guide-visible"><option value="true">Show</option><option value="false">Hide</option></select></td><td><input id="layout-guide-order" type="number" min="1" max="99" value="4"></td><td><input id="layout-guide-title" value="User Guide"></td></tr>
+      <tr><td>Rules</td><td><select id="layout-rules-visible"><option value="true">Show</option><option value="false">Hide</option></select></td><td><input id="layout-rules-order" type="number" min="1" max="99" value="5"></td><td><input id="layout-rules-title" value="Rules"></td></tr>
+      <tr><td>Search Bar</td><td><select id="layout-search-visible"><option value="true">Show</option><option value="false">Hide</option></select></td><td><input id="layout-search-order" type="number" min="1" max="99" value="6"></td><td><input id="layout-search-title" value="Search"></td></tr>
+      <tr><td>Post New Answer</td><td><select id="layout-post-visible"><option value="true">Show</option><option value="false">Hide</option></select></td><td><input id="layout-post-order" type="number" min="1" max="99" value="7"></td><td><input id="layout-post-title" value="Post New Answer"></td></tr>
+      <tr><td>Result Box</td><td><select id="layout-results-visible"><option value="true">Show</option><option value="false">Hide</option></select></td><td><input id="layout-results-order" type="number" min="1" max="99" value="8"></td><td><input id="layout-results-title" value="Result Box"></td></tr>
+      <tr><td>WorkUpJob Window</td><td><select id="layout-workup-visible"><option value="true">Show</option><option value="false">Hide</option></select></td><td><input id="layout-workup-order" type="number" min="1" max="99" value="9"></td><td><input id="layout-workup-title" value="WorkUpJob"></td></tr>
+     </tbody></table></div>
+     <div class="subhead"><i class="fa-solid fa-palette"></i> Home Page Theme Colors</div>
+     <div class="form-grid">
+      <div class="field"><label>BACKGROUND COLOR</label><input id="theme-bgDark" type="color" value="#060913"></div>
+      <div class="field"><label>CARD COLOR</label><input id="theme-bgCard" type="color" value="#0d1324"></div>
+      <div class="field"><label>PRIMARY BUTTON / BLUE</label><input id="theme-primaryBlue" type="color" value="#2563eb"></div>
+      <div class="field"><label>ACCENT / NEON BLUE</label><input id="theme-neonBlue" type="color" value="#38bdf8"></div>
      </div>
      <button class="btn" id="saveSettingsBtn">Save Home Settings</button>
     </div>
@@ -2079,6 +2121,19 @@ async function loadSettings(){
   $("showHomeNotice").value=String(d.showHomeNotice!==false);
   $("showUserGuide").value=String(d.showUserGuide!==false);
   $("showUserRules").value=String(d.showUserRules!==false);
+  const layout=d.homeLayout||{}, sections=layout.sections||{};
+  ["wallet","headline","notice","guide","rules","search","post","results","workup"].forEach((key,index)=>{
+   const cfg=sections[key]||{};
+   const vis=$("layout-"+key+"-visible"),ord=$("layout-"+key+"-order"),title=$("layout-"+key+"-title");
+   if(vis)vis.value=String(cfg.visible!==false);
+   if(ord)ord.value=String(cfg.order??index+1);
+   if(title&&cfg.title)title.value=cfg.title;
+  });
+  const theme=d.homeTheme||{};
+  $("theme-bgDark").value=/^#[0-9a-fA-F]{6}$/.test(theme.bgDark||"")?theme.bgDark:"#060913";
+  $("theme-bgCard").value=/^#[0-9a-fA-F]{6}$/.test(theme.bgCard||"")?theme.bgCard:"#0d1324";
+  $("theme-primaryBlue").value=/^#[0-9a-fA-F]{6}$/.test(theme.primaryBlue||"")?theme.primaryBlue:"#2563eb";
+  $("theme-neonBlue").value=/^#[0-9a-fA-F]{6}$/.test(theme.neonBlue||"")?theme.neonBlue:"#38bdf8";
 
   const savedVis=d.menuVisibility||{};
   MENU_TOGGLE_ITEMS.forEach(item=>{
@@ -2127,6 +2182,15 @@ $("saveSettingsBtn").addEventListener("click",async()=>{
   showHomeNotice:$("showHomeNotice").value==="true",
   showUserGuide:$("showUserGuide").value==="true",
   showUserRules:$("showUserRules").value==="true",
+  homeLayout:{sections:Object.fromEntries(["wallet","headline","notice","guide","rules","search","post","results","workup"].map((key,index)=>[key,{
+   visible:$("layout-"+key+"-visible").value==="true",
+   order:Math.max(1,Math.min(99,Number($("layout-"+key+"-order").value)||index+1)),
+   title:$("layout-"+key+"-title").value.trim()
+  }]))},
+  homeTheme:{
+   bgDark:$("theme-bgDark").value,bgCard:$("theme-bgCard").value,
+   primaryBlue:$("theme-primaryBlue").value,neonBlue:$("theme-neonBlue").value
+  },
   updatedAt:new Date().toISOString()
  };
  try{
@@ -2134,7 +2198,7 @@ $("saveSettingsBtn").addEventListener("click",async()=>{
   homeRates={rewardPerSuccess:data.rewardPerSuccess,deductionPerFail:data.deductionPerFail,depositRenewCost:data.depositRenewCost};
   renderUsers();
   renderDashUsers();
-  await logAction("Updated Home Page settings","Rates, deposit renew fee, headlines, notice, guide & rules");
+  await logAction("Updated Home Page settings","Rates, headlines, section visibility/order, theme colors, notice, guide & rules");
   toast("Home Page settings saved.");
  }catch(e){toast("Save failed: "+(e.code||e.message))}
 });

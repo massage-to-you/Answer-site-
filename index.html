@@ -2313,11 +2313,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     function getWalletNumberForMethod(method) {
       const m = String(method || "Bkash").toLowerCase();
       const gw = walletGatewayCache[m];
+      if (gw && gw.enabled === false) return "";
       if (gw && gw.number) return gw.number;
-      if (m === "bkash") return siteSettingsCache.bkashNumber || "017XXXXXXXX";
-      if (m === "nagad") return siteSettingsCache.nagadNumber || "018XXXXXXXX";
-      if (m === "rocket") return siteSettingsCache.rocketNumber || "019XXXXXXXX";
-      return "017XXXXXXXX";
+      if (m === "bkash") return siteSettingsCache.bkashNumber || "";
+      if (m === "nagad") return siteSettingsCache.nagadNumber || "";
+      if (m === "rocket") return siteSettingsCache.rocketNumber || "";
+      return "";
     }
 
     function applyWalletGatewayUI() {
@@ -2342,6 +2343,19 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         if (walletGatewayCache.instructionNote) lines.push(walletGatewayCache.instructionNote);
         infoEl.innerHTML = lines.length ? lines.map(x => `<div>• ${escapeHtml(x)}</div>`).join("") : "";
       }
+      ["wdMethod", "dpMethod"].forEach(id => {
+        const select = document.getElementById(id);
+        if (!select) return;
+        Array.from(select.options).forEach(option => {
+          const gateway = walletGatewayCache[String(option.value || "").toLowerCase()];
+          option.disabled = Boolean(gateway && gateway.enabled === false);
+        });
+        const available = Array.from(select.options).find(option => !option.disabled);
+        if (select.selectedOptions[0]?.disabled && available) select.value = available.value;
+        const submitId = id === "wdMethod" ? "submitWithdrawBtn" : "submitDepositBtn";
+        const submit = document.getElementById(submitId);
+        if (submit) submit.disabled = !available;
+      });
       updateDepositSendNumber();
     }
 
@@ -2362,7 +2376,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     window.updateDepositSendNumber = function() {
       const method = document.getElementById("dpMethod")?.value || "Bkash";
       const el = document.getElementById("dpSendToNumber");
-      if (el) el.textContent = getWalletNumberForMethod(method);
+      if (el) el.textContent = getWalletNumberForMethod(method) || "This payment method is disabled.";
     };
 
     window.copyDepositNumber = async function() {
@@ -2381,6 +2395,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const minW = Number(walletGatewayCache.minWithdraw || 0);
       const avail = computeUserBalance(currentUserData);
 
+      if (!getWalletNumberForMethod(method)) {
+        showToast("This mobile banking method is disabled by Admin.");
+        return;
+      }
       if (!accountNumber || !Number.isFinite(amount) || amount <= 0) {
         showToast("Enter a valid account number and amount.");
         return;
@@ -2439,6 +2457,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const amount = Number(document.getElementById("dpAmount").value);
       const minD = Number(walletGatewayCache.minDeposit || 0);
 
+      if (!getWalletNumberForMethod(method)) {
+        showToast("This mobile banking method is disabled by Admin.");
+        return;
+      }
       if (!senderNumber || !trxId || !Number.isFinite(amount) || amount <= 0) {
         showToast("Fill in sender number, Transaction ID, and valid amount.");
         return;
@@ -3105,7 +3127,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
               const rank = Number(u.rank || (idx + 1));
               const label = u.loginId || u.name || u.uid || "User";
               const count = u.submittedJobs ?? u.submittedCount ?? 0;
-              const medal = rank === 1 ? "👑" : rank === 2 ? "💎" : rank === 3 ? "🥉" : String(rank);
+              const medal = rank === 1 ? "💎" : rank === 2 ? "🥇" : rank === 3 ? "🥉" : String(rank);
               return `
                 <div class="top-user-row">
                   <div class="top-user-number rank-${rank <= 3 ? rank : "other"}">${medal}</div>
@@ -3324,9 +3346,17 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           const bannerImg = document.getElementById("homeImageBannerImg");
           if (banner && bannerImg) {
             const bannerUrl = String(data.homeBannerUrl || "").trim();
-            bannerImg.src = bannerUrl;
-            banner.style.display = data.showHomeBanner === true && /^https:\/\//i.test(bannerUrl) ? "block" : "none";
+            banner.style.display = "none";
+            bannerImg.onload = () => {
+              banner.style.display = data.showHomeBanner === true ? "block" : "none";
+            };
             bannerImg.onerror = () => { banner.style.display = "none"; };
+            if (data.showHomeBanner === true && /^https:\/\//i.test(bannerUrl)) {
+              if (bannerImg.src !== bannerUrl) bannerImg.src = bannerUrl;
+              else if (bannerImg.complete && bannerImg.naturalWidth > 0) banner.style.display = "block";
+            } else {
+              bannerImg.removeAttribute("src");
+            }
           }
 
           updatePaymentNumberDisplay();

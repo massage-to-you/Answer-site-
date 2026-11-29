@@ -1004,8 +1004,9 @@ function populateUserDropdowns(){
  const logoutSel=$("logoutTargetUserSelect");
  if(logoutSel){
   const prevLogout=logoutSel.value||"";
-  logoutSel.innerHTML=`<option value="">Choose a user...</option>`+users.filter(u=>u.id!==ADMIN_UID).map(u=>`<option value="${esc(u.id)}">${esc(loginOf(u))} — ${esc(u.name||"User")} (${esc(u.id)})</option>`).join("");
-  if(users.some(u=>u.id===prevLogout))logoutSel.value=prevLogout;
+  const logoutUsers=users.map(u=>({...u,authUid:String(u.uid||u.id||"").trim()})).filter(u=>u.authUid && u.authUid!==ADMIN_UID);
+  logoutSel.innerHTML=`<option value="">Choose a user...</option>`+logoutUsers.map(u=>`<option value="${esc(u.authUid)}">${esc(loginOf(u))} — ${esc(u.name||"User")} (${esc(u.authUid)})</option>`).join("");
+  if(logoutUsers.some(u=>u.authUid===prevLogout))logoutSel.value=prevLogout;
  }
 }
 

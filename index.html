@@ -3590,6 +3590,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     window.reloadWindow = function(frameId) {
       const frame = document.getElementById(frameId);
       if (!frame) return;
+      if (window.AnswerNativeBridge && typeof window.AnswerNativeBridge.reloadFrame === "function") {
+        window.AnswerNativeBridge.reloadFrame(frameId);
+        showToast("Window reloaded.");
+        return;
+      }
       try {
         frame.src = frame.src;
       } catch (_) {

@@ -3474,6 +3474,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
       currentUserData = userData || {};
       applyHomeLayoutAndTheme(siteSettingsCache.homeLayout || {});
+      onSnapshot(doc(db, "users", currentUserDocId || user.uid), userSnap => {
+        if (!userSnap.exists()) return;
+        currentUserData = { ...currentUserData, ...userSnap.data() };
+        applyHomeLayoutAndTheme(siteSettingsCache.homeLayout || {});
+      }, err => console.warn("User visibility settings listener failed:", err));
       const loginIdDisplay = userData?.loginId || user.email?.split("@")[0] || user.uid;
       document.getElementById("ui-user-uid").textContent = "ID: " + loginIdDisplay;
       document.getElementById("prof-uid-pass").value = "Login ID: " + loginIdDisplay;

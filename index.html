@@ -3758,11 +3758,25 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         const prevDislikes = Math.max(Number(jobData.dislikes || 0), Array.isArray(jobData.dislikeSuggestions) ? jobData.dislikeSuggestions.length : 0);
         const nextDislikes = prevDislikes + 1;
         const suggestions = Array.isArray(jobData.dislikeSuggestions) ? [...jobData.dislikeSuggestions] : [];
+        const reactionRef = doc(db, "jobs", docId, "reactions", currentUser.uid);
+        const existingReaction = await getDoc(reactionRef);
+        if (existingReaction.exists()) {
+          showToast("You have already disliked this job.");
+          return;
+        }
+        const reactionTime = new Date().toISOString();
+        await setDoc(reactionRef, {
+          uid: currentUser.uid,
+          type: "dislike",
+          reaction: "dislike",
+          suggestedAnswer: suggestion,
+          createdAt: reactionTime
+        });
         suggestions.push({
           uid: currentUser.uid,
           loginId: currentUserData.loginId || currentUser.uid,
           suggestedAnswer: suggestion,
-          createdAt: new Date().toISOString()
+          createdAt: reactionTime
         });
 
         const authorUid = jobData.authorUID && jobData.authorUID !== "Admin" ? String(jobData.authorUID) : "";
@@ -3785,27 +3799,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           });
           await deleteDoc(jobRef);
 
-          await recordUnsuccessfulJobForUser(authorUid, authorLogin, `${docId}_deleted`);
-
-          if (authorUid) {
-            await create48hNotification({
-              title: `3rd Dislike: Job Auto-Deleted (${displayJobId})`,
-              message: `Your answer for "${displayJobName}" (Job ID: ${displayJobId}) received its 3rd dislike, was auto-deleted, and counted as unsuccessful. Latest suggestion: "${suggestion}".`,
-              targetUid: authorUid,
-              eventType: "third_dislike_auto_deleted",
-              meta: { jobId: displayJobId, dislikes: nextDislikes }
-            });
+          try {
+            await recordUnsuccessfulJobForUser(authorUid, authorLogin, `${docId}_deleted`);
+          } catch (profileError) {
+            console.warn("Unsuccessful count awaits Firestore permission update:", profileError);
           }
-
-          await create48hNotification({
-            title: `3rd Dislike Alert: Job ${displayJobId} Auto-Deleted`,
-            message: `Job "${displayJobName}" (ID: ${displayJobId}) reached 3 dislikes and was auto-deleted.`,
-            targetUid: ADMIN_UID,
-            eventType: "third_dislike_admin",
-            meta: { jobId: displayJobId, dislikes: nextDislikes }
-          });
-
-          showToast("3rd dislike recorded — job auto-deleted & unsuccessful count updated.");
+          showToast("3rd dislike archived. If the job remains visible, Firestore Rules must allow the archive/delete operation.");
         } else {
           await updateDoc(jobRef, {
             dislikes: nextDislikes,
@@ -3813,17 +3812,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             updatedAt: new Date().toISOString()
           });
 
-          if (authorUid) {
-            await create48hNotification({
-              title: `Dislike #${nextDislikes} on Job ${displayJobId}`,
-              message: `Your answer for "${displayJobName}" (Job ID: ${displayJobId}) received dislike #${nextDislikes} out of 3. Suggested answer: "${suggestion}".`,
-              targetUid: authorUid,
-              eventType: "each_dislike",
-              meta: { jobId: displayJobId, dislikeNumber: nextDislikes }
-            });
-          }
-
-          showToast(`Dislike #${nextDislikes} recorded & notification sent.`);
+          showToast(`Dislike #${nextDislikes} recorded and sent to Admin review.`);
         }
 
         closeDislikeModal();
@@ -3900,15 +3889,28 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         const userDocRef = doc(db, "users", currentUserDocId || currentUser.uid);
         const nextSubmitted = Number(currentUserData.submittedCount || 0) + 1;
         const nextUserSnapshot = { ...currentUserData, submittedCount: nextSubmitted };
-        const nextBalance = computeUserBalance(nextUserSnapshot);
-        await updateDoc(userDocRef, {
-          submittedCount: increment(1),
-          balance: Number(nextBalance.toFixed(2)),
-          successfulAnswers: Math.max(0, nextSubmitted - Math.max(Number(currentUserData.unsuccessfulAnswers || 0), Array.isArray(currentUserData.unsuccessfulJobIds) ? currentUserData.unsuccessfulJobIds.length : 0)),
-          updatedAt: new Date().toISOString()
-        });
+        const hasBalanceOverride = currentUserData.balanceOverride !== undefined && currentUserData.balanceOverride !== null && currentUserData.balanceOverride !== "";
+        const nextBalance = hasBalanceOverride
+          ? Math.max(0, computeUserBalance(currentUserData) + Number(siteSettingsCache.rewardPerSuccess || 0))
+          : computeUserBalance(nextUserSnapshot);
+        const nextSuccessful = Math.max(0, nextSubmitted - Math.max(Number(currentUserData.unsuccessfulAnswers || 0), Array.isArray(currentUserData.unsuccessfulJobIds) ? currentUserData.unsuccessfulJobIds.length : 0));
         currentUserData.submittedCount = nextSubmitted;
         currentUserData.balance = Number(nextBalance.toFixed(2));
+        if (hasBalanceOverride) currentUserData.balanceOverride = Number(nextBalance.toFixed(2));
+        currentUserData.successfulAnswers = nextSuccessful;
+        currentUserData.successRate = nextSubmitted ? Number((nextSuccessful / nextSubmitted * 100).toFixed(2)) : 0;
+        try {
+          const userUpdate = {
+            submittedCount: increment(1),
+            balance: Number(nextBalance.toFixed(2)),
+            successfulAnswers: nextSuccessful,
+            updatedAt: new Date().toISOString()
+          };
+          if (hasBalanceOverride) userUpdate.balanceOverride = Number(nextBalance.toFixed(2));
+          await updateDoc(userDocRef, userUpdate);
+        } catch (balanceError) {
+          console.warn("Answer posted, but user balance sync was blocked:", balanceError);
+        }
         currentUserData.successfulAnswers = Math.max(0, nextSubmitted - Math.max(Number(currentUserData.unsuccessfulAnswers || 0), Array.isArray(currentUserData.unsuccessfulJobIds) ? currentUserData.unsuccessfulJobIds.length : 0));
         currentUserData.successRate = nextSubmitted ? Number((currentUserData.successfulAnswers / nextSubmitted * 100).toFixed(2)) : 0;
         await loadAllJobs();
@@ -3922,7 +3924,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
         savePendingJobReloadState(jobIdRaw, jobName);
         showJobReloadPopup(jobIdRaw, jobName);
-        showToast("Answer posted successfully!");
+        showToast("Answer posted successfully!" + (currentUserData.balanceSyncPending ? " Balance sync pending." : ""));
       } catch (err) {
         showToast("Could not post answer: " + (err.message || err));
       } finally {

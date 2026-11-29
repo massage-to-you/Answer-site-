@@ -2912,7 +2912,7 @@
         ? [...existingIds, keyStr]
         : existingIds;
       if (keyStr && existingIds.includes(keyStr)) return;
-      const nextUnsuccessful = Math.max(Number(userSnapData.unsuccessfulAnswers || 0), uniqueIds.length);
+      const nextUnsuccessful = Math.max(Number(userSnapData.unsuccessfulAnswers || 0) + 1, uniqueIds.length);
       const submitted = Math.max(0, Number(userSnapData.submittedCount || 0));
       const successful = Math.max(0, submitted - nextUnsuccessful);
       const nextBalance = computeUserBalance({ ...userSnapData, unsuccessfulAnswers: nextUnsuccessful, unsuccessfulJobIds: uniqueIds });
@@ -3833,11 +3833,11 @@
         await updateDoc(userDocRef, {
           submittedCount: increment(1),
           balance: Number(nextBalance.toFixed(2)),
-          successfulAnswers: Math.max(0, nextSubmitted - Number(currentUserData.unsuccessfulAnswers || 0)),
+          successfulAnswers: Math.max(0, nextSubmitted - Math.max(Number(currentUserData.unsuccessfulAnswers || 0), Array.isArray(currentUserData.unsuccessfulJobIds) ? currentUserData.unsuccessfulJobIds.length : 0)),
           updatedAt: new Date().toISOString()
         });
         currentUserData.submittedCount = nextSubmitted;
-        currentUserData.successfulAnswers = Math.max(0, nextSubmitted - Number(currentUserData.unsuccessfulAnswers || 0));
+        currentUserData.successfulAnswers = Math.max(0, nextSubmitted - Math.max(Number(currentUserData.unsuccessfulAnswers || 0), Array.isArray(currentUserData.unsuccessfulJobIds) ? currentUserData.unsuccessfulJobIds.length : 0));
         currentUserData.successRate = nextSubmitted ? Number((currentUserData.successfulAnswers / nextSubmitted * 100).toFixed(2)) : 0;
         await loadAllJobs();
         renderUserWallets();

@@ -2281,6 +2281,7 @@
         myAnswers: document.getElementById("nav-my-ans"),
         topUsers: document.getElementById("nav-top-users"),
         notifications: document.getElementById("nav-notifications"),
+        marketplace: document.getElementById("nav-marketplace"),
         renew: document.getElementById("nav-renew"),
         depositWithdraw: document.getElementById("nav-wallet-wd"),
         supportTicket: document.getElementById("nav-ticket"),
@@ -3589,7 +3590,7 @@
         const ansText = formatAnswerDisplay(j.answer || "");
         const imgSrc = j.image || j.imageUrl || "";
         const ytLink = j.youtubeLink || "";
-        const dislikes = Number(j.dislikes || 0);
+        const dislikes = Math.max(Number(j.dislikes || 0), Array.isArray(j.dislikeSuggestions) ? j.dislikeSuggestions.length : 0);
         const sender = j.authorLoginId || j.authorUID || "User";
 
         return `

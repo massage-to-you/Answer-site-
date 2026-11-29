@@ -2263,8 +2263,8 @@
       const dwVisible = (typeof vis.depositWithdraw === "boolean")
         ? vis.depositWithdraw
         : (siteSettingsCache.showDepositWithdrawMenu !== false);
-      const homeBalVisible = true;
-      const homeDepVisible = true;
+      const homeBalVisible = siteSettingsCache.showHomeBalanceSection !== false;
+      const homeDepVisible = siteSettingsCache.showHomeDepositSection !== false;
 
       const strip = document.getElementById("walletStrip");
       const balBox = document.getElementById("homeBalanceBox");
@@ -2833,7 +2833,7 @@
       if (!currentUser) return;
       const receivedEl = document.getElementById("profile-payment-received");
       const depositEl = document.getElementById("profile-total-deposit");
-      if (depositEl) depositEl.textContent = `${fmtMoney(currentUserData.depositBalance || 0)} BDT`;
+      if (depositEl) depositEl.textContent = "Loading...";
       if (receivedEl) receivedEl.textContent = "Loading...";
       try {
         const snap = await getDocs(query(collection(db, "depositWithdrawRequests"), where("uid", "==", currentUser.uid)));
@@ -2841,9 +2841,11 @@
           const data = item.data() || {};
           const type = String(data.type || data.requestType || "").toLowerCase();
           const status = String(data.status || "").toLowerCase();
-          return type === "deposit" && status === "approved" ? sum + Math.max(0, Number(data.amount || 0)) : sum;
+          const amount = Number(String(data.amount || 0).replace(/[^0-9.]/g, "")) || 0;
+          return type === "deposit" && status === "approved" ? sum + Math.max(0, amount) : sum;
         }, 0);
         if (receivedEl) receivedEl.textContent = `${fmtMoney(received)} BDT`;
+        if (depositEl) depositEl.textContent = `${fmtMoney(received)} BDT`;
       } catch (error) {
         if (receivedEl) receivedEl.textContent = "Unavailable";
         console.warn("Profile payment totals unavailable:", error);
@@ -3605,9 +3607,9 @@
                 <div class="answer-text">${escapeHtml(ansText)}</div>
               </div>
               <div class="card-actions">
-                <button type="button" class="copy-btn" onclick="copyAnswerText(${JSON.stringify(ansText)})"><i class="fa-regular fa-copy"></i> Copy Answer</button>
+                <button type="button" class="copy-btn" onclick="copyAnswerText(decodeURIComponent('${encodeURIComponent(ansText)}'))"><i class="fa-regular fa-copy"></i> Copy Answer</button>
                 ${ytLink ? `<a href="${escapeHtml(ytLink)}" target="_blank" rel="noopener noreferrer" class="yt-btn"><i class="fa-brands fa-youtube"></i> Watch Video</a>` : ""}
-                <button type="button" class="dislike-btn" onclick="openDislikeModal('${escapeHtml(j.id)}', '${escapeHtml(jobId)}', '${escapeHtml(jobName)}')">
+                <button type="button" class="dislike-btn" onclick="openDislikeModal(decodeURIComponent('${encodeURIComponent(j.id)}'), decodeURIComponent('${encodeURIComponent(jobId)}'), decodeURIComponent('${encodeURIComponent(jobName)}'))">
                   <i class="fa-solid fa-thumbs-down"></i> Dislike <span class="dislike-count-badge">${dislikes}/3</span>
                 </button>
               </div>

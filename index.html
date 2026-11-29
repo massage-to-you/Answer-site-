@@ -1543,37 +1543,46 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         <div class="result-box" id="resultContainer"></div>
       </div>
 
-      <!-- Single WorkUpJob Window -->
+      <!-- Dual WorkUpJob Windows -->
       <div class="windows-grid" id="sec-windows">
         <div class="window-card" id="sec-window-1">
           <div class="window-header">
-            <span id="ui-win1-title"><i class="fa-solid fa-globe"></i> <span id="ui-win1-title-text">WorkUpJob</span></span>
+            <span id="ui-win1-title"><i class="fa-solid fa-globe"></i> <span id="ui-win1-title-text">WorkUpJob — Account 1</span></span>
             <div class="window-controls">
               <button type="button" class="win-action-btn" id="win1ExpandBtn" onclick="toggleExpandWindow('sec-window-1', this)" title="Expand / Shrink Window">
                 <i class="fa-solid fa-up-right-and-down-left-from-center"></i> Expand
               </button>
-              <button type="button" class="win-action-btn" onclick="openWorkUpJobTab(1)" title="Open WorkUpJob in a new tab">
-                <i class="fa-solid fa-arrow-up-right-from-square"></i> Open WorkUpJob Tab
-              </button>
-              <button type="button" class="win-action-btn" onclick="reloadWindow('ui-win1-frame')" title="Reload Window 1">
-                <i class="fa-solid fa-rotate-right"></i>
+              <button type="button" class="win-action-btn" onclick="reloadWindow('ui-win1-frame')" title="Reload Browser 1">
+                <i class="fa-solid fa-rotate-right"></i> Reload
               </button>
             </div>
           </div>
           <div class="window-frame-scroll-wrap">
-            <iframe
-              id="ui-win1-frame"
-              name="workupjob_win_1"
-              class="window-frame"
-              src="https://workupjob.com"
-              title="Window 1"
-              sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"
-            ></iframe>
+            <iframe id="ui-win1-frame" name="workupjob_win_1" class="window-frame"
+              src="https://workupjob.com" title="WorkUpJob Account 1"
+              sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
           </div>
-          <div class="window-note">
-            <span>Use WorkUpJob in this window, or open it in a new Chrome tab.</span>
-            <a id="ui-win1-ext" href="https://workupjob.com" target="_blank" rel="noopener noreferrer" style="color:var(--neon-blue); text-decoration:none;">Open Tab <i class="fa-solid fa-arrow-up-right-from-square"></i></a>
+          <div class="window-note"><span>WorkUpJob Browser 1</span></div>
+        </div>
+
+        <div class="window-card" id="sec-window-2">
+          <div class="window-header">
+            <span><i class="fa-solid fa-globe"></i> WorkUpJob — Account 2</span>
+            <div class="window-controls">
+              <button type="button" class="win-action-btn" id="win2ExpandBtn" onclick="toggleExpandWindow('sec-window-2', this)" title="Expand / Shrink Window">
+                <i class="fa-solid fa-up-right-and-down-left-from-center"></i> Expand
+              </button>
+              <button type="button" class="win-action-btn" onclick="reloadWindow('ui-win2-frame')" title="Reload Browser 2">
+                <i class="fa-solid fa-rotate-right"></i> Reload
+              </button>
+            </div>
           </div>
+          <div class="window-frame-scroll-wrap">
+            <iframe id="ui-win2-frame" name="workupjob_win_2" class="window-frame"
+              src="https://workupjob.com" title="WorkUpJob Account 2"
+              sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
+          </div>
+          <div class="window-note"><span>WorkUpJob Browser 2</span></div>
         </div>
       </div>
 
@@ -2179,15 +2188,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     window.confirmAndReloadWorkUpJob = function() {
       clearPendingJobReloadState();
       hideJobReloadPopupVisual();
-      const frame = document.getElementById("ui-win1-frame");
-      if (frame) {
-        try {
-          frame.src = frame.src;
-        } catch (_) {
-          frame.setAttribute("src", frame.getAttribute("src") || "https://workupjob.com");
-        }
-      }
-      showToast("WorkUpJob reloaded.");
+      ["ui-win1-frame", "ui-win2-frame"].forEach(id => {
+        const frame = document.getElementById(id);
+        if (!frame) return;
+        try { frame.src = frame.src; }
+        catch (_) { frame.setAttribute("src", frame.getAttribute("src") || "https://workupjob.com"); }
+      });
+      showToast("Both WorkUpJob browsers reloaded.");
     };
 
     restorePendingJobReloadState();
@@ -3578,12 +3585,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           ? '<i class="fa-solid fa-down-left-and-up-right-to-center"></i> Shrink'
           : '<i class="fa-solid fa-up-right-and-down-left-from-center"></i> Expand';
       }
-    };
-
-    window.openWorkUpJobTab = function(winNum) {
-      const frame = document.getElementById(`ui-win${winNum}-frame`);
-      const url = (frame && frame.getAttribute("src")) || "https://workupjob.com";
-      window.open(url, "_blank", "noopener,noreferrer");
     };
 
     window.reloadWindow = function(frameId) {

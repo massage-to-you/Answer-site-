@@ -3107,7 +3107,13 @@
         const el = document.getElementById(id);
         if (!el) return;
         const cfg = sections[key] || {};
-        el.classList.toggle("hidden-by-admin", cfg.visible === false);
+        let visible = cfg.visible !== false;
+        if (key === "headline" && siteSettingsCache.showHomeHeadline === false) visible = false;
+        if (key === "notice") visible = visible && siteSettingsCache.showHomeNotice !== false && Boolean(document.getElementById("homeNoticeText")?.textContent.trim());
+        if (key === "guide") visible = visible && siteSettingsCache.showUserGuide !== false && Boolean(document.getElementById("homeGuideText")?.textContent.trim());
+        if (key === "rules") visible = visible && siteSettingsCache.showUserRules !== false && Boolean(document.getElementById("homeRulesText")?.textContent.trim());
+        el.classList.toggle("hidden-by-admin", !visible);
+        el.style.display = visible ? "" : "none";
         el.style.order = String(Number.isFinite(Number(cfg.order)) ? Number(cfg.order) : index + 1);
         if (cfg.title) {
           if (key === "search") {
@@ -3115,8 +3121,8 @@
             if (searchEl) searchEl.placeholder = cfg.title;
           }
           const titleMap = {
-            wallet: "wallet-strip-heading", headline: "ui-headline-text", notice: "homeNoticeTitle", guide: "homeGuideTitle",
-            rules: "homeRulesTitle", post: "post-shortcut-text",
+            wallet: "wallet-strip-heading", headline: "ui-headline-text", notice: "homeNoticeTitle",
+            guide: "homeGuideTitle", rules: "homeRulesTitle", post: "post-shortcut-text",
             results: "sec-results-title", workup: "ui-win1-title-text"
           };
           const titleEl = titleMap[key] ? document.getElementById(titleMap[key]) : null;

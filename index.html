@@ -1961,7 +1961,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       collection, getDocs, getDoc, doc, setDoc, addDoc, updateDoc, deleteDoc,
       query, where, limit, serverTimestamp, onSnapshot, increment, Timestamp, writeBatch
     } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
-    import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js";
 
     const ADMIN_UID = "DEBuc9USNcULaH9BY1";
     const FORTY_EIGHT_HOURS_MS = 48 * 60 * 60 * 1000;
@@ -2211,20 +2210,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         clientExpiresAt: expiresDate.toISOString(),
         createdBy: currentUser?.uid || "system"
       });
-    }
-
-    const answerStorage = getStorage(app);
-
-    async function uploadAnswerImageToStorage(dataUrl, jobId) {
-      if (!dataUrl || !String(dataUrl).startsWith("data:image/")) return dataUrl || "";
-      const response = await fetch(dataUrl);
-      if (!response.ok) throw new Error("Could not read the selected image.");
-      const blob = await response.blob();
-      const safeId = String(jobId || "answer").replace(/[^a-zA-Z0-9_-]/g, "_");
-      const path = `answer-images/${currentUser.uid}/${safeId}-${Date.now()}.jpg`;
-      const imageRef = storageRef(answerStorage, path);
-      await uploadBytes(imageRef, blob, { contentType: blob.type || "image/jpeg" });
-      return await getDownloadURL(imageRef);
     }
 
     function computeUserBalance(uData) {
@@ -3890,7 +3875,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       try {
         const cleanDocId = jobIdRaw.replace(/[\/\\?#%]/g, "_");
         const loginId = currentUserData.loginId || currentUser.email?.split("@")[0] || currentUser.uid;
-        const uploadedImageUrl = imageUrl ? await uploadAnswerImageToStorage(imageUrl, cleanDocId) : "";
+        const uploadedImageUrl = imageUrl || "";
+        if (uploadedImageUrl && uploadedImageUrl.length > 700 * 1024) {
+          throw new Error("Image is too large for Firestore. Please crop it again and try a smaller image.");
+        }
         const payload = {
           id: cleanDocId,
           jobId: jobIdRaw,
@@ -4200,10 +4188,20 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     window.applyCroppedImage = function() {
       let dataUrl = "";
       if (cropperInstance) {
-        const canvas = cropperInstance.getCroppedCanvas({ width: 800, height: 450 });
-        dataUrl = canvas ? canvas.toDataURL("image/jpeg", 0.85) : "";
+        const canvas = cropperInstance.getCroppedCanvas({ width: 640, height: 360 });
+        dataUrl = canvas ? canvas.toDataURL("image/jpeg", 0.55) : "";
       } else {
-        dataUrl = document.getElementById("cropImage").src || "";
+        const source = document.getElementById("cropImage").src || "";
+        if (source) {
+          const img = new Image();
+          img.src = source;
+          const canvas = document.createElement("canvas");
+          canvas.width = 640;
+          canvas.height = 360;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, 640, 360);
+          dataUrl = canvas.toDataURL("image/jpeg", 0.55);
+        }
       }
       if (dataUrl) {
         document.getElementById("post-img-url").value = dataUrl;

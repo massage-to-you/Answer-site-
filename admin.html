@@ -2188,7 +2188,7 @@ async function loadSettings(){
    if(ord)ord.value=String(cfg.order??index+1);
    if(title&&cfg.title)title.value=cfg.title;
   });
-remove theme load  const savedVis=d.menuVisibility||{};
+const savedVis=d.menuVisibility||{};
   MENU_TOGGLE_ITEMS.forEach(item=>{
    if(typeof savedVis[item.key]==="boolean")menuVisibilityState[item.key]=savedVis[item.key];
    else if(item.key==="depositWithdraw" && typeof d.showDepositWithdrawMenu==="boolean")menuVisibilityState[item.key]=d.showDepositWithdrawMenu;
@@ -2240,7 +2240,7 @@ $("saveSettingsBtn").addEventListener("click",async()=>{
    order:Math.max(1,Math.min(99,Number($("layout-"+key+"-order").value)||index+1)),
    title:$("layout-"+key+"-title").value.trim()
   }]))},
-remove theme save  updatedAt:new Date().toISOString()
+updatedAt:new Date().toISOString()
  };
  try{
   await setDoc(doc(db,"siteSettings","home"),data,{merge:true});

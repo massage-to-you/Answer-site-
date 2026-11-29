@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Answer Site - Premium Portal</title>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -1349,7 +1349,12 @@
     .marquee-window{box-shadow:0 8px 24px rgba(0,0,0,.18)}
     @media(max-width:520px){.header-reload-btn{width:33px;height:33px;flex-basis:33px}.uid-badge{font-size:11px;padding:5px 8px}.header-right-group{gap:5px}}
 .wallet-strip-heading{grid-column:1/-1;color:var(--neon-blue);font-size:12px;font-weight:800;letter-spacing:.45px;padding:0 2px 2px;text-transform:uppercase}
-</style>
+/* Keep mobile Home header below the Android status bar */
+    @media (max-width: 768px) {
+      body { padding-top: max(env(safe-area-inset-top, 0px), 26px); }
+    }
+
+    </style>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./app-icon.svg" type="image/svg+xml">
 </head>

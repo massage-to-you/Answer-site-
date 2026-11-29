@@ -2239,7 +2239,8 @@
       const depBox = document.getElementById("homeDepositBox");
       if (balBox) balBox.style.display = homeBalVisible ? "" : "none";
       if (depBox) depBox.style.display = homeDepVisible ? "" : "none";
-      if (strip) strip.style.display = (homeBalVisible || homeDepVisible) ? "grid" : "none";
+      const layoutSections = siteSettingsCache.homeLayout?.sections || {};
+      if (strip) strip.style.display = (homeBalVisible || homeDepVisible) && layoutSections.wallet?.visible !== false ? "grid" : "none";
 
       const navMap = {
         home: document.querySelector('.nav-item[data-view="home"]'),
@@ -2256,9 +2257,10 @@
 
       Object.entries(navMap).forEach(([key, el]) => {
         if (!el) return;
-        const allowed = typeof vis[key] === "boolean"
+        let allowed = typeof vis[key] === "boolean"
           ? vis[key]
           : (key === "depositWithdraw" ? dwVisible : true);
+        if (key === "guide" || key === "rules") allowed = allowed && layoutSections[key]?.visible !== false;
         if (key === "guide" || key === "rules") {
           el.classList.toggle("hidden-by-admin", !allowed);
         } else {

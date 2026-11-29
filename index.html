@@ -1456,6 +1456,9 @@
   <!-- index.html - Main Content Container -->
   <main>
 
+    <!-- ================= 1. HOME PAGE VIEW ================= -->
+    <section id="view-home" class="view-section active">
+
     <!-- Balance & Deposit Section (Above Scrolling Headline) -->
     <div class="wallet-strip" id="walletStrip">
       <div class="wallet-box clickable-wallet" id="homeBalanceBox" onclick="openWalletPage('withdraw')" title="Click to open Withdraw / Deposit">
@@ -1467,9 +1470,6 @@
         <div class="wallet-value deposit-amt" id="ui-user-deposit">0.00 BDT</div>
       </div>
     </div>
-
-    <!-- ================= 1. HOME PAGE VIEW ================= -->
-    <section id="view-home" class="view-section active">
 
       <!-- Scrolling Headline -->
       <div class="headline-box marquee-window" id="sec-headline">
@@ -3108,6 +3108,10 @@
         el.classList.toggle("hidden-by-admin", cfg.visible === false);
         el.style.order = String(Number.isFinite(Number(cfg.order)) ? Number(cfg.order) : index + 1);
         if (cfg.title) {
+          if (key === "search") {
+            const searchEl = document.getElementById("searchInput");
+            if (searchEl) searchEl.placeholder = cfg.title;
+          }
           const titleMap = {
             headline: "ui-headline-text", notice: "homeNoticeTitle", guide: "homeGuideTitle",
             rules: "homeRulesTitle", post: "post-shortcut-text",
@@ -3140,7 +3144,6 @@
         if (homeSnap.exists()) {
           const data = homeSnap.data();
           siteSettingsCache = { ...siteSettingsCache, ...data };
-          applyHomeLayoutAndTheme(data.homeLayout || {}, data.homeTheme || {});
 
           if (data.homeHeadline !== undefined) {
             const hlEl = document.getElementById("ui-headline-text");
@@ -3233,6 +3236,7 @@
           updateAdminHeaderButtonVisibility();
           renderUserWallets();
           applyWalletGatewayUI();
+          applyHomeLayoutAndTheme(data.homeLayout || {}, data.homeTheme || {});
         }
       } catch (err) {
         console.warn("Could not load site settings:", err);

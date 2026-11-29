@@ -129,6 +129,31 @@ td,th{padding:12px 10px}
 
 .table-wrap td input,.table-wrap td select{width:100%;min-width:64px;background:#080e1d;color:var(--text);border:1px solid #ffffff20;border-radius:7px;padding:7px 8px;font-size:10px}
 .table-wrap td input:focus,.table-wrap td select:focus{border-color:var(--accent);box-shadow:0 0 0 2px #e5a93c20}
+/* Unified App Settings control center */
+.app-settings-shell{display:none;margin:0 0 18px;padding:16px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(145deg,var(--panel),#0a1325);box-shadow:0 12px 32px #0003}
+.app-settings-shell.visible{display:block;animation:adminSectionIn .28s ease both}
+.app-settings-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:13px;flex-wrap:wrap}
+.app-settings-heading h2{font-size:18px;margin:3px 0 4px;color:var(--text)}
+.app-settings-heading p{font-size:11px;color:var(--muted);margin:0}
+.app-settings-kicker{font-size:9px;letter-spacing:1.5px;font-weight:900;color:var(--accent)}
+.app-settings-tabs{display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding:3px 2px 9px;-webkit-overflow-scrolling:touch;white-space:nowrap}
+.app-settings-tab{flex:0 0 auto;display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:11px;padding:10px 13px;background:#091326;color:var(--muted);font-size:11px;font-weight:800;cursor:pointer;transition:all .2s ease}
+.app-settings-tab i{color:var(--accent)}
+.app-settings-tab:hover,.app-settings-tab.active{background:color-mix(in srgb,var(--accent) 15%,#091326);border-color:var(--accent);color:var(--text);box-shadow:0 5px 18px #0003}
+.app-theme-picker{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.app-theme-picker span{font-size:10px;color:var(--muted);font-weight:700;margin-right:3px}
+.theme-swatch{width:24px;height:24px;border:2px solid #ffffff70;border-radius:50%;padding:0;cursor:pointer;box-shadow:0 2px 8px #0005}
+.theme-swatch[data-admin-theme="classic"]{background:linear-gradient(135deg,#e5a93c 50%,#1e3a8a 50%)}
+.theme-swatch[data-admin-theme="ocean"]{background:linear-gradient(135deg,#38bdf8 50%,#0e7490 50%)}
+.theme-swatch[data-admin-theme="emerald"]{background:linear-gradient(135deg,#34d399 50%,#065f46 50%)}
+.theme-swatch[data-admin-theme="violet"]{background:linear-gradient(135deg,#c4b5fd 50%,#6d28d9 50%)}
+.theme-swatch.active{outline:2px solid var(--accent);outline-offset:3px}
+body[data-admin-theme="ocean"]{--accent:#38bdf8;--bg:#071522;--panel:#0c2033;--line:#38bdf833;--muted:#9ab9ca}
+body[data-admin-theme="emerald"]{--accent:#34d399;--bg:#071a16;--panel:#0d2921;--line:#34d39933;--muted:#a5cbbd}
+body[data-admin-theme="violet"]{--accent:#c4b5fd;--bg:#130d24;--panel:#211638;--line:#c4b5fd33;--muted:#c1b4d8}
+body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;--line:#ffffff18;--muted:#93a4bd}
+.app-settings-tab:focus-visible,.theme-swatch:focus-visible{outline:2px solid var(--accent)!important;outline-offset:3px}
+@media(max-width:650px){.app-settings-shell{padding:12px;border-radius:13px}.app-settings-heading{align-items:flex-start}.app-settings-tab{padding:9px 11px}.app-settings-heading h2{font-size:16px}}
 </style>
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="./app-icon.svg" type="image/svg+xml">
@@ -177,19 +202,35 @@ td,th{padding:12px 10px}
    <button class="nav-btn" data-section="depositwithdraw"><i class="fa-solid fa-wallet"></i>Deposit / Withdraw Req</button>
    <button class="nav-btn" data-section="supporttickets"><i class="fa-solid fa-headset"></i>Support Tickets</button>
    <button class="nav-btn" data-section="notifications"><i class="fa-solid fa-bell"></i>Notifications (48h)</button>
-   <button class="nav-btn" data-section="categories"><i class="fa-solid fa-bars"></i>3-Line Menu Categories</button>
-   <button class="nav-btn" data-section="formbuilder"><i class="fa-solid fa-wand-magic-sparkles"></i>Form Builder</button>
-   <button class="nav-btn" data-section="settings"><i class="fa-solid fa-sliders"></i>Home Settings</button>
+   <button class="nav-btn" data-section="settings"><i class="fa-solid fa-sliders"></i>App Settings</button>
    <button class="nav-btn" data-section="activity"><i class="fa-solid fa-clock-rotate-left"></i>Activity Log</button>
 
-   <div class="nav-label">3-LINE MENU CONTROLS</div>
+   <div class="nav-label">USER &amp; SECURITY</div>
    <button class="nav-btn" data-section="userkyc"><i class="fa-solid fa-id-card"></i>User KYC</button>
-   <button class="nav-btn" data-section="sessioncontrol"><i class="fa-solid fa-right-from-bracket"></i>Force Logout (All / User)</button>
-   <button class="nav-btn" data-section="menuvisibility"><i class="fa-solid fa-eye-slash"></i>Menu Hide / Show</button>
-   <button class="nav-btn" data-section="walletgateway"><i class="fa-solid fa-mobile-screen-button"></i>Wallet Numbers &amp; Ticker</button>
   </aside>
 
+   <div class="app-settings-shell" id="appSettingsShell" aria-label="App Settings sections">
+    <div class="app-settings-heading"><div><span class="app-settings-kicker">CONTROL CENTER</span><h2><i class="fa-solid fa-sliders"></i> App Settings</h2><p>All configuration in one place. Swipe horizontally to move between groups.</p></div>
+     <div class="app-theme-picker" aria-label="Admin panel appearance">
+      <span>Panel Theme</span>
+      <button type="button" class="theme-swatch active" data-admin-theme="classic" title="Classic Blue"></button>
+      <button type="button" class="theme-swatch" data-admin-theme="ocean" title="Ocean Blue"></button>
+      <button type="button" class="theme-swatch" data-admin-theme="emerald" title="Emerald"></button>
+      <button type="button" class="theme-swatch" data-admin-theme="violet" title="Violet"></button>
+     </div>
+    </div>
+    <nav class="app-settings-tabs" id="appSettingsTabs" aria-label="Settings categories">
+     <button type="button" class="app-settings-tab active" data-app-tab="settings"><i class="fa-solid fa-house"></i><span>Home &amp; General</span></button>
+     <button type="button" class="app-settings-tab" data-app-tab="menuvisibility"><i class="fa-solid fa-eye-slash"></i><span>Menu Visibility</span></button>
+     <button type="button" class="app-settings-tab" data-app-tab="walletgateway"><i class="fa-solid fa-wallet"></i><span>Wallet &amp; Payments</span></button>
+     <button type="button" class="app-settings-tab" data-app-tab="categories"><i class="fa-solid fa-list"></i><span>Menu Categories</span></button>
+     <button type="button" class="app-settings-tab" data-app-tab="formbuilder"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Form Builder</span></button>
+     <button type="button" class="app-settings-tab" data-app-tab="sessioncontrol"><i class="fa-solid fa-shield-halved"></i><span>Security &amp; Sessions</span></button>
+     <button type="button" class="app-settings-tab" data-app-tab="topusers"><i class="fa-solid fa-trophy"></i><span>Top Users</span></button>
+    </nav>
+   </div>
   <main>
+   <section id="section-overview"  <main>
    <section id="section-overview" class="section active">
     <div class="page-head"><div><h1>Dashboard</h1><p>Overview and user activity at a glance.</p></div><button class="btn secondary" id="refreshAll">↻ Refresh</button></div>
     <div class="stats">
@@ -382,7 +423,7 @@ td,th{padding:12px 10px}
    </section>
 
    <section id="section-settings" class="section">
-    <div class="page-head"><div><h1>Home Page Settings</h1><p>Manage balance rates, deposit renewal fee, headlines, notice, guide and rules.</p></div></div>
+    <div class="page-head"><div><h1>Home &amp; General Settings</h1><p>Manage core homepage content, rewards, wallet display, notices and section order.</p></div></div>
     <div class="panel">
      <div class="subhead">Admin Button Visibility for Specific User</div>
      <div class="notice">Show the top-right <b>Admin</b> button on <b>index.html</b> to a specific user account (by Firebase UID or Login ID) in addition to the main administrator.</div>
@@ -455,13 +496,7 @@ td,th{padding:12px 10px}
       <tr><td>Result Box</td><td><select id="layout-results-visible"><option value="true">Show</option><option value="false">Hide</option></select></td><td><input id="layout-results-order" type="number" min="1" max="99" value="8"></td><td><input id="layout-results-title" value="Result Box"></td></tr>
       <tr><td>WorkUpJob Window</td><td><select id="layout-workup-visible"><option value="true">Show</option><option value="false">Hide</option></select></td><td><input id="layout-workup-order" type="number" min="1" max="99" value="9"></td><td><input id="layout-workup-title" value="WorkUpJob"></td></tr>
      </tbody></table></div>
-     <div class="subhead"><i class="fa-solid fa-palette"></i> Home Page Theme Colors</div>
-     <div class="form-grid">
-      <div class="field"><label>BACKGROUND COLOR</label><input id="theme-bgDark" type="color" value="#060913"></div>
-      <div class="field"><label>CARD COLOR</label><input id="theme-bgCard" type="color" value="#0d1324"></div>
-      <div class="field"><label>PRIMARY BUTTON / BLUE</label><input id="theme-primaryBlue" type="color" value="#2563eb"></div>
-      <div class="field"><label>ACCENT / NEON BLUE</label><input id="theme-neonBlue" type="color" value="#38bdf8"></div>
-     </div>
+     <div class="notice">The original Answer Site dark-blue home theme is preserved. Panel appearance presets above only change the Admin Panel.</div>
      <button class="btn" id="saveSettingsBtn">Save Home Settings</button>
     </div>
     <div class="notice">Settings save to Firestore at <b>siteSettings/home</b> and sync live with <b>index.html</b>.</div>
@@ -895,8 +930,31 @@ if(auth && onAuthStateChanged){
 }
 
 function closeMenu(){const side=$("adminSidebar"),back=$("menuBackdrop"),toggle=$("menuToggle");side?.classList.remove("open");back?.classList.remove("show");toggle?.setAttribute("aria-expanded","false")}
-function go(s){document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.section===s));document.querySelectorAll(".section").forEach(x=>x.classList.toggle("active",x.id==="section-"+s));closeMenu();window.scrollTo({top:0,behavior:"smooth"})}
+const APP_SETTING_KEYS=["settings","menuvisibility","walletgateway","categories","formbuilder","sessioncontrol","topusers"];
+function go(s){
+ if(s==="appsettings")s="settings";
+ const inSettings=APP_SETTING_KEYS.includes(s);
+ document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.section===(inSettings?"settings":s)));
+ document.querySelectorAll(".section").forEach(x=>x.classList.toggle("active",x.id==="section-"+s));
+ const shell=$("appSettingsShell");
+ if(shell)shell.classList.toggle("visible",inSettings);
+ document.querySelectorAll(".app-settings-tab").forEach(b=>b.classList.toggle("active",b.dataset.appTab===s));
+ closeMenu();
+ window.scrollTo({top:0,behavior:"smooth"});
+}
 $("menuToggle").addEventListener("click",()=>{const open=!$("adminSidebar").classList.contains("open");$("adminSidebar").classList.toggle("open",open);$("menuBackdrop").classList.toggle("show",open);$("menuToggle").setAttribute("aria-expanded",String(open))});
+document.querySelectorAll(".app-settings-tab").forEach(b=>b.addEventListener("click",()=>go(b.dataset.appTab)));
+document.querySelectorAll(".theme-swatch").forEach(b=>b.addEventListener("click",()=>{
+ const theme=b.dataset.adminTheme||"classic";
+ document.body.dataset.adminTheme=theme;
+ try{localStorage.setItem("answerSiteAdminTheme",theme)}catch(_){}
+ document.querySelectorAll(".theme-swatch").forEach(x=>x.classList.toggle("active",x===b));
+}));
+try{
+ const savedTheme=localStorage.getItem("answerSiteAdminTheme")||"classic";
+ document.body.dataset.adminTheme=savedTheme;
+ document.querySelectorAll(".theme-swatch").forEach(x=>x.classList.toggle("active",x.dataset.adminTheme===savedTheme));
+}catch(_){}
 $("menuBackdrop").addEventListener("click",closeMenu);
 document.querySelectorAll(".nav-btn").forEach(b=>b.addEventListener("click",()=>go(b.dataset.section)));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.go)));
@@ -2132,13 +2190,7 @@ async function loadSettings(){
    if(ord)ord.value=String(cfg.order??index+1);
    if(title&&cfg.title)title.value=cfg.title;
   });
-  const theme=d.homeTheme||{};
-  $("theme-bgDark").value=/^#[0-9a-fA-F]{6}$/.test(theme.bgDark||"")?theme.bgDark:"#060913";
-  $("theme-bgCard").value=/^#[0-9a-fA-F]{6}$/.test(theme.bgCard||"")?theme.bgCard:"#0d1324";
-  $("theme-primaryBlue").value=/^#[0-9a-fA-F]{6}$/.test(theme.primaryBlue||"")?theme.primaryBlue:"#2563eb";
-  $("theme-neonBlue").value=/^#[0-9a-fA-F]{6}$/.test(theme.neonBlue||"")?theme.neonBlue:"#38bdf8";
-
-  const savedVis=d.menuVisibility||{};
+remove theme load  const savedVis=d.menuVisibility||{};
   MENU_TOGGLE_ITEMS.forEach(item=>{
    if(typeof savedVis[item.key]==="boolean")menuVisibilityState[item.key]=savedVis[item.key];
    else if(item.key==="depositWithdraw" && typeof d.showDepositWithdrawMenu==="boolean")menuVisibilityState[item.key]=d.showDepositWithdrawMenu;
@@ -2190,11 +2242,7 @@ $("saveSettingsBtn").addEventListener("click",async()=>{
    order:Math.max(1,Math.min(99,Number($("layout-"+key+"-order").value)||index+1)),
    title:$("layout-"+key+"-title").value.trim()
   }]))},
-  homeTheme:{
-   bgDark:$("theme-bgDark").value,bgCard:$("theme-bgCard").value,
-   primaryBlue:$("theme-primaryBlue").value,neonBlue:$("theme-neonBlue").value
-  },
-  updatedAt:new Date().toISOString()
+remove theme save  updatedAt:new Date().toISOString()
  };
  try{
   await setDoc(doc(db,"siteSettings","home"),data,{merge:true});

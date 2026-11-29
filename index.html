@@ -2950,11 +2950,15 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const nextUnsuccessful = Math.max(Number(userSnapData.unsuccessfulAnswers || 0) + 1, uniqueIds.length);
       const submitted = Math.max(0, Number(userSnapData.submittedCount || 0));
       const successful = Math.max(0, submitted - nextUnsuccessful);
-      const nextBalance = computeUserBalance({ ...userSnapData, unsuccessfulAnswers: nextUnsuccessful, unsuccessfulJobIds: uniqueIds });
+      const hasBalanceOverride = userSnapData.balanceOverride !== undefined && userSnapData.balanceOverride !== null && userSnapData.balanceOverride !== "";
+      const nextBalance = hasBalanceOverride
+        ? Math.max(0, computeUserBalance(userSnapData) - Number(siteSettingsCache.deductionPerFail || 0))
+        : computeUserBalance({ ...userSnapData, unsuccessfulAnswers: nextUnsuccessful, unsuccessfulJobIds: uniqueIds });
       await setDoc(doc(db, "users", targetDocId), {
         unsuccessfulAnswers: nextUnsuccessful,
         unsuccessfulJobIds: uniqueIds,
         balance: Number(nextBalance.toFixed(2)),
+        ...(hasBalanceOverride ? { balanceOverride: Number(nextBalance.toFixed(2)) } : {}),
         successfulAnswers: successful,
         successRate: submitted ? Number((successful / submitted * 100).toFixed(2)) : 0,
         updatedAt: new Date().toISOString()
@@ -3797,7 +3801,14 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             archivedAt: new Date().toISOString(),
             archivedBy: currentUser.uid
           });
-          await deleteDoc(jobRef);
+          try {
+            await deleteDoc(jobRef);
+          } catch (deleteError) {
+            closeDislikeModal();
+            await triggerSearch();
+            showToast("Job was archived, but hiding it from Home is blocked by Firestore Rules. Admin permission is required.");
+            return;
+          }
 
           try {
             await recordUnsuccessfulJobForUser(authorUid, authorLogin, `${docId}_deleted`);
@@ -3909,6 +3920,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           if (hasBalanceOverride) userUpdate.balanceOverride = Number(nextBalance.toFixed(2));
           await updateDoc(userDocRef, userUpdate);
         } catch (balanceError) {
+          currentUserData.balanceSyncPending = true;
           console.warn("Answer posted, but user balance sync was blocked:", balanceError);
         }
         currentUserData.successfulAnswers = Math.max(0, nextSubmitted - Math.max(Number(currentUserData.unsuccessfulAnswers || 0), Array.isArray(currentUserData.unsuccessfulJobIds) ? currentUserData.unsuccessfulJobIds.length : 0));
@@ -3924,7 +3936,9 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
         savePendingJobReloadState(jobIdRaw, jobName);
         showJobReloadPopup(jobIdRaw, jobName);
-        showToast("Answer posted successfully!" + (currentUserData.balanceSyncPending ? " Balance sync pending." : ""));
+        showToast(currentUserData.balanceSyncPending
+          ? "Answer posted. Balance update is blocked by Firestore Rules; Admin must allow the safe user-balance fields."
+          : "Answer posted successfully!");
       } catch (err) {
         showToast("Could not post answer: " + (err.message || err));
       } finally {

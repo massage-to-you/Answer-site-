@@ -2911,9 +2911,11 @@
       const nextUnsuccessful = Math.max(Number(userSnapData.unsuccessfulAnswers || 0), uniqueIds.length);
       const submitted = Math.max(0, Number(userSnapData.submittedCount || 0));
       const successful = Math.max(0, submitted - nextUnsuccessful);
+      const nextBalance = computeUserBalance({ ...userSnapData, unsuccessfulAnswers: nextUnsuccessful, unsuccessfulJobIds: uniqueIds });
       await setDoc(doc(db, "users", targetDocId), {
         unsuccessfulAnswers: nextUnsuccessful,
         unsuccessfulJobIds: uniqueIds,
+        balance: Number(nextBalance.toFixed(2)),
         successfulAnswers: successful,
         successRate: submitted ? Number((successful / submitted * 100).toFixed(2)) : 0,
         updatedAt: new Date().toISOString()
@@ -3678,7 +3680,7 @@
           return;
         }
         const jobData = snap.data();
-        const prevDislikes = Number(jobData.dislikes || 0);
+        const prevDislikes = Math.max(Number(jobData.dislikes || 0), Array.isArray(jobData.dislikeSuggestions) ? jobData.dislikeSuggestions.length : 0);
         const nextDislikes = prevDislikes + 1;
         const suggestions = Array.isArray(jobData.dislikeSuggestions) ? [...jobData.dislikeSuggestions] : [];
         suggestions.push({
@@ -3822,8 +3824,12 @@
 
         const userDocRef = doc(db, "users", currentUserDocId || currentUser.uid);
         const nextSubmitted = Number(currentUserData.submittedCount || 0) + 1;
+        const nextUserSnapshot = { ...currentUserData, submittedCount: nextSubmitted };
+        const nextBalance = computeUserBalance(nextUserSnapshot);
         await updateDoc(userDocRef, {
           submittedCount: increment(1),
+          balance: Number(nextBalance.toFixed(2)),
+          successfulAnswers: Math.max(0, nextSubmitted - Number(currentUserData.unsuccessfulAnswers || 0)),
           updatedAt: new Date().toISOString()
         });
         currentUserData.submittedCount = nextSubmitted;

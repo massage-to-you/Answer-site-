@@ -2263,8 +2263,8 @@
       const dwVisible = (typeof vis.depositWithdraw === "boolean")
         ? vis.depositWithdraw
         : (siteSettingsCache.showDepositWithdrawMenu !== false);
-      const homeBalVisible = siteSettingsCache.showHomeBalanceSection !== false;
-      const homeDepVisible = siteSettingsCache.showHomeDepositSection !== false;
+      const homeBalVisible = true;
+      const homeDepVisible = true;
 
       const strip = document.getElementById("walletStrip");
       const balBox = document.getElementById("homeBalanceBox");
@@ -2351,7 +2351,7 @@
       if (el) el.textContent = getWalletNumberForMethod(method);
     };
 
-    window.copyDepositNumber = function() {
+    window.copyDepositNumber = async function() {
       const num = document.getElementById("dpSendToNumber")?.textContent || "";
       if (!num) return;
       const copied = await copyTextToClipboard(num);
@@ -3161,7 +3161,7 @@
         let visible = cfg.visible !== false;
         const menuVisibility = siteSettingsCache.menuVisibility || {};
         if (key === "wallet") {
-          visible = visible && (siteSettingsCache.showHomeBalanceSection !== false || siteSettingsCache.showHomeDepositSection !== false);
+          visible = visible;
         }
         if (key === "headline" && siteSettingsCache.showHomeHeadline === false) visible = false;
         if (key === "notice") visible = visible && siteSettingsCache.showHomeNotice !== false && Boolean(document.getElementById("homeNoticeText")?.textContent.trim());
@@ -3330,7 +3330,7 @@
       if (numEl) numEl.textContent = getSelectedPaymentNumber();
     }
 
-    window.copySelectedPaymentNumber = function() {
+    window.copySelectedPaymentNumber = async function() {
       const num = getSelectedPaymentNumber();
       if (!num) return;
       const copied = await copyTextToClipboard(num);

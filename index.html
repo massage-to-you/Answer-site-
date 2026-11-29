@@ -1339,6 +1339,7 @@
     .result-card:hover{transform:translateY(-2px);border-color:var(--border-color)}
     .marquee-window{box-shadow:0 8px 24px rgba(0,0,0,.18)}
     @media(max-width:520px){.header-reload-btn{width:33px;height:33px;flex-basis:33px}.uid-badge{font-size:11px;padding:5px 8px}.header-right-group{gap:5px}}
+.wallet-strip-heading{grid-column:1/-1;color:var(--neon-blue);font-size:12px;font-weight:800;letter-spacing:.45px;padding:0 2px 2px;text-transform:uppercase}
 </style>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./app-icon.svg" type="image/svg+xml">
@@ -1461,6 +1462,7 @@
 
     <!-- Balance & Deposit Section (Above Scrolling Headline) -->
     <div class="wallet-strip" id="walletStrip">
+      <div class="wallet-strip-heading" id="wallet-strip-heading">Balance &amp; Deposit</div>
       <div class="wallet-box clickable-wallet" id="homeBalanceBox" onclick="openWalletPage('withdraw')" title="Click to open Withdraw / Deposit">
         <div class="wallet-title"><i class="fa-solid fa-coins" style="color:var(--success);"></i> Balance</div>
         <div class="wallet-value balance-amt" id="ui-user-balance">0.00 BDT</div>
@@ -3113,7 +3115,7 @@
             if (searchEl) searchEl.placeholder = cfg.title;
           }
           const titleMap = {
-            headline: "ui-headline-text", notice: "homeNoticeTitle", guide: "homeGuideTitle",
+            wallet: "wallet-strip-heading", headline: "ui-headline-text", notice: "homeNoticeTitle", guide: "homeGuideTitle",
             rules: "homeRulesTitle", post: "post-shortcut-text",
             results: "sec-results-title", workup: "ui-win1-title-text"
           };

@@ -1959,7 +1959,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
     import {
       collection, getDocs, getDoc, doc, setDoc, addDoc, updateDoc, deleteDoc,
-      query, where, limit, serverTimestamp, onSnapshot, increment, Timestamp
+      query, where, limit, serverTimestamp, onSnapshot, increment, Timestamp, writeBatch
     } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
     import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js";
 
@@ -3769,13 +3769,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           return;
         }
         const reactionTime = new Date().toISOString();
-        await setDoc(reactionRef, {
-          uid: currentUser.uid,
-          type: "dislike",
-          reaction: "dislike",
-          suggestedAnswer: suggestion,
-          createdAt: reactionTime
-        });
         suggestions.push({
           uid: currentUser.uid,
           loginId: currentUserData.loginId || currentUser.uid,
@@ -3796,19 +3789,33 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             dislikeSuggestions: suggestions,
             archived: true,
             autoDeleted: true,
-            archivedReason: "3_dislikes_auto_delete",
-            archiveStatus: "deleted_3_dislikes",
+            archivedReason: "3_dislikes",
+            archiveStatus: "archived",
             archivedAt: new Date().toISOString(),
             archivedBy: currentUser.uid
           });
-          try {
-            await deleteDoc(jobRef);
-          } catch (deleteError) {
-            closeDislikeModal();
-            await triggerSearch();
-            showToast("Job was archived, but hiding it from Home is blocked by Firestore Rules. Admin permission is required.");
-            return;
-          }
+          const batch = writeBatch(db);
+          batch.set(reactionRef, {
+            uid: currentUser.uid,
+            type: "dislike",
+            reaction: "dislike",
+            suggestedAnswer: suggestion,
+            createdAt: reactionTime
+          });
+          batch.set(doc(db, "archivedJobs", docId), {
+            ...jobData,
+            id: docId,
+            dislikes: nextDislikes,
+            dislikeSuggestions: suggestions,
+            archived: true,
+            autoDeleted: true,
+            archivedReason: "3_dislikes",
+            archiveStatus: "archived",
+            archivedAt: new Date().toISOString(),
+            archivedBy: currentUser.uid
+          });
+          batch.delete(jobRef);
+          await batch.commit();
 
           try {
             await recordUnsuccessfulJobForUser(authorUid, authorLogin, `${docId}_deleted`);
@@ -3817,11 +3824,20 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           }
           showToast("3rd dislike archived. If the job remains visible, Firestore Rules must allow the archive/delete operation.");
         } else {
-          await updateDoc(jobRef, {
+          const batch = writeBatch(db);
+          batch.set(reactionRef, {
+            uid: currentUser.uid,
+            type: "dislike",
+            reaction: "dislike",
+            suggestedAnswer: suggestion,
+            createdAt: reactionTime
+          });
+          batch.update(jobRef, {
             dislikes: nextDislikes,
             dislikeSuggestions: suggestions,
             updatedAt: new Date().toISOString()
           });
+          await batch.commit();
 
           showToast(`Dislike #${nextDislikes} recorded and sent to Admin review.`);
         }

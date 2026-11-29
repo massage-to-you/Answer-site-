@@ -236,6 +236,9 @@
       filter: brightness(1.06);
     }
 
+    .header-reload-btn{width:36px;height:36px;flex:0 0 36px;border:1px solid var(--border-color);border-radius:10px;background:rgba(56,189,248,.10);color:var(--neon-blue);display:inline-flex;align-items:center;justify-content:center;font-size:15px;cursor:pointer;transition:transform .25s ease,background .25s ease,box-shadow .25s ease}
+    .header-reload-btn:hover{transform:rotate(35deg);background:var(--primary-blue);color:#fff;box-shadow:0 0 18px var(--blue-glow)}
+    .header-reload-btn:active{transform:rotate(180deg) scale(.94)}
     .uid-badge {
       background: rgba(37, 99, 235, 0.15);
       border: 1px solid var(--primary-blue);
@@ -449,6 +452,13 @@
     .view-section.active {
       display: block;
     }
+    #view-home.active{display:flex;flex-direction:column;gap:0}
+    #homeInfoPanels{display:contents}
+    #walletStrip{order:1}
+    #view-home>*{flex-shrink:0}
+    .home-section-animated{animation:homeSectionIn .42s cubic-bezier(.2,.7,.2,1) both}
+    @keyframes homeSectionIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+    @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
 
     @keyframes fadeIn {
       from { opacity: 0; transform: translateY(6px); }
@@ -1318,7 +1328,18 @@
       font-weight: 800;
       margin-top: 4px;
     }
-  </style>
+  
+    /* Premium UI polish */
+    .panel-card,.result-box,.wallet-box,.window-card,.info-accordion{transition:transform .24s ease,border-color .24s ease,box-shadow .24s ease}
+    .panel-card:hover,.result-card:hover,.wallet-box:hover,.window-card:hover{border-color:rgba(56,189,248,.38);box-shadow:0 14px 34px rgba(0,0,0,.28)}
+    .section-title,.panel-header{letter-spacing:.15px}
+    button,.nav-item,.search-btn,.post-shortcut-btn{transition:transform .2s ease,filter .2s ease,background .2s ease,box-shadow .2s ease}
+    button:active{transform:scale(.98)}
+    .result-card{transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease}
+    .result-card:hover{transform:translateY(-2px);border-color:var(--border-color)}
+    .marquee-window{box-shadow:0 8px 24px rgba(0,0,0,.18)}
+    @media(max-width:520px){.header-reload-btn{width:33px;height:33px;flex-basis:33px}.uid-badge{font-size:11px;padding:5px 8px}.header-right-group{gap:5px}}
+</style>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./app-icon.svg" type="image/svg+xml">
 </head>
@@ -1345,6 +1366,7 @@
       <a href="admin.html" class="admin-nav-btn" id="adminHeaderLinkBtn" title="Open Admin Panel">
         <i class="fa-solid fa-user-shield"></i> Admin
       </a>
+      <button type="button" class="header-reload-btn" id="siteReloadBtn" onclick="window.location.reload()" title="Reload current page" aria-label="Reload current page"><i class="fa-solid fa-rotate-right"></i></button>
       <div class="uid-badge" id="ui-user-uid">UID: 1234</div>
     </div>
   </header>
@@ -1470,7 +1492,7 @@
       </div>
 
       <!-- Search Bar -->
-      <div class="search-wrapper">
+      <div class="search-wrapper" id="sec-search">
         <input
           type="text"
           id="searchInput"
@@ -1483,15 +1505,15 @@
         </button>
       </div>
 
-      <div class="post-shortcut-wrap">
+      <div class="post-shortcut-wrap" id="sec-post-shortcut">
         <button type="button" class="post-shortcut-btn" onclick="switchView('post-answer', document.getElementById('nav-post'))">
-          <i class="fa-solid fa-plus-circle"></i> Post New Answer
+          <i class="fa-solid fa-plus-circle"></i> <span id="post-shortcut-text">Post New Answer</span>
         </button>
       </div>
 
       <!-- Result Box -->
       <div id="sec-results">
-        <div class="section-title"><i class="fa-solid fa-square-poll-vertical"></i> Result Box</div>
+        <div class="section-title"><i class="fa-solid fa-square-poll-vertical"></i> <span id="sec-results-title">Result Box</span></div>
         <div class="result-box" id="resultContainer"></div>
       </div>
 
@@ -1499,7 +1521,7 @@
       <div class="windows-grid" id="sec-windows">
         <div class="window-card" id="sec-window-1">
           <div class="window-header">
-            <span id="ui-win1-title"><i class="fa-solid fa-globe"></i> WorkUpJob</span>
+            <span id="ui-win1-title"><i class="fa-solid fa-globe"></i> <span id="ui-win1-title-text">WorkUpJob</span></span>
             <div class="window-controls">
               <button type="button" class="win-action-btn" id="win1ExpandBtn" onclick="toggleExpandWindow('sec-window-1', this)" title="Expand / Shrink Window">
                 <i class="fa-solid fa-up-right-and-down-left-from-center"></i> Expand
@@ -3072,6 +3094,38 @@
       }
     }
 
+    function applyHomeLayoutAndTheme(layout = {}, theme = {}) {
+      const sectionMap = {
+        wallet: "walletStrip", headline: "sec-headline", notice: "homeNoticePanel",
+        guide: "homeGuidePanel", rules: "homeRulesPanel", search: "sec-search",
+        post: "sec-post-shortcut", results: "sec-results", workup: "sec-windows"
+      };
+      const sections = layout.sections || {};
+      Object.entries(sectionMap).forEach(([key, id], index) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const cfg = sections[key] || {};
+        el.classList.toggle("hidden-by-admin", cfg.visible === false);
+        el.style.order = String(Number.isFinite(Number(cfg.order)) ? Number(cfg.order) : index + 1);
+        if (cfg.title) {
+          const titleMap = {
+            headline: "ui-headline-text", notice: "homeNoticeTitle", guide: "homeGuideTitle",
+            rules: "homeRulesTitle", post: "post-shortcut-text",
+            results: "sec-results-title", workup: "ui-win1-title-text"
+          };
+          const titleEl = titleMap[key] ? document.getElementById(titleMap[key]) : null;
+          if (titleEl) titleEl.textContent = cfg.title;
+        }
+      });
+      const colors = {
+        "--bg-dark": theme.bgDark, "--bg-card": theme.bgCard,
+        "--primary-blue": theme.primaryBlue, "--neon-blue": theme.neonBlue
+      };
+      Object.entries(colors).forEach(([name, value]) => {
+        if (/^#[0-9a-fA-F]{6}$/.test(String(value || ""))) document.documentElement.style.setProperty(name, value);
+      });
+    }
+
     async function applySiteSettings() {
       try {
         const [homeSnap, gwSnap] = await Promise.all([
@@ -3086,6 +3140,7 @@
         if (homeSnap.exists()) {
           const data = homeSnap.data();
           siteSettingsCache = { ...siteSettingsCache, ...data };
+          applyHomeLayoutAndTheme(data.homeLayout || {}, data.homeTheme || {});
 
           if (data.homeHeadline !== undefined) {
             const hlEl = document.getElementById("ui-headline-text");

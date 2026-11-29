@@ -1587,6 +1587,10 @@
         <h4 style="color:var(--neon-blue); margin-bottom:14px;">Your Account Details</h4>
         <div class="form-group"><label>Your Login ID</label><input type="text" class="form-control" id="prof-uid-pass" value="Login ID: Loading..." readonly></div>
         <div class="form-group"><label>Validity Date</label><input type="text" class="form-control" id="prof-validity" value="Not set" readonly style="color: var(--success); font-weight:600;"></div>
+        <div class="profile-stats-row" style="margin:14px 0;">
+          <div class="success-meta"><strong>Payment Received</strong><br><span id="profile-payment-received">0.00 BDT</span></div>
+          <div class="success-meta"><strong>Total Deposit</strong><br><span id="profile-total-deposit">0.00 BDT</span></div>
+        </div>
         <div class="profile-stats">
           <h4 style="color:var(--neon-blue);margin-bottom:12px;">Your Job Success Rate</h4>
           <div class="profile-stats-row">
@@ -1941,14 +1945,16 @@
 
   <!-- index.html - Main Portal & Firebase Logic -->
   <script type="module">
-    import { auth, db } from "./firebase.js";
+    import app, { auth, db } from "./firebase.js";
+    import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js";
     import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
     import {
       collection, getDocs, getDoc, doc, setDoc, addDoc, updateDoc, deleteDoc,
       query, where, limit, serverTimestamp, onSnapshot, increment, Timestamp
     } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
-    const ADMIN_UID = "DEBuc9USNcULaH9BY1tXvbRJZYn1";
+    const answerStorage = getStorage(app);
+    const ADMIN_UID = "DEBuc9USNcULaH9BY1";
     const FORTY_EIGHT_HOURS_MS = 48 * 60 * 60 * 1000;
     const JOB_RELOAD_POPUP_STORAGE_KEY = "answer_site_pending_job_reload_v1";
 
@@ -2198,6 +2204,18 @@
       });
     }
 
+    async function uploadAnswerImageToStorage(dataUrl, jobId) {
+      if (!dataUrl || !String(dataUrl).startsWith("data:image/")) return dataUrl || "";
+      const response = await fetch(dataUrl);
+      if (!response.ok) throw new Error("Could not read the selected image.");
+      const blob = await response.blob();
+      const safeId = String(jobId || "answer").replace(/[^a-zA-Z0-9_-]/g, "_");
+      const path = `answer-images/${currentUser.uid}/${safeId}-${Date.now()}.jpg`;
+      const imageRef = storageRef(answerStorage, path);
+      await uploadBytes(imageRef, blob, { contentType: blob.type || "image/jpeg" });
+      return await getDownloadURL(imageRef);
+    }
+
     function computeUserBalance(uData) {
       if (!uData) return 0;
       if (uData.balanceOverride !== undefined && uData.balanceOverride !== null && uData.balanceOverride !== "") {
@@ -2245,8 +2263,8 @@
       const dwVisible = (typeof vis.depositWithdraw === "boolean")
         ? vis.depositWithdraw
         : (siteSettingsCache.showDepositWithdrawMenu !== false);
-      const homeBalVisible = dwVisible && (siteSettingsCache.showHomeBalanceSection !== false);
-      const homeDepVisible = dwVisible && (siteSettingsCache.showHomeDepositSection !== false);
+      const homeBalVisible = siteSettingsCache.showHomeBalanceSection !== false;
+      const homeDepVisible = siteSettingsCache.showHomeDepositSection !== false;
 
       const strip = document.getElementById("walletStrip");
       const balBox = document.getElementById("homeBalanceBox");
@@ -2258,28 +2276,23 @@
 
       const navMap = {
         home: document.querySelector('.nav-item[data-view="home"]'),
+        profile: document.getElementById("nav-profile"),
         postAnswer: document.getElementById("nav-post"),
         myAnswers: document.getElementById("nav-my-ans"),
         topUsers: document.getElementById("nav-top-users"),
+        notifications: document.getElementById("nav-notifications"),
         renew: document.getElementById("nav-renew"),
         depositWithdraw: document.getElementById("nav-wallet-wd"),
         supportTicket: document.getElementById("nav-ticket"),
-        guide: document.getElementById("homeGuidePanel"),
-        rules: document.getElementById("homeRulesPanel"),
         support: document.getElementById("nav-support")
       };
 
       Object.entries(navMap).forEach(([key, el]) => {
         if (!el) return;
-        let allowed = typeof vis[key] === "boolean"
+        const allowed = typeof vis[key] === "boolean"
           ? vis[key]
           : (key === "depositWithdraw" ? dwVisible : true);
-        if (key === "guide" || key === "rules") allowed = allowed && layoutSections[key]?.visible !== false;
-        if (key === "guide" || key === "rules") {
-          el.classList.toggle("hidden-by-admin", !allowed);
-        } else {
-          el.style.display = allowed ? "" : "none";
-        }
+        el.style.display = allowed ? "" : "none";
       });
     }
 
@@ -2341,8 +2354,8 @@
     window.copyDepositNumber = function() {
       const num = document.getElementById("dpSendToNumber")?.textContent || "";
       if (!num) return;
-      navigator.clipboard?.writeText(num).catch(() => {});
-      showToast("Number copied: " + num);
+      const copied = await copyTextToClipboard(num);
+      showToast(copied ? "Number copied: " + num : "Copy failed. Please copy manually.");
     };
 
     window.submitWithdrawRequest = async function(e) {
@@ -2815,6 +2828,27 @@
       }
     }
 
+    async function loadProfilePaymentTotals() {
+      if (!currentUser) return;
+      const receivedEl = document.getElementById("profile-payment-received");
+      const depositEl = document.getElementById("profile-total-deposit");
+      if (depositEl) depositEl.textContent = `${fmtMoney(currentUserData.depositBalance || 0)} BDT`;
+      if (receivedEl) receivedEl.textContent = "Loading...";
+      try {
+        const snap = await getDocs(query(collection(db, "depositWithdrawRequests"), where("uid", "==", currentUser.uid)));
+        const received = snap.docs.reduce((sum, item) => {
+          const data = item.data() || {};
+          const type = String(data.type || data.requestType || "").toLowerCase();
+          const status = String(data.status || "").toLowerCase();
+          return type === "deposit" && status === "approved" ? sum + Math.max(0, Number(data.amount || 0)) : sum;
+        }, 0);
+        if (receivedEl) receivedEl.textContent = `${fmtMoney(received)} BDT`;
+      } catch (error) {
+        if (receivedEl) receivedEl.textContent = "Unavailable";
+        console.warn("Profile payment totals unavailable:", error);
+      }
+    }
+
     function computeUserStats(uData, jobsList = []) {
       const uid = currentUser?.uid || "";
       const loginId = (uData?.loginId || "").toLowerCase();
@@ -2873,14 +2907,15 @@
       const uniqueIds = keyStr && !existingIds.includes(keyStr)
         ? [...existingIds, keyStr]
         : existingIds;
-      const nextUnsuccessful = Math.max(
-        Number(userSnapData.unsuccessfulAnswers || 0) + 1,
-        uniqueIds.length
-      );
-
+      if (keyStr && existingIds.includes(keyStr)) return;
+      const nextUnsuccessful = Math.max(Number(userSnapData.unsuccessfulAnswers || 0), uniqueIds.length);
+      const submitted = Math.max(0, Number(userSnapData.submittedCount || 0));
+      const successful = Math.max(0, submitted - nextUnsuccessful);
       await setDoc(doc(db, "users", targetDocId), {
         unsuccessfulAnswers: nextUnsuccessful,
         unsuccessfulJobIds: uniqueIds,
+        successfulAnswers: successful,
+        successRate: submitted ? Number((successful / submitted * 100).toFixed(2)) : 0,
         updatedAt: new Date().toISOString()
       }, { merge: true });
 
@@ -3064,8 +3099,8 @@
         `;
       };
 
-      const html = renderGroup("Admin Selected Top Users", "fa-crown", manual, true) +
-                   renderGroup("Live Submitted Ranking", "fa-chart-line", auto.slice(0, 10), false);
+      const html = (topData.showManualUsers !== false ? renderGroup("Admin Selected Top Users", "fa-crown", manual, true) : "") +
+                   (topData.showAutoUsers !== false ? renderGroup("Live Submitted Ranking", "fa-chart-line", auto.slice(0, 10), false) : "");
       box.innerHTML = html || '<div class="top-users-empty">No Top Users available right now.</div>';
     }
 
@@ -3126,13 +3161,12 @@
         let visible = cfg.visible !== false;
         const menuVisibility = siteSettingsCache.menuVisibility || {};
         if (key === "wallet") {
-          visible = visible && menuVisibility.depositWithdraw !== false && siteSettingsCache.showDepositWithdrawMenu !== false &&
-            (siteSettingsCache.showHomeBalanceSection !== false || siteSettingsCache.showHomeDepositSection !== false);
+          visible = visible && (siteSettingsCache.showHomeBalanceSection !== false || siteSettingsCache.showHomeDepositSection !== false);
         }
         if (key === "headline" && siteSettingsCache.showHomeHeadline === false) visible = false;
         if (key === "notice") visible = visible && siteSettingsCache.showHomeNotice !== false && Boolean(document.getElementById("homeNoticeText")?.textContent.trim());
-        if (key === "guide") visible = visible && siteSettingsCache.showUserGuide !== false && menuVisibility.guide !== false && Boolean(document.getElementById("homeGuideText")?.textContent.trim());
-        if (key === "rules") visible = visible && siteSettingsCache.showUserRules !== false && menuVisibility.rules !== false && Boolean(document.getElementById("homeRulesText")?.textContent.trim());
+        if (key === "guide") visible = visible && siteSettingsCache.showUserGuide !== false && Boolean(document.getElementById("homeGuideText")?.textContent.trim());
+        if (key === "rules") visible = visible && siteSettingsCache.showUserRules !== false && Boolean(document.getElementById("homeRulesText")?.textContent.trim());
         el.classList.toggle("hidden-by-admin", !visible);
         if (!visible) el.style.display = "none";
         else if (key !== "wallet") el.style.display = "";
@@ -3299,8 +3333,8 @@
     window.copySelectedPaymentNumber = function() {
       const num = getSelectedPaymentNumber();
       if (!num) return;
-      navigator.clipboard?.writeText(num).catch(() => {});
-      showToast("Number copied: " + num);
+      const copied = await copyTextToClipboard(num);
+      showToast(copied ? "Number copied: " + num : "Copy failed. Please copy manually.");
     };
 
     onSnapshot(doc(db, "siteSettings", "home"), snap => {
@@ -3371,6 +3405,7 @@
       await loadMyRenewHistory();
       await loadMySupportTickets();
       await loadMyDwHistory();
+      await loadProfilePaymentTotals();
       await recordLoginHistory(user);
 
       const expired = checkAccountExpiration(userData);
@@ -3447,6 +3482,7 @@
       }
       if (viewName === "profile") {
         renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
+        loadProfilePaymentTotals();
       }
 
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -3578,9 +3614,31 @@
       }).join("");
     };
 
-    window.copyAnswerText = function(text) {
-      navigator.clipboard?.writeText(String(text || "")).catch(() => {});
-      showToast("Answer copied!");
+    async function copyTextToClipboard(value) {
+      const text = String(value ?? "");
+      if (!text) return false;
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch (_) {}
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      area.style.left = "-9999px";
+      document.body.appendChild(area);
+      area.select(); area.setSelectionRange(0, area.value.length);
+      let copied = false;
+      try { copied = document.execCommand("copy"); } catch (_) {}
+      area.remove();
+      return copied;
+    }
+    window.copyAnswerText = async function(text) {
+      const copied = await copyTextToClipboard(text);
+      showToast(copied ? "Answer copied!" : "Copy failed. Please select and copy manually.");
     };
 
     window.openDislikeModal = function(docId, displayJobId, jobName) {
@@ -3739,13 +3797,14 @@
       try {
         const cleanDocId = jobIdRaw.replace(/[\/\\?#%]/g, "_");
         const loginId = currentUserData.loginId || currentUser.email?.split("@")[0] || currentUser.uid;
+        const uploadedImageUrl = imageUrl ? await uploadAnswerImageToStorage(imageUrl, cleanDocId) : "";
         const payload = {
           id: cleanDocId,
           jobId: jobIdRaw,
           jobName,
           answer,
-          image: imageUrl,
-          imageUrl,
+          image: uploadedImageUrl,
+          imageUrl: uploadedImageUrl,
           youtubeLink,
           customFields: customData,
           authorUID: currentUser.uid,
@@ -3768,8 +3827,10 @@
           updatedAt: new Date().toISOString()
         });
         currentUserData.submittedCount = nextSubmitted;
-
+        currentUserData.successfulAnswers = Math.max(0, nextSubmitted - Number(currentUserData.unsuccessfulAnswers || 0));
+        currentUserData.successRate = nextSubmitted ? Number((currentUserData.successfulAnswers / nextSubmitted * 100).toFixed(2)) : 0;
         await loadAllJobs();
+        renderUserWallets();
         renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
 
         e.target.reset();

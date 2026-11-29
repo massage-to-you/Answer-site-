@@ -315,6 +315,11 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
      <div class="toolbar"><input class="search" id="jobSearch" placeholder="Search Job ID, name, answer or submitter"><button class="btn secondary" id="refreshJobs">Refresh</button><button class="btn danger" id="deleteOld100Jobs">Delete Oldest 100 Jobs</button></div>
      <div class="table-wrap"><table><thead><tr><th>JOB ID</th><th>JOB NAME</th><th>ANSWER</th><th>SUBMITTER</th><th>ACTION</th></tr></thead><tbody id="jobsBody"></tbody></table></div><div class="empty" id="jobsEmpty">Loading...</div>
     </div>
+    <div class="panel" style="margin-top:12px">
+     <div class="panel-head"><h3>Disliked Jobs · Admin Review (1–2 Dislikes)</h3><button class="btn secondary" id="refreshDislikedJobs">Refresh</button></div>
+     <div class="table-wrap"><table><thead><tr><th>JOB ID</th><th>JOB NAME</th><th>DISLIKES</th><th>SUBMITTER</th><th>SUGGESTIONS</th></tr></thead><tbody id="dislikedJobsBody"></tbody></table></div>
+     <div class="empty" id="dislikedJobsEmpty">No disliked jobs awaiting review.</div>
+    </div>
    </section>
 
    <section id="section-archive" class="section">
@@ -1872,8 +1877,16 @@ $("deleteAllArchives").addEventListener("click",()=>deleteAllFrom("archivedJobs"
 $("archivesBody").addEventListener("click",e=>{const v=e.target.closest("[data-view-archive]"),r=e.target.closest("[data-restore-archive]");if(v)showArchiveDetails(v.dataset.viewArchive);if(r)restoreArchivedJob(r.dataset.restoreArchive)});
 
 async function loadJobs(){ $("jobsEmpty").textContent="Loading jobs...";try{const s=await getDocs(collection(db,"jobs"));jobs=s.docs.map(d=>({id:d.id,...d.data()}));$("totalJobs").textContent=jobs.length;const recent=[...jobs].slice(-6).reverse();$("recentJobsBody").innerHTML=recent.map(j=>`<tr><td>${esc(j.id)}</td><td>${esc(j.jobName||"—")}</td><td>${esc(j.authorLoginId||j.authorUID||"—")}</td></tr>`).join("")||'<tr><td colspan="3">No jobs yet.</td></tr>';renderJobs();renderWorkHistory()}catch(e){$("jobsEmpty").textContent="Could not load jobs: "+(e.code||e.message)}}
-function renderJobs(){const q=$("jobSearch").value.toLowerCase().trim(),list=jobs.filter(j=>`${j.id} ${j.jobName||""} ${j.answer||""} ${j.authorLoginId||""} ${j.authorUID||""}`.toLowerCase().includes(q));$("jobsBody").innerHTML=list.map(j=>`<tr><td>${esc(j.id)}</td><td>${esc(j.jobName||"—")}</td><td>${esc(j.answer||"—")}</td><td>${esc(j.authorLoginId||j.authorUID||"—")}</td><td><button class="btn secondary" data-edit-job="${esc(j.id)}">Edit</button> <button class="btn danger" data-delete-job="${esc(j.id)}">Delete</button></td></tr>`).join("");$("jobsEmpty").classList.toggle("hidden",list.length>0);if(!list.length)$("jobsEmpty").textContent="No jobs found."}
-$("jobSearch").addEventListener("input",renderJobs);$("refreshJobs").addEventListener("click",loadJobs);
+function renderDislikedJobs(){
+ const list=jobs.filter(j=>Number(j.dislikes||0)>0 && Number(j.dislikes||0)<3);
+ $("dislikedJobsBody").innerHTML=list.map(j=>{
+  const suggestions=(Array.isArray(j.dislikeSuggestions)?j.dislikeSuggestions:[]).map((s,i)=>`${i+1}. ${esc(s.suggestedAnswer||"")}`).join("<br>")||"No suggestion text";
+  return `<tr><td>${esc(j.jobId||j.id)}</td><td>${esc(j.jobName||"—")}</td><td><span class="tag warn">${Number(j.dislikes||0)}/3</span></td><td>${esc(j.authorLoginId||j.authorUID||"—")}</td><td>${suggestions}</td></tr>`;
+ }).join("");
+ $("dislikedJobsEmpty").classList.toggle("hidden",list.length>0);
+}
+function renderJobs(){const q=$("jobSearch").value.toLowerCase().trim(),list=jobs.filter(j=>`${j.id} ${j.jobName||""} ${j.answer||""} ${j.authorLoginId||""} ${j.authorUID||""}`.toLowerCase().includes(q));$("jobsBody").innerHTML=list.map(j=>`<tr><td>${esc(j.id)}</td><td>${esc(j.jobName||"—")}</td><td>${esc(j.answer||"—")}</td><td>${esc(j.authorLoginId||j.authorUID||"—")}</td><td><button class="btn secondary" data-edit-job="${esc(j.id)}">Edit</button> <button class="btn danger" data-delete-job="${esc(j.id)}">Delete</button></td></tr>`).join("");$("jobsEmpty").classList.toggle("hidden",list.length>0);if(!list.length)$("jobsEmpty").textContent="No jobs found.";renderDislikedJobs();}
+$("jobSearch").addEventListener("input",renderJobs);$("refreshJobs").addEventListener("click",loadJobs);$("refreshDislikedJobs")?.addEventListener("click",loadJobs);
 $("addJobBtn").addEventListener("click",()=>openJobForm());
 function openJobForm(id=null){editingJobId=id;const j=id?jobs.find(x=>x.id===id):null;$("jobForm").reset();$("jobModalTitle").textContent=j?"Edit Job":"Add New Job";$("jobId").value=j?.id||"";$("jobId").readOnly=!!j;$("jobName").value=j?.jobName||"";$("jobAnswer").value=j?.answer||"";$("jobCategory").value=j?.category||"";$("jobImage").value=j?.image||j?.imageUrl||"";$("jobVisible").value=String(j?.visible!==false);$("jobStatus").textContent="";openModal("jobModal")}
 $("jobsBody").addEventListener("click",e=>{const a=e.target.closest("[data-edit-job]"),d=e.target.closest("[data-delete-job]");if(a)openJobForm(a.dataset.editJob);if(d)deleteJob(d.dataset.deleteJob)});

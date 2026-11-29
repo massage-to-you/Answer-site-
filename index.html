@@ -3218,6 +3218,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         if (!el) return;
         const cfg = sections[key] || {};
         let visible = cfg.visible !== false;
+        if (key === "workup" && typeof currentUserData.workupFramesVisible === "boolean") visible = currentUserData.workupFramesVisible;
         const menuVisibility = siteSettingsCache.menuVisibility || {};
         if (key === "wallet") {
           visible = visible;
@@ -3472,6 +3473,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       }
 
       currentUserData = userData || {};
+      applyHomeLayoutAndTheme(siteSettingsCache.homeLayout || {});
       const loginIdDisplay = userData?.loginId || user.email?.split("@")[0] || user.uid;
       document.getElementById("ui-user-uid").textContent = "ID: " + loginIdDisplay;
       document.getElementById("prof-uid-pass").value = "Login ID: " + loginIdDisplay;

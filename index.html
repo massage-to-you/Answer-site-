@@ -3108,12 +3108,18 @@
         if (!el) return;
         const cfg = sections[key] || {};
         let visible = cfg.visible !== false;
+        const menuVisibility = siteSettingsCache.menuVisibility || {};
+        if (key === "wallet") {
+          visible = visible && menuVisibility.depositWithdraw !== false && siteSettingsCache.showDepositWithdrawMenu !== false &&
+            (siteSettingsCache.showHomeBalanceSection !== false || siteSettingsCache.showHomeDepositSection !== false);
+        }
         if (key === "headline" && siteSettingsCache.showHomeHeadline === false) visible = false;
         if (key === "notice") visible = visible && siteSettingsCache.showHomeNotice !== false && Boolean(document.getElementById("homeNoticeText")?.textContent.trim());
-        if (key === "guide") visible = visible && siteSettingsCache.showUserGuide !== false && Boolean(document.getElementById("homeGuideText")?.textContent.trim());
-        if (key === "rules") visible = visible && siteSettingsCache.showUserRules !== false && Boolean(document.getElementById("homeRulesText")?.textContent.trim());
+        if (key === "guide") visible = visible && siteSettingsCache.showUserGuide !== false && menuVisibility.guide !== false && Boolean(document.getElementById("homeGuideText")?.textContent.trim());
+        if (key === "rules") visible = visible && siteSettingsCache.showUserRules !== false && menuVisibility.rules !== false && Boolean(document.getElementById("homeRulesText")?.textContent.trim());
         el.classList.toggle("hidden-by-admin", !visible);
-        el.style.display = visible ? "" : "none";
+        if (!visible) el.style.display = "none";
+        else if (key !== "wallet") el.style.display = "";
         el.style.order = String(Number.isFinite(Number(cfg.order)) ? Number(cfg.order) : index + 1);
         if (cfg.title) {
           if (key === "search") {

@@ -475,10 +475,8 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
 
      <div class="field"><label>HOME PAGE NOTICE / TEXT</label><textarea id="homeNotice" placeholder="Write a notice for users..."></textarea></div>
      <div class="divider" style="height:1px;background:var(--line);margin:18px 0"></div>
-     <div class="panel-head"><h3><i class="fa fa-book-open"></i> User Guide &amp; Rules</h3></div>
-     <div class="field"><label>USER GUIDE TITLE</label><input id="userGuideTitle" maxlength="100" placeholder="How to use Answer Site"></div>
+     <div class="panel-head"><h3><i class="fa fa-book-open"></i> User Guide &amp; Rules Content</h3></div>
      <div class="field"><label>USER GUIDE CONTENT</label><textarea id="userGuideText" rows="5" placeholder="Explain how users can submit answers, check their profile, and use the website..."></textarea></div>
-     <div class="field"><label>RULES TITLE</label><input id="userRulesTitle" maxlength="100" placeholder="Website Rules"></div>
      <div class="field"><label>RULES &amp; INSTRUCTIONS</label><textarea id="userRulesText" rows="6" placeholder="Write the rules users must follow..."></textarea></div>
 
      <div class="subhead">Headline Visibility</div>
@@ -2174,9 +2172,7 @@ async function loadSettings(){
   $("nagadNumber").value=d.nagadNumber||"";
   $("rocketNumber").value=d.rocketNumber||"";
   $("homeNotice").value=d.homeNotice||"";
-  $("userGuideTitle").value=d.userGuideTitle||"How to use Answer Site";
   $("userGuideText").value=d.userGuideText||"";
-  $("userRulesTitle").value=d.userRulesTitle||"Website Rules";
   $("userRulesText").value=d.userRulesText||"";
   $("showHomeHeadline").value=String(d.showHomeHeadline!==false);
   $("showRenewHeadline").value=String(d.showRenewHeadline!==false);
@@ -2226,9 +2222,9 @@ $("saveSettingsBtn").addEventListener("click",async()=>{
   nagadNumber:$("nagadNumber").value.trim(),
   rocketNumber:$("rocketNumber").value.trim(),
   homeNotice:$("homeNotice").value,
-  userGuideTitle:$("userGuideTitle").value.trim(),
+  userGuideTitle:$("layout-guide-title").value.trim(),
   userGuideText:$("userGuideText").value,
-  userRulesTitle:$("userRulesTitle").value.trim(),
+  userRulesTitle:$("layout-rules-title").value.trim(),
   userRulesText:$("userRulesText").value,
   showHomeHeadline:$("showHomeHeadline").value==="true",
   showRenewHeadline:$("showRenewHeadline").value==="true",

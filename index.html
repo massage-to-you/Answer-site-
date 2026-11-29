@@ -1349,6 +1349,14 @@
     .marquee-window{box-shadow:0 8px 24px rgba(0,0,0,.18)}
     @media(max-width:520px){.header-reload-btn{width:33px;height:33px;flex-basis:33px}.uid-badge{font-size:11px;padding:5px 8px}.header-right-group{gap:5px}}
 .wallet-strip-heading{grid-column:1/-1;color:var(--neon-blue);font-size:12px;font-weight:800;letter-spacing:.45px;padding:0 2px 2px;text-transform:uppercase}
+.home-image-banner{width:100%;margin:0 0 12px;border:1px solid var(--border-color);border-radius:14px;overflow:hidden;aspect-ratio:16/9;background:var(--bg-card);box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.home-image-banner img{display:block;width:100%;height:100%;object-fit:cover}
+.top-user-number.rank-1{background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#241300;border:1px solid #fde68a}
+.top-user-number.rank-2{background:linear-gradient(135deg,#c7d2fe,#94a3b8);color:#111827;border:1px solid #e2e8f0}
+.top-user-number.rank-3{background:linear-gradient(135deg,#d97706,#92400e);color:#fff;border:1px solid #fbbf24}
+body[data-home-theme='emerald']{--bg-dark:#06130f;--bg-card:#0b211a;--bg-card-hover:#123528;--primary-blue:#059669;--neon-blue:#34d399;--blue-glow:rgba(5,150,105,.32);--border-color:rgba(52,211,153,.2)}
+body[data-home-theme='purple']{--bg-dark:#10091c;--bg-card:#1b1230;--bg-card-hover:#2a1b45;--primary-blue:#7c3aed;--neon-blue:#c084fc;--blue-glow:rgba(124,58,237,.32);--border-color:rgba(192,132,252,.2)}
+body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hover:#15364a;--primary-blue:#0284c7;--neon-blue:#67e8f9;--blue-glow:rgba(2,132,199,.32)}
 /* Keep mobile Home header below the Android status bar */
     @media (max-width: 768px) {
       body { padding-top: max(env(safe-area-inset-top, 0px), 26px); }
@@ -1486,6 +1494,8 @@
         <div class="wallet-value deposit-amt" id="ui-user-deposit">0.00 BDT</div>
       </div>
     </div>
+
+      <div id="homeImageBanner" class="home-image-banner" style="display:none"><img id="homeImageBannerImg" src="" alt="Home banner"></div>
 
       <!-- Scrolling Headline -->
       <div class="headline-box marquee-window" id="sec-headline">
@@ -1626,7 +1636,7 @@
             <label>Upload Image (16:9)</label>
             <input type="file" id="post-img-file" class="form-control" accept="image/*" onchange="previewAndCropImage(event)">
             <input type="hidden" id="post-img-url">
-            <img id="post-img-preview" class="image-preview" alt="16:9 cropped preview">
+            <img id="post-img-preview" class="image-preview" alt="16:9 cropped preview" style="aspect-ratio:16/9;object-fit:cover;border:2px solid var(--neon-blue);">
             <div class="form-help">Upload an image, adjust the 16:9 crop border yourself, then press Apply Crop.</div>
           </div>
           <div class="form-group">
@@ -1702,7 +1712,7 @@
           <p class="headline-text" id="ui-renew-headline" style="font-size:14px;">Send Money to 017XXXXXXXX and submit your Trx ID below.</p>
         </div>
 
-        <div class="send-to-card">
+        <div class="send-to-card" id="renewDepositBalanceBox">
           <div>
             <div style="font-size:11px;color:var(--text-muted);font-weight:700;margin-bottom:4px;">INSTANT RENEWAL WITH DEPOSIT BALANCE</div>
             <div class="send-to-number">Fee: <span id="renewPageDepositFee">4.00</span> · Deposit: <span id="renewPageDepositAvail">0.00</span></div>
@@ -2270,10 +2280,12 @@
       const strip = document.getElementById("walletStrip");
       const balBox = document.getElementById("homeBalanceBox");
       const depBox = document.getElementById("homeDepositBox");
-      if (balBox) balBox.style.display = homeBalVisible ? "" : "none";
-      if (depBox) depBox.style.display = homeDepVisible ? "" : "none";
+      const renewDepositBox = document.getElementById("renewDepositBalanceBox");
+      if (balBox) balBox.style.display = dwVisible && homeBalVisible ? "" : "none";
+      if (depBox) depBox.style.display = dwVisible && homeDepVisible ? "" : "none";
       const layoutSections = siteSettingsCache.homeLayout?.sections || {};
-      if (strip) strip.style.display = (homeBalVisible || homeDepVisible) && layoutSections.wallet?.visible !== false ? "grid" : "none";
+      if (strip) strip.style.display = dwVisible && (homeBalVisible || homeDepVisible) && layoutSections.wallet?.visible !== false ? "grid" : "none";
+      if (renewDepositBox) renewDepositBox.style.display = dwVisible ? "" : "none";
 
       const navMap = {
         home: document.querySelector('.nav-item[data-view="home"]'),
@@ -2930,7 +2942,9 @@
         currentUserData = {
           ...currentUserData,
           unsuccessfulAnswers: nextUnsuccessful,
-          unsuccessfulJobIds: uniqueIds
+          unsuccessfulJobIds: uniqueIds,
+          balance: Number(nextBalance.toFixed(2)),
+          successfulAnswers: successful
         };
         renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
         renderUserWallets();
@@ -3088,12 +3102,13 @@
           <div class="top-users-group">
             <div class="top-users-group-title"><i class="fa-solid ${icon}"></i> ${escapeHtml(title)}</div>
             ${items.map((u, idx) => {
-              const rank = u.rank || (idx + 1);
+              const rank = Number(u.rank || (idx + 1));
               const label = u.loginId || u.name || u.uid || "User";
               const count = u.submittedJobs ?? u.submittedCount ?? 0;
+              const medal = rank === 1 ? "👑" : rank === 2 ? "💎" : rank === 3 ? "🥉" : String(rank);
               return `
                 <div class="top-user-row">
-                  <div class="top-user-number">#${rank}</div>
+                  <div class="top-user-number rank-${rank <= 3 ? rank : "other"}">${medal}</div>
                   <div class="top-user-identity">
                     <strong>${escapeHtml(label)}</strong>
                     <small>${escapeHtml(u.name || (isManual ? "Selected by Admin" : "Live Ranking"))}</small>
@@ -3209,6 +3224,8 @@
         if (homeSnap.exists()) {
           const data = homeSnap.data();
           siteSettingsCache = { ...siteSettingsCache, ...data };
+          const themeName = String(data.homeTheme || "original").toLowerCase();
+          document.body.dataset.homeTheme = ["emerald","purple","ocean"].includes(themeName) ? themeName : "original";
 
           if (data.homeHeadline !== undefined) {
             const hlEl = document.getElementById("ui-headline-text");
@@ -3295,6 +3312,21 @@
                 <span style="font-size:12px; color:var(--text-muted);">${escapeHtml(c.description || "Open Contact")}</span>
               </a>
             `).join("");
+            const telegram = contacts.find(c => /telegram/i.test(String(c.label || c.name || "")));
+            const telegramLink = document.getElementById("support-telegram-link");
+            if (telegramLink) {
+              telegramLink.href = telegram?.url || "#";
+              telegramLink.style.display = telegram?.url ? "" : "none";
+              telegramLink.onclick = telegram?.url ? null : ev => ev.preventDefault();
+            }
+          }
+          const banner = document.getElementById("homeImageBanner");
+          const bannerImg = document.getElementById("homeImageBannerImg");
+          if (banner && bannerImg) {
+            const bannerUrl = String(data.homeBannerUrl || "").trim();
+            bannerImg.src = bannerUrl;
+            banner.style.display = data.showHomeBanner === true && /^https:\/\//i.test(bannerUrl) ? "block" : "none";
+            bannerImg.onerror = () => { banner.style.display = "none"; };
           }
 
           updatePaymentNumberDisplay();
@@ -3419,6 +3451,13 @@
       document.body.style.visibility = "visible";
       hideSmoothReloadSpinner();
       applyExpiredAccountState(expired);
+      if (!expired) {
+        let savedView = "home";
+        try { savedView = sessionStorage.getItem("answer_site_active_view") || "home"; } catch (_) {}
+        if (savedView !== "home" && document.getElementById("view-" + savedView)) {
+          switchView(savedView, document.querySelector('.nav-item[data-view="' + savedView + '"]'));
+        }
+      }
     });
 
     function toggleHomeInfo(id) {
@@ -3465,6 +3504,7 @@
         navBtnEl = document.getElementById("nav-renew");
       }
 
+      try { sessionStorage.setItem("answer_site_active_view", viewName); } catch (_) {}
       document.querySelectorAll(".view-section").forEach(sec => sec.classList.remove("active"));
       const target = document.getElementById("view-" + viewName);
       if (target) target.classList.add("active");
@@ -3838,6 +3878,7 @@
           updatedAt: new Date().toISOString()
         });
         currentUserData.submittedCount = nextSubmitted;
+        currentUserData.balance = Number(nextBalance.toFixed(2));
         currentUserData.successfulAnswers = Math.max(0, nextSubmitted - Math.max(Number(currentUserData.unsuccessfulAnswers || 0), Array.isArray(currentUserData.unsuccessfulJobIds) ? currentUserData.unsuccessfulJobIds.length : 0));
         currentUserData.successRate = nextSubmitted ? Number((currentUserData.successfulAnswers / nextSubmitted * 100).toFixed(2)) : 0;
         await loadAllJobs();

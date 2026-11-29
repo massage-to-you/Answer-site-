@@ -255,7 +255,7 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
     <div class="panel">
      <div class="panel-head"><h3>All Users</h3><button class="btn secondary" id="refreshUsers">Refresh</button></div>
      <div class="toolbar"><input class="search" id="userSearch" placeholder="Search Login ID or name"><select id="userFilter"><option value="all">All Status</option><option value="active">Active</option><option value="blocked">Blocked</option></select></div>
-     <div class="table-wrap"><table><thead><tr><th>LOGIN ID</th><th>NAME</th><th>STATUS</th><th>BALANCE</th><th>DEPOSIT</th><th>VALID UNTIL</th><th>SUBMITTED</th><th>SUCCESS RATE</th><th>ACTION</th></tr></thead><tbody id="usersBody"></tbody></table></div><div class="empty" id="usersEmpty">Loading...</div>
+     <div class="table-wrap"><table><thead><tr><th>LOGIN ID</th><th>NAME</th><th>STATUS</th><th>BALANCE</th><th>DEPOSIT</th><th>VALID UNTIL</th><th>SUBMITTED</th><th>SUCCESS RATE</th><th>WORKUP FRAMES</th><th>ACTION</th></tr></thead><tbody id="usersBody"></tbody></table></div><div class="empty" id="usersEmpty">Loading...</div>
     </div>
    </section>
 
@@ -1175,6 +1175,7 @@ function renderUsers(){
   <td>${esc(u.validUntil||"—")}</td>
   <td>${esc(u.submittedCount??0)}</td>
   <td>${esc(successRateOf(u))}%</td>
+  <td><select data-workup-visibility="${esc(u.id)}" aria-label="WorkUp frames visibility for ${esc(loginOf(u))}" style="background:#080e1d;color:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 8px;font-size:11px"><option value="inherit" ${typeof u.workupFramesVisible!=="boolean"?"selected":""}>Global</option><option value="true" ${u.workupFramesVisible===true?"selected":""}>Show</option><option value="false" ${u.workupFramesVisible===false?"selected":""}>Hide</option></select></td>
   <td><button class="btn ${blocked(u)?"success":"danger"}" data-toggle="${esc(u.id)}">${blocked(u)?"Activate":"Deactivate"}</button></td>
  </tr>`).join("");
  $("usersEmpty").classList.toggle("hidden",list.length>0);
@@ -1203,6 +1204,24 @@ $("workHistoryBody").addEventListener("click",e=>{const b=e.target.closest("[dat
 $("refreshWorkHistory").addEventListener("click",async()=>{await Promise.all([loadUsers(),loadJobs()]);renderWorkHistory()});
 $("usersBody").addEventListener("click",e=>{const p=e.target.closest("[data-profile]"),t=e.target.closest("[data-toggle]");if(p)openProfile(p.dataset.profile);if(t)toggleUser(t.dataset.toggle)});
 $("dashUsersBody").addEventListener("click",e=>{const p=e.target.closest("[data-profile]");if(p)openProfile(p.dataset.profile)});
+$("usersBody").addEventListener("change",async e=>{
+ const sel=e.target.closest("[data-workup-visibility]");
+ if(!sel)return;
+ const uid=sel.dataset.workupVisibility;
+ const user=users.find(x=>x.id===uid);
+ if(!user)return;
+ const previous=typeof user.workupFramesVisible==="boolean"?String(user.workupFramesVisible):"inherit";
+ const value=sel.value;
+ try{
+  await updateDoc(doc(db,"users",uid),{workupFramesVisible:value==="inherit"?null:value==="true",workupFramesUpdatedAt:new Date().toISOString()});
+  user.workupFramesVisible=value==="inherit"?null:value==="true";
+  await logAction("Changed WorkUp frame visibility",loginOf(user)+" → "+(value==="inherit"?"Global":value==="true"?"Show":"Hide"));
+  toast("WorkUp frame visibility updated for "+loginOf(user)+".");
+ }catch(err){
+  sel.value=previous;
+  toast("Could not update WorkUp visibility: "+(err.code||err.message));
+ }
+});
 ["userSearch","userFilter"].forEach(id=>$(id).addEventListener(id==="userSearch"?"input":"change",renderUsers));
 ["dashUserSearch","dashUserFilter"].forEach(id=>$(id).addEventListener(id==="dashUserSearch"?"input":"change",renderDashUsers));
 $("refreshUsers").addEventListener("click",loadUsers);

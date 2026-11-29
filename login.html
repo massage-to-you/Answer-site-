@@ -44,7 +44,7 @@
         .brand span{background:linear-gradient(90deg,#ffffff,#38bdf8);-webkit-background-clip:text;
           background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
         .brand i{color:#38bdf8;-webkit-text-fill-color:#38bdf8;margin-right:9px;font-size:20px}
-        .page{width:100%;max-width:480px;margin:auto;padding:28px 18px 36px;flex:1;display:flex;flex-direction:column;justify-content:center}
+        .page{width:100%;max-width:480px;margin:auto;padding:46px 18px 36px;flex:1;display:flex;flex-direction:column;justify-content:center}
         .marquee-shell{
           width:100%;overflow:hidden;border:1px solid var(--line);border-radius:12px;
           background:linear-gradient(110deg,rgba(37,99,235,.2),rgba(13,19,36,.92));
@@ -74,6 +74,9 @@
         h1{text-align:center;font-size:25px;font-weight:800;letter-spacing:-.5px}
         .subtitle{text-align:center;color:var(--muted);font-size:12px;margin:8px 0 25px;line-height:1.6}
         .field{margin-bottom:16px}
+        .remember-row{display:flex;align-items:center;gap:9px;margin:2px 0 12px;color:#cbd5e1;font-size:12px;font-weight:600}
+        .remember-row input{width:16px;height:16px;accent-color:#2563eb;padding:0;margin:0}
+
         label{display:block;font-size:12px;color:#cbd5e1;font-weight:700;margin-bottom:8px}
         .input-wrap{position:relative}
         .input-wrap>i:first-child{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--cyan);font-size:14px}
@@ -174,6 +177,7 @@
                 <button class="toggle-pass" type="button" id="togglePassword" aria-label="Show password"><i class="fa-regular fa-eye"></i></button>
               </div>
             </div>
+            <label class="remember-row" for="rememberMe"><input id="rememberMe" type="checkbox"> Remember my Login ID</label>
             <button class="login-btn" id="loginButton" type="submit">
               <span id="loginButtonText">LOGIN TO ACCOUNT</span> <i class="fa-solid fa-arrow-right-to-bracket"></i>
             </button>
@@ -218,6 +222,16 @@
 
         const $ = id => document.getElementById(id);
         $("year").textContent = new Date().getFullYear();
+        const REMEMBER_LOGIN_KEY = "answerSiteRememberedLoginId";
+        try {
+          const savedLoginId = localStorage.getItem(REMEMBER_LOGIN_KEY) || "";
+          if (savedLoginId) {
+            $("uid").value = savedLoginId;
+            $("rememberMe").checked = true;
+          }
+        } catch (_) {}
+        $("uid").setAttribute("autocomplete", "username");
+        $("password").setAttribute("autocomplete", "current-password");
         $("whatsappLink").href = CONTACT_WHATSAPP_URL;
         $("telegramLink").href = CONTACT_TELEGRAM_URL;
 
@@ -312,6 +326,10 @@
             return;
           }
 
+          try {
+            if ($("rememberMe").checked) localStorage.setItem(REMEMBER_LOGIN_KEY, uid);
+            else localStorage.removeItem(REMEMBER_LOGIN_KEY);
+          } catch (_) {}
           const internalEmail = uid + INTERNAL_EMAIL_DOMAIN;
           loginInProgress = true;
           button.disabled = true;

@@ -2844,7 +2844,8 @@
           const amount = Number(String(data.amount || 0).replace(/[^0-9.]/g, "")) || 0;
           return type === "deposit" && status === "approved" ? sum + Math.max(0, amount) : sum;
         }, 0);
-        if (receivedEl) receivedEl.textContent = `${fmtMoney(received)} BDT`;
+        const paymentReceived = computeUserBalance(currentUserData);
+        if (receivedEl) receivedEl.textContent = `${fmtMoney(paymentReceived)} BDT`;
         if (depositEl) depositEl.textContent = `${fmtMoney(received)} BDT`;
       } catch (error) {
         if (receivedEl) receivedEl.textContent = "Unavailable";

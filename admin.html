@@ -271,6 +271,15 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
    <section id="section-topusers" class="section">
     <div class="page-head"><div><h1>Top Users</h1><p>Live submitted-job ranking plus manual UID selection.</p></div><button class="btn secondary" id="refreshTopUsers">Refresh</button></div>
     <div class="panel">
+     <h3>Home Page Display Visibility</h3>
+     <div class="form-grid">
+      <div class="field"><label>SHOW AUTOMATIC TOP USERS</label><select id="showAutoTopUsers"><option value="true">Show</option><option value="false">Hide</option></select></div>
+      <div class="field"><label>SHOW ADMIN SELECTED TOP USERS</label><select id="showManualTopUsers"><option value="true">Show</option><option value="false">Hide</option></select></div>
+     </div>
+     <button class="btn success" id="saveTopUsersVisibility">Save Display Settings</button>
+     <div class="small" id="topUsersVisibilityStatus"></div>
+    </div>
+    <div class="panel" style="margin-top:12px">
      <div class="panel-head"><h3>Automatic Ranking</h3><select id="autoTopSort"><option value="desc">Most submitted first</option><option value="asc">Fewest submitted first</option><option value="name">Name A–Z</option></select></div>
      <div class="notice">Counts are calculated from matching documents in the jobs collection. The list refreshes live while this panel is open.</div>
      <div class="table-wrap"><table><thead><tr><th>RANK</th><th>LOGIN ID</th><th>NAME</th><th>SUBMITTED JOBS</th></tr></thead><tbody id="autoTopUsersBody"></tbody></table></div><div class="empty" id="autoTopUsersEmpty">Loading live ranking...</div>
@@ -472,13 +481,10 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
      <div class="field"><label>RULES TITLE</label><input id="userRulesTitle" maxlength="100" placeholder="Website Rules"></div>
      <div class="field"><label>RULES &amp; INSTRUCTIONS</label><textarea id="userRulesText" rows="6" placeholder="Write the rules users must follow..."></textarea></div>
 
-     <div class="subhead">Visibility Controls</div>
+     <div class="subhead">Headline Visibility</div>
      <div class="form-grid">
       <div class="field"><label>SHOW HOME HEADLINE</label><select id="showHomeHeadline"><option value="true">Show</option><option value="false">Hide</option></select></div>
       <div class="field"><label>SHOW RENEW HEADLINE</label><select id="showRenewHeadline"><option value="true">Show</option><option value="false">Hide</option></select></div>
-      <div class="field"><label>SHOW HOME NOTICE</label><select id="showHomeNotice"><option value="true">Show</option><option value="false">Hide</option></select></div>
-      <div class="field"><label>SHOW USER GUIDE</label><select id="showUserGuide"><option value="true">Show</option><option value="false">Hide</option></select></div>
-      <div class="field"><label>SHOW WEBSITE RULES</label><select id="showUserRules"><option value="true">Show</option><option value="false">Hide</option></select></div>
      </div>
      <div class="divider" style="height:1px;background:var(--line);margin:18px 0"></div>
      <div class="subhead"><i class="fa-solid fa-layer-group"></i> Home Page Section Control</div>
@@ -576,10 +582,8 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
 
    <section id="section-menuvisibility" class="section">
     <div class="page-head"><div><h1>3-Line Menu · Section Hide / Show</h1><p>Control which sections appear in the 3-line menu and hide/show Home Page balance &amp; deposit boxes.</p></div><button class="btn success" id="saveMenuVisibilityBtn"><i class="fa-solid fa-floppy-disk"></i> Save Menu Visibility</button></div>
-    <div class="warning"><b>Important Rule:</b> If <b>Deposit / Withdraw</b> is set to <b>Hide</b>, the Balance &amp; Deposit wallet sections on <b>index.html</b> will also automatically hide.</div>
-
     <div class="panel">
-     <h3>3-Line Menu Items &amp; Home Wallet Sync</h3>
+     <h3>Home Page 3-Line Menu Items</h3>
      <div id="menuVisibilityList" class="grid2"></div>
     </div>
    </section>
@@ -721,14 +725,14 @@ let sessionState={globalLogoutAt:"",globalLogoutReason:"",userLogouts:{}};
 
 const MENU_TOGGLE_ITEMS=[
  {key:"home",label:"Home",defaultVisible:true},
+ {key:"profile",label:"My Profile",defaultVisible:true},
  {key:"postAnswer",label:"Post New Answer",defaultVisible:true},
  {key:"myAnswers",label:"My Answers",defaultVisible:true},
  {key:"topUsers",label:"Top Users",defaultVisible:true},
+ {key:"notifications",label:"Notifications",defaultVisible:true},
  {key:"renew",label:"Renew Account",defaultVisible:true},
- {key:"depositWithdraw",label:"Deposit / Withdraw (Hides Balance & Deposit on Home if Off)",defaultVisible:true},
+ {key:"depositWithdraw",label:"Deposit / Withdraw",defaultVisible:true},
  {key:"supportTicket",label:"Support Ticket",defaultVisible:true},
- {key:"guide",label:"User Guide",defaultVisible:true},
- {key:"rules",label:"Website Rules",defaultVisible:true},
  {key:"support",label:"Support Contacts",defaultVisible:true}
 ];
 let menuVisibilityState=Object.fromEntries(MENU_TOGGLE_ITEMS.map(x=>[x.key,x.defaultVisible]));
@@ -1708,16 +1712,12 @@ $("saveMenuVisibilityBtn").addEventListener("click",async()=>{
   next[item.key]=sel ? sel.value==="true" : true;
  });
  menuVisibilityState=next;
- const dwVisible=next.depositWithdraw!==false;
  try{
   await setDoc(doc(db,"siteSettings","home"),{
    menuVisibility:next,
-   showDepositWithdrawMenu:dwVisible,
-   showHomeBalanceSection:dwVisible,
-   showHomeDepositSection:dwVisible,
    updatedAt:new Date().toISOString()
   },{merge:true});
-  await logAction("Updated 3-line menu visibility",`Deposit/Withdraw: ${dwVisible?"Show":"Hide"} (Home Balance/Deposit synced)`);
+  await logAction("Updated 3-line menu visibility",Object.entries(next).filter(([,shown])=>!shown).map(([key])=>key+" hidden").join(", ")||"All menu items shown");
   toast("Menu visibility saved.");
  }catch(e){toast("Save failed: "+(e.code||e.message))}
 });
@@ -1840,9 +1840,11 @@ async function startTopUsersRealtime(){
  topUsersUnsubs.push(onSnapshot(collection(db,"users"),snap=>{users=snap.docs.map(d=>({id:d.id,...d.data()}));$("totalUsers").textContent=users.length;$("activeUsers").textContent=users.filter(u=>!blocked(u)).length;populateUserDropdowns();renderUsers();renderDashUsers();renderAutoTopUsers();persistAutoTopUsers();if(selectedUserId)openProfile(selectedUserId);},e=>{$("autoTopUsersEmpty").textContent="Live users unavailable: "+(e.code||e.message)}));
  topUsersUnsubs.push(onSnapshot(collection(db,"jobs"),snap=>{jobs=snap.docs.map(d=>({id:d.id,...d.data()}));$("totalJobs").textContent=jobs.length;const recent=[...jobs].slice(-6).reverse();$("recentJobsBody").innerHTML=recent.map(j=>`<tr><td>${esc(j.id)}</td><td>${esc(j.jobName||"—")}</td><td>${esc(j.authorLoginId||j.authorUID||"—")}</td></tr>`).join("")||'<tr><td colspan="3">No jobs yet.</td></tr>';renderJobs();renderAutoTopUsers();renderWorkHistory();persistAutoTopUsers();},e=>{$("autoTopUsersEmpty").textContent="Live jobs unavailable: "+(e.code||e.message)}));
 }
-async function loadTopUsers(){try{const snap=await getDoc(doc(db,"siteSettings","topUsers"));const data=snap.exists()?snap.data():{};const ids=Array.isArray(data.users)?data.users.map(x=>String(x.uid||"")):[];for(let i=1;i<=5;i++)$("topUser"+i).value=ids[i-1]||"";renderAutoTopUsers();$("topUsersStatus").textContent="";}catch(e){$("topUsersStatus").textContent="Could not load Top Users: "+(e.code||e.message);}}
-async function saveTopUsers(){const ids=Array.from({length:5},(_,i)=>$("topUser"+(i+1)).value.trim()).filter(Boolean);if(new Set(ids).size!==ids.length){$("topUsersStatus").textContent="The same UID cannot be used more than once.";return;}const unknown=ids.filter(id=>!users.some(u=>u.id===id));if(unknown.length){$("topUsersStatus").textContent="Unknown Firebase UID(s): "+unknown.join(", ");return;}const selected=ids.map((id,i)=>{const u=users.find(x=>x.id===id);return {rank:i+1,uid:id,loginId:loginOf(u||{id}),name:u?.name||"",submittedJobs:jobs.filter(j=>j.authorUID===id||j.authorLoginId===loginOf(u||{id})||j.loginId===loginOf(u||{id})).length};});try{await setDoc(doc(db,"siteSettings","topUsers"),{users:selected,autoUsers:users.map(u=>({uid:u.id,loginId:loginOf(u),name:u.name||"",submittedJobs:jobs.filter(j=>j.authorUID===u.id||j.authorLoginId===loginOf(u)||j.loginId===loginOf(u)).length})).sort((a,b)=>b.submittedJobs-a.submittedJobs),updatedAt:new Date().toISOString(),updatedBy:ADMIN_UID},{merge:true});await logAction("Updated Manual Top Users",ids.join(", "));$("topUsersStatus").textContent="Manual Top Users saved.";toast("Manual Top Users updated.");}catch(e){$("topUsersStatus").textContent="Save failed: "+(e.code||e.message);}}
-$("saveTopUsers").addEventListener("click",saveTopUsers);$("refreshTopUsers").addEventListener("click",async()=>{await Promise.all([loadUsers(),loadJobs(),loadTopUsers()])});$("autoTopSort").addEventListener("change",renderAutoTopUsers);
+async function loadTopUsers(){try{const snap=await getDoc(doc(db,"siteSettings","topUsers"));const data=snap.exists()?snap.data():{};const ids=Array.isArray(data.users)?data.users.map(x=>String(x.uid||"")):[];for(let i=1;i<=5;i++)$("topUser"+i).value=ids[i-1]||"";$("showAutoTopUsers").value=String(data.showAutoUsers!==false);$("showManualTopUsers").value=String(data.showManualUsers!==false);renderAutoTopUsers();$("topUsersStatus").textContent="";}catch(e){$("topUsersStatus").textContent="Could not load Top Users: "+(e.code||e.message);}}
+async function saveTopUsers(){const ids=Array.from({length:5},(_,i)=>$("topUser"+(i+1)).value.trim()).filter(Boolean);if(new Set(ids).size!==ids.length){$("topUsersStatus").textContent="The same UID cannot be used more than once.";return;}const unknown=ids.filter(id=>!users.some(u=>u.id===id));if(unknown.length){$("topUsersStatus").textContent="Unknown Firebase UID(s): "+unknown.join(", ");return;}const selected=ids.map((id,i)=>{const u=users.find(x=>x.id===id);return {rank:i+1,uid:id,loginId:loginOf(u||{id}),name:u?.name||"",submittedJobs:jobs.filter(j=>j.authorUID===id||j.authorLoginId===loginOf(u||{id})||j.loginId===loginOf(u||{id})).length};});try{await setDoc(doc(db,"siteSettings","topUsers"),{users:selected,autoUsers:users.map(u=>({uid:u.id,loginId:loginOf(u),name:u.name||"",submittedJobs:jobs.filter(j=>j.authorUID===u.id||j.authorLoginId===loginOf(u)||j.loginId===loginOf(u)).length})).sort((a,b)=>b.submittedJobs-a.submittedJobs),showAutoUsers:$("showAutoTopUsers").value==="true",showManualUsers:$("showManualTopUsers").value==="true",updatedAt:new Date().toISOString(),updatedBy:ADMIN_UID},{merge:true});await logAction("Updated Manual Top Users",ids.join(", "));$("topUsersStatus").textContent="Manual Top Users saved.";toast("Manual Top Users updated.");}catch(e){$("topUsersStatus").textContent="Save failed: "+(e.code||e.message);}}
+$("saveTopUsers").addEventListener("click",saveTopUsers);
+$("saveTopUsersVisibility").addEventListener("click",async()=>{try{await setDoc(doc(db,"siteSettings","topUsers"),{showAutoUsers:$("showAutoTopUsers").value==="true",showManualUsers:$("showManualTopUsers").value==="true",updatedAt:new Date().toISOString(),updatedBy:ADMIN_UID},{merge:true});$("topUsersVisibilityStatus").textContent="Display settings saved.";await logAction("Updated Top Users visibility",`Automatic: ${$("showAutoTopUsers").value}; Admin Selected: ${$("showManualTopUsers").value}`);toast("Top Users visibility saved.");}catch(e){$("topUsersVisibilityStatus").textContent="Save failed: "+(e.code||e.message);}});
+$("refreshTopUsers").addEventListener("click",async()=>{await Promise.all([loadUsers(),loadJobs(),loadTopUsers()])});$("autoTopSort").addEventListener("change",renderAutoTopUsers);
 
 async function loadArchives(){
  const box=$("archivesEmpty"); if(!box)return; box.textContent="Loading archived jobs...";
@@ -2177,9 +2179,6 @@ async function loadSettings(){
   $("userRulesText").value=d.userRulesText||"";
   $("showHomeHeadline").value=String(d.showHomeHeadline!==false);
   $("showRenewHeadline").value=String(d.showRenewHeadline!==false);
-  $("showHomeNotice").value=String(d.showHomeNotice!==false);
-  $("showUserGuide").value=String(d.showUserGuide!==false);
-  $("showUserRules").value=String(d.showUserRules!==false);
   const layout=d.homeLayout||{}, sections=layout.sections||{};
   ["wallet","headline","notice","guide","rules","search","post","results","workup"].forEach((key,index)=>{
    const cfg=sections[key]||{};
@@ -2232,9 +2231,9 @@ $("saveSettingsBtn").addEventListener("click",async()=>{
   userRulesText:$("userRulesText").value,
   showHomeHeadline:$("showHomeHeadline").value==="true",
   showRenewHeadline:$("showRenewHeadline").value==="true",
-  showHomeNotice:$("showHomeNotice").value==="true",
-  showUserGuide:$("showUserGuide").value==="true",
-  showUserRules:$("showUserRules").value==="true",
+  showHomeNotice:$("layout-notice-visible").value==="true",
+  showUserGuide:$("layout-guide-visible").value==="true",
+  showUserRules:$("layout-rules-visible").value==="true",
   homeLayout:{sections:Object.fromEntries(["wallet","headline","notice","guide","rules","search","post","results","workup"].map((key,index)=>[key,{
    visible:$("layout-"+key+"-visible").value==="true",
    order:Math.max(1,Math.min(99,Number($("layout-"+key+"-order").value)||index+1)),

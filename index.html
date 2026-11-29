@@ -1946,14 +1946,12 @@
   <!-- index.html - Main Portal & Firebase Logic -->
   <script type="module">
     import app, { auth, db } from "./firebase.js";
-    import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js";
     import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
     import {
       collection, getDocs, getDoc, doc, setDoc, addDoc, updateDoc, deleteDoc,
       query, where, limit, serverTimestamp, onSnapshot, increment, Timestamp
     } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
-    const answerStorage = getStorage(app);
     const ADMIN_UID = "DEBuc9USNcULaH9BY1";
     const FORTY_EIGHT_HOURS_MS = 48 * 60 * 60 * 1000;
     const JOB_RELOAD_POPUP_STORAGE_KEY = "answer_site_pending_job_reload_v1";
@@ -2206,14 +2204,25 @@
 
     async function uploadAnswerImageToStorage(dataUrl, jobId) {
       if (!dataUrl || !String(dataUrl).startsWith("data:image/")) return dataUrl || "";
+
       const response = await fetch(dataUrl);
       if (!response.ok) throw new Error("Could not read the selected image.");
       const blob = await response.blob();
-      const safeId = String(jobId || "answer").replace(/[^a-zA-Z0-9_-]/g, "_");
-      const path = `answer-images/${currentUser.uid}/${safeId}-${Date.now()}.jpg`;
-      const imageRef = storageRef(answerStorage, path);
-      await uploadBytes(imageRef, blob, { contentType: blob.type || "image/jpeg" });
-      return await getDownloadURL(imageRef);
+
+      const formData = new FormData();
+      formData.append("file", blob, `answer-${Date.now()}.jpg`);
+      formData.append("upload_preset", "answer_site_upload");
+
+      const uploadResponse = await fetch(
+        "https://api.cloudinary.com/v1_1/xmjvemao/image/upload",
+        { method: "POST", body: formData }
+      );
+
+      const result = await uploadResponse.json();
+      if (!uploadResponse.ok || !result.secure_url) {
+        throw new Error(result.error?.message || "Cloudinary image upload failed.");
+      }
+      return result.secure_url;
     }
 
     function computeUserBalance(uData) {

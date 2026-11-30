@@ -490,6 +490,48 @@
     .success-pie:before { content:""; position:absolute; inset:12px; border-radius:50%; background:var(--bg-card); }
     .success-pie strong { position:relative; z-index:1; font-size:19px; }
     .success-meta { font-size:12px; color:var(--text-muted); line-height:1.8; }
+    .result-sender {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+    .result-user-success {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      margin-left: 7px;
+      color: var(--text-muted);
+      font-size: 11px;
+      line-height: 1;
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+    .result-success-pie {
+      --success-angle: 0%;
+      width: 17px;
+      height: 17px;
+      flex: 0 0 17px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      background: conic-gradient(#22c55e var(--success-angle), #ef4444 0);
+      position: relative;
+    }
+    .result-success-pie::after {
+      content: "";
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #071522;
+    }
+    .result-success-percent {
+      color: #dbeafe;
+      font-weight: 700;
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
     .result-sender { color:var(--neon-blue); font-size:12px; font-weight:700; margin-bottom:8px; }
     .card-actions .copy-btn, .copy-number-btn { background:rgba(34,197,94,.12); border:1px solid rgba(34,197,94,.5); color:#86efac; border-radius:8px; padding:8px 11px; cursor:pointer; }
     .image-preview { width:100%; max-width:420px; aspect-ratio:16/9; object-fit:cover; border:1px solid var(--border-color); border-radius:10px; margin-top:10px; display:none; }
@@ -3793,6 +3835,33 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         return;
       }
 
+      const userSuccessById = new Map();
+      await Promise.all([...new Set(matches.map(j => String(j.authorUID || "").trim()).filter(Boolean))].map(async uid => {
+        try {
+          let profileSnap = await getDoc(doc(db, "users", uid));
+          if (!profileSnap.exists()) {
+            const login = matches.find(j => String(j.authorUID || "").trim() === uid)?.authorLoginId;
+            if (login) {
+              const profileQuery = await getDocs(query(collection(db, "users"), where("loginId", "==", login), limit(1)));
+              if (!profileQuery.empty) profileSnap = profileQuery.docs[0];
+            }
+          }
+          if (profileSnap?.exists?.()) {
+            const profile = profileSnap.data() || {};
+            const submitted = Math.max(0, Number(profile.submittedCount || 0));
+            const ids = [...new Set((Array.isArray(profile.unsuccessfulJobIds) ? profile.unsuccessfulJobIds : []).map(String))];
+            const failures = ids.filter(id => {
+              const live = allJobsCache.find(item => String(item.failureTrackingId || item.id || "") === id);
+              return !live || live.edited === true || Number(live.editCount || 0) > 0;
+            }).length;
+            const successful = Math.max(0, submitted - Math.min(submitted, failures));
+            userSuccessById.set(uid, submitted ? Math.round(successful / submitted * 100) : 0);
+          }
+        } catch (profileError) {
+          console.warn("Could not load result submitter success rate:", profileError);
+        }
+      }));
+
       container.innerHTML = matches.map(j => {
         const jobId = j.jobId || j.id;
         const jobName = j.jobName || "Untitled Job";
@@ -3801,6 +3870,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         const ytLink = j.youtubeLink || "";
         const dislikes = Math.max(Number(j.dislikes || 0), Array.isArray(j.dislikeSuggestions) ? j.dislikeSuggestions.length : 0);
         const sender = j.authorLoginId || j.authorUID || "User";
+        const senderUid = String(j.authorUID || "").trim();
+        const senderSuccessRate = userSuccessById.has(senderUid) ? userSuccessById.get(senderUid) : null;
 
         return `
           <div class="result-card">
@@ -3808,7 +3879,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             <div class="result-details">
               <span class="job-id-tag">Job ID: ${escapeHtml(jobId)}</span>
               <h3>${escapeHtml(jobName)}</h3>
-              <div class="result-sender"><i class="fa-solid fa-user-check"></i> Submitted by: ${escapeHtml(sender)}</div>
+              <div class="result-sender"><i class="fa-solid fa-user-check"></i> Submitted by: ${escapeHtml(sender)}${senderSuccessRate !== null ? `<span class="result-user-success"><span class="result-success-pie" style="--success-angle:${senderSuccessRate}%"></span><span>Success</span><span class="result-success-percent">${senderSuccessRate}%</span></span>` : ""}</div>
               <div class="answer-container">
                 <span class="correct-answer-label">Correct Answer:</span>
                 <div class="answer-text">${escapeHtml(ansText)}</div>

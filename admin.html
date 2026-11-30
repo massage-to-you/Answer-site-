@@ -1170,7 +1170,7 @@ function renderUsers(){
   <td>${esc(u.submittedCount??0)}</td>
   <td>${esc(successRateOf(u))}%</td>
   <td><select data-workup-visibility="${esc(u.id)}" aria-label="WorkUp frames visibility for ${esc(loginOf(u))}" style="background:#080e1d;color:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 8px;font-size:11px"><option value="inherit" ${typeof u.workupFramesVisible!=="boolean"?"selected":""}>Global</option><option value="true" ${u.workupFramesVisible===true?"selected":""}>Show</option><option value="false" ${u.workupFramesVisible===false?"selected":""}>Hide</option></select></td>
-  <td><button class="btn ${blocked(u)?"success":"danger"}" data-toggle="${esc(u.id)}">${blocked(u)?"Activate":"Deactivate"}</button></td>
+  <td><div class="actions"><button class="btn ${blocked(u)?"success":"danger"}" data-toggle="${esc(u.id)}">${blocked(u)?"Activate":"Deactivate"}</button><button class="btn danger" data-delete-user="${esc(u.id)}">Delete</button></div></td>
  </tr>`).join("");
  $("usersEmpty").classList.toggle("hidden",list.length>0);
  if(!list.length)$("usersEmpty").textContent="No users found.";
@@ -1196,7 +1196,7 @@ function renderWorkHistory(){const body=$("workHistoryBody");if(!body)return;con
 $("workHistoryBody").addEventListener("click",e=>{const b=e.target.closest("[data-history-user]");if(b)openProfile(b.dataset.historyUser)});
 ["workHistorySearch","workHistorySort"].forEach(id=>$(id).addEventListener(id==="workHistorySearch"?"input":"change",renderWorkHistory));
 $("refreshWorkHistory").addEventListener("click",async()=>{await Promise.all([loadUsers(),loadJobs()]);renderWorkHistory()});
-$("usersBody").addEventListener("click",e=>{const p=e.target.closest("[data-profile]"),t=e.target.closest("[data-toggle]");if(p)openProfile(p.dataset.profile);if(t)toggleUser(t.dataset.toggle)});
+$("usersBody").addEventListener("click",e=>{const p=e.target.closest("[data-profile]"),t=e.target.closest("[data-toggle]"),d=e.target.closest("[data-delete-user]");if(p)openProfile(p.dataset.profile);if(t)toggleUser(t.dataset.toggle);if(d)permanentlyDeleteUser(d.dataset.deleteUser)});
 $("dashUsersBody").addEventListener("click",e=>{const p=e.target.closest("[data-profile]");if(p)openProfile(p.dataset.profile)});
 $("usersBody").addEventListener("change",async e=>{
  const sel=e.target.closest("[data-workup-visibility]");
@@ -1301,6 +1301,25 @@ $("saveProfileBtn").addEventListener("click",async()=>{
 });
 
 async function toggleUser(id){const u=users.find(x=>x.id===id);if(!u)return;const next=blocked(u)?"active":"blocked";if(!await websiteConfirm(`${next==="active"?"Activate":"Deactivate"} ${loginOf(u)}?`,"Change User Status"))return;try{await updateDoc(doc(db,"users",id),{status:next,statusUpdatedAt:new Date().toISOString()});await logAction("Changed user status",loginOf(u)+" → "+next);await loadUsers();if(selectedUserId===id)openProfile(id);toast("User status updated.")}catch(e){toast("Status update failed: "+(e.code||e.message))}}
+
+async function permanentlyDeleteUser(id){
+ const user=users.find(x=>x.id===id);if(!user)return;
+ const label=loginOf(user);
+ if(!await websiteConfirm("Permanently delete "+label+"? This removes the Firebase sign-in account, user profile and associated user records. This cannot be undone.","Permanently Delete User"))return;
+ const button=document.querySelector('[data-delete-user="'+CSS.escape(id)+'"]');
+ if(button){button.disabled=true;button.textContent="Deleting...";}
+ try{
+  const functionsMod=await import("https://www.gstatic.com/firebasejs/13.4.0/firebase-functions.js");
+  const callable=functionsMod.httpsCallable(functionsMod.getFunctions(app,"asia-south1"),"adminDeleteUser");
+  await callable({uid:String(user.uid||user.id)});
+  await logAction("Permanently deleted user",label+" ("+id+")");
+  if(selectedUserId===id){selectedUserId=null;closeModal("profileModal");}
+  await loadUsers();toast("User "+label+" permanently deleted.");
+ }catch(e){
+  toast("Permanent delete failed: "+(e.code||e.message||"Deploy the adminDeleteUser Firebase Function first."));
+  if(button){button.disabled=false;button.textContent="Delete";}
+ }
+}
 $("toggleProfileStatus").addEventListener("click",()=>selectedUserId&&toggleUser(selectedUserId));
 
 $("addUserBtn").addEventListener("click",()=>{$("addUserForm").reset();$("newUserDeposit").value="0.00";$("addUserStatus").textContent="";openModal("addUserModal")});

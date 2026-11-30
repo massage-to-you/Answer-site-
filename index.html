@@ -949,8 +949,9 @@
     }
 
     .payment-methods { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-bottom:18px; }
-    .pay-pill { display:flex; align-items:center; justify-content:center; gap:9px; min-height:62px; }
-    .pay-pill img { width:34px; height:34px; object-fit:contain; border-radius:7px; background:#fff; padding:3px; }
+    .pay-pill { display:flex; align-items:center; justify-content:flex-start; text-align:left; gap:14px; min-height:88px; padding:12px 16px; font-size:16px; font-weight:800; border-radius:14px; }
+    .pay-pill img { width:58px; height:58px; min-width:58px; object-fit:contain; border-radius:10px; background:#fff; padding:4px; }
+    @media (max-width:380px) { .pay-pill { gap:9px; padding:9px; font-size:14px; } .pay-pill img { width:50px; height:50px; min-width:50px; } }
 
     .pay-pill {
       background: var(--bg-dark);
@@ -2295,9 +2296,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const globalDwVisible = (typeof vis.depositWithdraw === "boolean")
         ? vis.depositWithdraw
         : (siteSettingsCache.showDepositWithdrawMenu !== false);
-      const dwVisible = typeof currentUserData.depositWithdrawVisible === "boolean"
-        ? currentUserData.depositWithdrawVisible
-        : globalDwVisible;
+      // Global Menu Visibility is the master switch; user-level visibility can further hide a user.
+      // A per-user Show must never bypass an Admin global Hide.
+      const userDwVisible = currentUserData.depositWithdrawVisible !== false;
+      const dwVisible = globalDwVisible && userDwVisible;
       const homeBalVisible = siteSettingsCache.showHomeBalanceSection !== false;
       const homeDepVisible = siteSettingsCache.showHomeDepositSection !== false;
 
@@ -2327,11 +2329,15 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
       Object.entries(navMap).forEach(([key, el]) => {
         if (!el) return;
-        const allowed = typeof vis[key] === "boolean"
-          ? vis[key]
-          : (key === "depositWithdraw" ? dwVisible : true);
+        const allowed = key === "depositWithdraw"
+          ? dwVisible
+          : (typeof vis[key] === "boolean" ? vis[key] : true);
         el.style.display = allowed ? "" : "none";
       });
+      const walletView = document.getElementById("view-wallet-wd");
+      if (!dwVisible && walletView && walletView.classList.contains("active")) {
+        switchView("home", document.querySelector('.nav-item[data-view="home"]'));
+      }
     }
 
     function getWalletNumberForMethod(method) {

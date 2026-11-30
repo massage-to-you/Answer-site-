@@ -3497,7 +3497,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       await loadMySupportTickets();
       await loadMyDwHistory();
       await loadProfilePaymentTotals();
-      await recordLoginHistory(user);
+      // Login history is written once on login.html; avoid a duplicate on index load.
 
       const expired = checkAccountExpiration(userData);
       document.body.style.visibility = "visible";

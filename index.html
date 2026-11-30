@@ -1617,6 +1617,89 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       overflow: hidden !important;
     }
     .window-card.expanded > .window-note { display: none !important; }
+
+    /* Expanded browser: keep action bar in a dedicated, visible top row. */
+    .window-card.expanded {
+      display: flex !important;
+      flex-direction: column !important;
+      overflow: hidden !important;
+      border: 2px solid #38bdf8 !important;
+      animation: answerExpandedBorderGlow 1.65s ease-in-out infinite !important;
+      box-shadow: 0 0 10px rgba(56,189,248,.55), inset 0 0 10px rgba(56,189,248,.2) !important;
+    }
+    .window-card.expanded > .window-header {
+      display: flex !important;
+      flex: 0 0 62px !important;
+      width: 100% !important;
+      min-height: 62px !important;
+      height: 62px !important;
+      box-sizing: border-box !important;
+      position: relative !important;
+      inset: auto !important;
+      order: 0 !important;
+      z-index: 2147483000 !important;
+      visibility: visible !important;
+      opacity: 1 !important;
+      overflow: visible !important;
+      background: #081a2b !important;
+      border-bottom: 1px solid rgba(56,189,248,.65) !important;
+    }
+    .window-card.expanded > .window-header > .window-controls {
+      display: flex !important;
+      flex: 0 0 auto !important;
+      flex-direction: row !important;
+      flex-wrap: nowrap !important;
+      align-items: center !important;
+      justify-content: flex-end !important;
+      gap: 8px !important;
+      position: relative !important;
+      z-index: 2147483001 !important;
+      visibility: visible !important;
+      opacity: 1 !important;
+    }
+    .window-card.expanded > .window-header .win-action-btn {
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      flex: 0 0 auto !important;
+      min-width: 76px !important;
+      min-height: 42px !important;
+      padding: 8px 12px !important;
+      font-size: 12px !important;
+      color: #a5f3fc !important;
+      background: #102c45 !important;
+      border: 1px solid #38bdf8 !important;
+      border-radius: 9px !important;
+      visibility: visible !important;
+      opacity: 1 !important;
+      pointer-events: auto !important;
+      position: relative !important;
+      z-index: 2147483002 !important;
+    }
+    .window-card.expanded > .window-frame-scroll-wrap {
+      display: block !important;
+      order: 1 !important;
+      flex: 1 1 0 !important;
+      width: 100% !important;
+      min-height: 0 !important;
+      height: auto !important;
+      position: relative !important;
+      overflow: hidden !important;
+      z-index: 1 !important;
+    }
+    @keyframes answerExpandedBorderGlow {
+      0%, 100% {
+        border-color: #0ea5e9;
+        box-shadow: 0 0 7px rgba(56,189,248,.4), 0 0 14px rgba(14,165,233,.22), inset 0 0 8px rgba(56,189,248,.12);
+      }
+      50% {
+        border-color: #67e8f9;
+        box-shadow: 0 0 16px rgba(56,189,248,.95), 0 0 30px rgba(14,165,233,.62), inset 0 0 16px rgba(56,189,248,.28);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .window-card.expanded { animation: none !important; }
+    }
 </style>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./app-icon.svg" type="image/svg+xml">

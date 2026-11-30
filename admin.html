@@ -223,6 +223,7 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
      <button type="button" class="app-settings-tab active" data-app-tab="settings"><i class="fa-solid fa-house"></i><span>Home &amp; General</span></button>
      <button type="button" class="app-settings-tab" data-app-tab="menuvisibility"><i class="fa-solid fa-eye-slash"></i><span>Menu Visibility</span></button>
      <button type="button" class="app-settings-tab" data-app-tab="walletgateway"><i class="fa-solid fa-wallet"></i><span>Wallet &amp; Payments</span></button>
+     <button type="button" class="app-settings-tab" data-app-tab="renewaccount"><i class="fa-solid fa-arrows-rotate"></i><span>Renew Account</span></button>
      <button type="button" class="app-settings-tab" data-app-tab="categories"><i class="fa-solid fa-list"></i><span>Menu Categories</span></button>
      <button type="button" class="app-settings-tab" data-app-tab="formbuilder"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Form Builder</span></button>
      <button type="button" class="app-settings-tab" data-app-tab="sessioncontrol"><i class="fa-solid fa-shield-halved"></i><span>Security &amp; Sessions</span></button>
@@ -510,6 +511,68 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
      <button class="btn" id="saveSettingsBtn">Save Home Settings</button>
     </div>
     <div class="notice">Settings save to Firestore at <b>siteSettings/home</b> and sync live with <b>index.html</b>.</div>
+   </section>
+
+
+   <section id="section-renewaccount" class="section">
+    <div class="page-head"><div><h1><i class="fa-solid fa-arrows-rotate"></i> Renew Account Settings</h1><p>Control every Renew Account page feature independently from Wallet &amp; Payments.</p></div><button class="btn success" id="saveRenewAccountSettings"><i class="fa-solid fa-floppy-disk"></i> Save Renew Settings</button></div>
+    <div class="notice">These settings are stored separately at <b>siteSettings/renewAccount</b>. They do not use Withdraw / Deposit gateway settings.</div>
+    <div class="panel">
+     <h3>General Settings</h3>
+     <div class="form-grid">
+      <div class="field"><label>RENEW ACCOUNT PAGE</label><select id="renewEnabled"><option value="true">Enable</option><option value="false">Disable</option></select></div>
+      <div class="field"><label>RENEW PAGE TITLE</label><input id="renewPageTitle" value="Renew Account"></div>
+      <div class="field"><label>RENEW PAGE HEADLINE</label><input id="renewPageHeadline" placeholder="Renew your account"></div>
+      <div class="field"><label>SHOW SCROLLING HEADLINE</label><select id="renewPageShowHeadline"><option value="true">Show</option><option value="false">Hide</option></select></div>
+     </div>
+    </div>
+    <div class="panel" style="margin-top:12px">
+     <h3>Renew Fee &amp; Validity</h3>
+     <div class="form-grid">
+      <div class="field"><label>RENEW PAYMENT AMOUNT (BDT)</label><input id="renewPaymentAmount" type="number" min="0" step="0.01" value="500"></div>
+      <div class="field"><label>VALIDITY DAYS PER RENEW</label><input id="renewValidityDays" type="number" min="1" max="3650" step="1" value="30"></div>
+      <div class="field"><label>ALLOW DEPOSIT BALANCE RENEW</label><select id="renewDepositEnabled"><option value="true">Enable</option><option value="false">Disable</option></select></div>
+      <div class="field"><label>DEPOSIT BALANCE RENEW FEE (BDT)</label><input id="renewDepositFee" type="number" min="0" step="0.01" value="4"></div>
+     </div>
+    </div>
+    <div class="panel" style="margin-top:12px">
+     <div class="panel-head"><h3>Renew Payment Methods</h3><span class="tag info">INDEPENDENT CONTROL</span></div>
+     <div class="notice">Set the payment number, account type, logo URL and visibility for each method. Disabled methods will not appear on the Renew page.</div>
+     <div class="grid2">
+      <div class="panel" style="background:#080e1d">
+       <h3 style="text-transform:capitalize">bkash</h3>
+       <div class="field"><label>SHOW BKASH</label><select id="renew_bkash_enabled"><option value="true">Enable</option><option value="false">Disable</option></select></div>
+       <div class="field"><label>BKASH PAYMENT NUMBER</label><input id="renew_bkash_number" inputmode="tel" placeholder="01XXXXXXXXX"></div>
+       <div class="field"><label>ACCOUNT TYPE</label><select id="renew_bkash_type"><option>Personal</option><option>Agent</option><option>Merchant</option></select></div>
+       <div class="field"><label>LOGO IMAGE URL</label><input id="renew_bkash_logo" type="url" placeholder="https://..."></div>
+      </div><div class="panel" style="background:#080e1d">
+       <h3 style="text-transform:capitalize">nagad</h3>
+       <div class="field"><label>SHOW NAGAD</label><select id="renew_nagad_enabled"><option value="true">Enable</option><option value="false">Disable</option></select></div>
+       <div class="field"><label>NAGAD PAYMENT NUMBER</label><input id="renew_nagad_number" inputmode="tel" placeholder="01XXXXXXXXX"></div>
+       <div class="field"><label>ACCOUNT TYPE</label><select id="renew_nagad_type"><option>Personal</option><option>Agent</option><option>Merchant</option></select></div>
+       <div class="field"><label>LOGO IMAGE URL</label><input id="renew_nagad_logo" type="url" placeholder="https://..."></div>
+      </div><div class="panel" style="background:#080e1d">
+       <h3 style="text-transform:capitalize">rocket</h3>
+       <div class="field"><label>SHOW ROCKET</label><select id="renew_rocket_enabled"><option value="true">Enable</option><option value="false">Disable</option></select></div>
+       <div class="field"><label>ROCKET PAYMENT NUMBER</label><input id="renew_rocket_number" inputmode="tel" placeholder="01XXXXXXXXX"></div>
+       <div class="field"><label>ACCOUNT TYPE</label><select id="renew_rocket_type"><option>Personal</option><option>Agent</option><option>Merchant</option></select></div>
+       <div class="field"><label>LOGO IMAGE URL</label><input id="renew_rocket_logo" type="url" placeholder="https://..."></div>
+      </div><div class="panel" style="background:#080e1d">
+       <h3 style="text-transform:capitalize">upay</h3>
+       <div class="field"><label>SHOW UPAY</label><select id="renew_upay_enabled"><option value="true">Enable</option><option value="false">Disable</option></select></div>
+       <div class="field"><label>UPAY PAYMENT NUMBER</label><input id="renew_upay_number" inputmode="tel" placeholder="01XXXXXXXXX"></div>
+       <div class="field"><label>ACCOUNT TYPE</label><select id="renew_upay_type"><option>Personal</option><option>Agent</option><option>Merchant</option></select></div>
+       <div class="field"><label>LOGO IMAGE URL</label><input id="renew_upay_logo" type="url" placeholder="https://..."></div>
+      </div>
+     </div>
+    </div>
+    <div class="panel" style="margin-top:12px">
+     <h3>Renew Page Instructions</h3>
+     <div class="field"><label>PAYMENT INSTRUCTION</label><textarea id="renewInstructions" rows="4" placeholder="Write payment instructions for users..."></textarea></div>
+     <div class="field"><label>SUBMIT BUTTON TEXT</label><input id="renewSubmitLabel" value="Submit Renewal Request"></div>
+     <button class="btn success" id="saveRenewAccountSettingsBottom"><i class="fa-solid fa-floppy-disk"></i> Save All Renew Settings</button>
+     <div class="small" id="renewSettingsStatus"></div>
+    </div>
    </section>
 
    <section id="section-activity" class="section">
@@ -940,7 +1003,7 @@ if(auth && onAuthStateChanged){
 }
 
 function closeMenu(){const side=$("adminSidebar"),back=$("menuBackdrop"),toggle=$("menuToggle");side?.classList.remove("open");back?.classList.remove("show");toggle?.setAttribute("aria-expanded","false")}
-const APP_SETTING_KEYS=["settings","menuvisibility","walletgateway","categories","formbuilder","sessioncontrol","topusers"];
+const APP_SETTING_KEYS=["settings","menuvisibility","walletgateway","renewaccount","categories","formbuilder","sessioncontrol","topusers"];
 function go(s){
  if(s==="appsettings")s="settings";
  const inSettings=APP_SETTING_KEYS.includes(s);
@@ -2235,8 +2298,72 @@ async function saveFormBuilderHandler(){
 $("saveFieldsBtn").addEventListener("click",saveFormBuilderHandler);
 $("saveFieldsBtnBottom").addEventListener("click",saveFormBuilderHandler);
 
+
+async function loadRenewAccountSettings(){
+ try{
+  const snap=await getDoc(doc(db,"siteSettings","renewAccount"));
+  const d=snap.exists()?snap.data():{};
+  $("renewEnabled").value=String(d.enabled!==false);
+  $("renewPageTitle").value=d.pageTitle||"Renew Account";
+  $("renewPageHeadline").value=d.headline||"Renew your account";
+  $("renewPageShowHeadline").value=String(d.showHeadline!==false);
+  $("renewPaymentAmount").value=Number(d.paymentAmount??500);
+  $("renewValidityDays").value=Number(d.validityDays??30);
+  $("renewDepositEnabled").value=String(d.depositEnabled!==false);
+  $("renewDepositFee").value=Number(d.depositFee??4);
+  $("renewInstructions").value=d.instructions||"";
+  $("renewSubmitLabel").value=d.submitLabel||"Submit Renewal Request";
+  ["bkash","nagad","rocket","upay"].forEach(k=>{
+   const m=d.methods?.[k]||{};
+   $("renew_"+k+"_enabled").value=String(m.enabled===true);
+   $("renew_"+k+"_number").value=m.number||"";
+   $("renew_"+k+"_type").value=m.type||"Personal";
+   $("renew_"+k+"_logo").value=m.logo||"";
+  });
+ }catch(e){$("renewSettingsStatus").textContent="Could not load Renew settings: "+(e.code||e.message)}
+}
+async function saveRenewAccountSettings(){
+ const amount=Math.max(0,Number($("renewPaymentAmount").value)||0);
+ const days=Math.max(1,Math.min(3650,Math.floor(Number($("renewValidityDays").value)||30)));
+ const methods={};
+ ["bkash","nagad","rocket","upay"].forEach(k=>{
+  methods[k]={
+   enabled:$("renew_"+k+"_enabled").value==="true",
+   number:$("renew_"+k+"_number").value.trim(),
+   type:$("renew_"+k+"_type").value,
+   logo:$("renew_"+k+"_logo").value.trim()
+  };
+ });
+ const data={
+  enabled:$("renewEnabled").value==="true",
+  pageTitle:$("renewPageTitle").value.trim()||"Renew Account",
+  headline:$("renewPageHeadline").value.trim(),
+  showHeadline:$("renewPageShowHeadline").value==="true",
+  paymentAmount:Number(amount.toFixed(2)),
+  validityDays:days,
+  depositEnabled:$("renewDepositEnabled").value==="true",
+  depositFee:Number(Math.max(0,Number($("renewDepositFee").value)||0).toFixed(2)),
+  methods,
+  instructions:$("renewInstructions").value.trim(),
+  submitLabel:$("renewSubmitLabel").value.trim()||"Submit Renewal Request",
+  updatedAt:new Date().toISOString()
+ };
+ try{
+  await setDoc(doc(db,"siteSettings","renewAccount"),data,{merge:true});
+  $("renewSettingsStatus").textContent="Saved successfully. Renew Account settings are independent from Wallet & Payments.";
+  await logAction("Updated Renew Account settings","Renew page, fee, validity, deposit renewal and payment methods");
+  toast("Renew Account settings saved.");
+ }catch(e){
+  $("renewSettingsStatus").textContent="Save failed: "+(e.code||e.message);
+  toast("Save failed: "+(e.code||e.message));
+ }
+}
+$("saveRenewAccountSettings").addEventListener("click",saveRenewAccountSettings);
+$("saveRenewAccountSettingsBottom").addEventListener("click",saveRenewAccountSettings);
+
 async function loadSettings(){
  try{
+  await loadRenewAccountSettings();
   const s=await getDocs(collection(db,"siteSettings"));
   const d=s.docs.find(x=>x.id==="home")?.data()||{};
   homeRates={

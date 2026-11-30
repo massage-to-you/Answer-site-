@@ -44,7 +44,7 @@
         .brand span{background:linear-gradient(90deg,#ffffff,#38bdf8);-webkit-background-clip:text;
           background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
         .brand i{color:#38bdf8;-webkit-text-fill-color:#38bdf8;margin-right:9px;font-size:20px}
-        .page{width:100%;max-width:480px;margin:0 auto;padding:48px 18px 36px;flex:1;display:flex;flex-direction:column;justify-content:flex-start}
+        .page{width:100%;max-width:480px;margin:0 auto;padding:76px 18px 36px;flex:1;display:flex;flex-direction:column;justify-content:flex-start}
         .marquee-shell{
           width:100%;overflow:hidden;border:1px solid var(--line);border-radius:12px;
           background:linear-gradient(110deg,rgba(37,99,235,.2),rgba(13,19,36,.92));
@@ -110,17 +110,16 @@
         .divider{display:flex;align-items:center;gap:12px;color:#64748b;font-size:10px;margin:22px 0 17px}
         .divider:before,.divider:after{content:"";height:1px;background:var(--line);flex:1}
         .get-title{text-align:center;color:#cbd5e1;font-size:12px;font-weight:700;margin-bottom:12px}
-        .contact-buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+        .contact-buttons{display:flex;justify-content:center;gap:10px}.contact-buttons .contact-btn{width:100%;max-width:280px}
         .contact-btn{
           min-height:45px;border-radius:10px;text-decoration:none;display:flex;align-items:center;justify-content:center;gap:8px;
           font-size:12px;font-weight:800;border:1px solid var(--line);transition:.2s
         }
         .contact-btn:hover{transform:translateY(-2px);filter:brightness(1.12)}
-        .whatsapp{color:#86efac;background:rgba(22,163,74,.1);border-color:rgba(34,197,94,.25)}
         .telegram{color:#7dd3fc;background:rgba(2,132,199,.1);border-color:rgba(56,189,248,.25)}
         .small-note{text-align:center;color:#64748b;font-size:10px;line-height:1.6;margin-top:18px}
         footer{text-align:center;color:#64748b;font-size:10px;padding:15px 12px;border-top:1px solid rgba(56,189,248,.1)}
-        @media(max-width:380px){.login-card{padding:25px 18px}.contact-buttons{grid-template-columns:1fr}.brand{font-size:19px}}
+        @media(max-width:380px){.login-card{padding:25px 18px}.brand{font-size:19px}}
         @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
       
         .login-reload-btn{width:38px;height:38px;border:1px solid var(--line);border-radius:11px;background:rgba(56,189,248,.1);color:var(--cyan);display:grid;place-items:center;cursor:pointer;transition:transform .25s ease,background .25s ease,box-shadow .25s ease}
@@ -187,10 +186,7 @@
           <div class="divider">NEW USER?</div>
           <p class="get-title">Don't have a Login ID or Password?</p>
           <div class="contact-buttons">
-            <a class="contact-btn whatsapp" id="whatsappLink" href="https://wa.me/8801700000000" target="_blank" rel="noopener noreferrer">
-              <i class="fa-brands fa-whatsapp"></i> GET VIA WHATSAPP
-            </a>
-            <a class="contact-btn telegram" id="telegramLink" href="https://t.me/your_support_username" target="_blank" rel="noopener noreferrer">
+            <a class="contact-btn telegram" id="telegramLink" href="#" target="_blank" rel="noopener noreferrer">
               <i class="fa-brands fa-telegram"></i> GET VIA TELEGRAM
             </a>
           </div>
@@ -217,8 +213,6 @@
         } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
         const INTERNAL_EMAIL_DOMAIN = "@answer-site.test";
-        const CONTACT_WHATSAPP_URL = "https://wa.me/8801700000000";
-        const CONTACT_TELEGRAM_URL = "https://t.me/your_support_username";
 
         const $ = id => document.getElementById(id);
         $("year").textContent = new Date().getFullYear();
@@ -232,8 +226,30 @@
         } catch (_) {}
         $("uid").setAttribute("autocomplete", "username");
         $("password").setAttribute("autocomplete", "current-password");
-        $("whatsappLink").href = CONTACT_WHATSAPP_URL;
-        $("telegramLink").href = CONTACT_TELEGRAM_URL;
+        async function loadTelegramSupportLink() {
+          const telegramButton = $("telegramLink");
+          try {
+            const settingsSnap = await getDoc(doc(db, "siteSettings", "home"));
+            const contacts = settingsSnap.exists() && Array.isArray(settingsSnap.data().supportContacts)
+              ? settingsSnap.data().supportContacts : [];
+            const telegram = contacts.find(contact => {
+              const label = String(contact.label || contact.name || "").toLowerCase();
+              const url = String(contact.url || "").trim();
+              return contact.visible !== false && (label.includes("telegram") || /^https?:\\/\\/(t\\.me|telegram\\.me)\\//i.test(url));
+            });
+            const url = String(telegram?.url || "").trim();
+            const parsed = url ? new URL(url) : null;
+            if (parsed && parsed.protocol === "https:" && ["t.me","telegram.me","www.t.me","www.telegram.me"].includes(parsed.hostname.toLowerCase())) {
+              telegramButton.href = parsed.href;
+            } else {
+              telegramButton.hidden = true;
+            }
+          } catch (error) {
+            console.warn("Could not load Telegram support contact:", error);
+            telegramButton.hidden = true;
+          }
+        }
+        loadTelegramSupportLink();
 
         $("togglePassword").addEventListener("click", () => {
           const input = $("password");
@@ -287,6 +303,19 @@
               localStorage.removeItem(SESSION_KEY);
               await signOut(auth);
               return;
+            }
+            // Re-check administrator logout flags before restoring an existing Firebase session.
+            const controlSnap = await getDoc(doc(db, "siteSettings", "sessionControl"));
+            if (controlSnap.exists()) {
+              const control = controlSnap.data() || {};
+              const globalAt = Date.parse(control.globalLogoutAt || "") || 0;
+              const userAt = Date.parse(control.userLogouts?.[user.uid]?.forceLogoutAt || "") || 0;
+              if (globalAt >= sessionStart - 2000 || userAt >= sessionStart - 2000) {
+                localStorage.removeItem(SESSION_KEY);
+                await signOut(auth);
+                showStatus("Your session was ended by an administrator. Please sign in again.", "error");
+                return;
+              }
             }
             const profileRef = doc(db, "users", user.uid);
             const profileSnap = await getDoc(profileRef);

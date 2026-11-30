@@ -238,7 +238,7 @@
             const telegram = contacts.find(contact => {
               const label = String(contact.label || contact.name || "").toLowerCase();
               const url = String(contact.url || "").trim();
-              return contact.visible !== false && (label.includes("telegram") || /^https?:\\/\\/(t\\.me|telegram\\.me)\\//i.test(url));
+              return contact.visible !== false && (label.includes("telegram") || /^https?:\/\/(t\.me|telegram\.me)\//i.test(url));
             });
             const url = String(telegram?.url || "").trim();
             const parsed = url ? new URL(url) : null;

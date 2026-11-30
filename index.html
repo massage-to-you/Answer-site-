@@ -2522,29 +2522,39 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       }
     };
 
-    async function loadMyDwHistory() {
+    let myDwHistoryUnsubscribe = null;
+    function loadMyDwHistory() {
       const box = document.getElementById("myDwHistoryList");
       if (!box || !currentUser) return;
-      try {
-        const qSnap = await getDocs(query(collection(db, "depositWithdrawRequests"), where("uid", "==", currentUser.uid)));
-        const items = qSnap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0));
-        if (!items.length) {
-          box.innerHTML = '<div class="form-help">No withdraw or deposit requests yet.</div>';
-          return;
+      if (myDwHistoryUnsubscribe) myDwHistoryUnsubscribe();
+      box.innerHTML = '<div class="form-help">Loading withdraw and deposit history...</div>';
+      myDwHistoryUnsubscribe = onSnapshot(
+        query(collection(db, "depositWithdrawRequests"), where("uid", "==", currentUser.uid)),
+        qSnap => {
+          const items = qSnap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => {
+            const ta = a.createdAt?.toDate ? a.createdAt.toDate().getTime() : (Date.parse(a.createdAt || 0) || 0);
+            const tb = b.createdAt?.toDate ? b.createdAt.toDate().getTime() : (Date.parse(b.createdAt || 0) || 0);
+            return tb - ta;
+          });
+          if (!items.length) {
+            box.innerHTML = '<div class="form-help">No withdraw or deposit requests yet.</div>';
+            return;
+          }
+          box.innerHTML = items.map(it => {
+            const st = String(it.status || "pending").toLowerCase();
+            return `<div class="renew-history-item">
+              <div class="renew-history-top">
+                <strong>${escapeHtml(String(it.type || "deposit").toUpperCase())} · ${fmtMoney(it.amount)} BDT (${escapeHtml(it.method || "")})</strong>
+                <span class="renew-status ${st === "approved" ? "approved" : st === "rejected" ? "rejected" : ""}">${escapeHtml(st)}</span>
+              </div>
+              <div class="form-help">Acc: ${escapeHtml(it.accountNumber || "—")}${it.trxId ? ` · Trx: ${escapeHtml(it.trxId)}` : ""} · ${escapeHtml(formatBdDate(it.createdAt))}</div>
+            </div>`;
+          }).join("");
+        },
+        err => {
+          box.innerHTML = `<div class="form-help">Could not watch history: ${escapeHtml(err.message || err)}</div>`;
         }
-        box.innerHTML = items.map(it => {
-          const st = String(it.status || "pending").toLowerCase();
-          return `<div class="renew-history-item">
-            <div class="renew-history-top">
-              <strong>${escapeHtml(String(it.type || "deposit").toUpperCase())} · ${fmtMoney(it.amount)} BDT (${escapeHtml(it.method || "")})</strong>
-              <span class="renew-status ${st === "approved" ? "approved" : st === "rejected" ? "rejected" : ""}">${escapeHtml(st)}</span>
-            </div>
-            <div class="form-help">Acc: ${escapeHtml(it.accountNumber || "—")}${it.trxId ? ` · Trx: ${escapeHtml(it.trxId)}` : ""} · ${escapeHtml(formatBdDate(it.createdAt))}</div>
-          </div>`;
-        }).join("");
-      } catch (err) {
-        box.innerHTML = `<div class="form-help">Could not load history: ${escapeHtml(err.message || err)}</div>`;
-      }
+      );
     }
 
     window.renewAccountWithDeposit = async function() {

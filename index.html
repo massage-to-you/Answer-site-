@@ -1700,6 +1700,31 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     @media (prefers-reduced-motion: reduce) {
       .window-card.expanded { animation: none !important; }
     }
+
+    /* Stable mobile header: Android owns the status-bar inset; match its color. */
+    @media (max-width: 768px) {
+      html, body { overflow-anchor: none !important; }
+      header {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        width: 100% !important;
+        min-height: 72px !important;
+        box-sizing: border-box !important;
+        background: #060913 !important;
+        -webkit-backdrop-filter: none !important;
+        backdrop-filter: none !important;
+        z-index: 2147483000 !important;
+      }
+      #view-home { padding-top: 72px !important; }
+    }
+    /* Keep the expanded-window backdrop dim, but do not blur the whole page. */
+    #workupExpandBackdrop {
+      background: rgba(3, 7, 18, .34) !important;
+      -webkit-backdrop-filter: none !important;
+      backdrop-filter: none !important;
+    }
 </style>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./app-icon.svg" type="image/svg+xml">
@@ -4124,19 +4149,30 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     window.reloadWindow = function(frameId) {
       const frame = document.getElementById(frameId);
       if (!frame) return;
-      const keepPageY = window.scrollY || 0;
-      const restorePageY = () => { window.scrollTo({ top: keepPageY, left: 0, behavior: "auto" }); };
-      frame.addEventListener("load", () => { requestAnimationFrame(restorePageY); setTimeout(restorePageY, 180); setTimeout(restorePageY, 650); }, { once: true });
+      const card = frame.closest(".window-card");
+      const keepPageY = window.scrollY || document.documentElement.scrollTop || 0;
+      const expanded = !!(card && card.classList.contains("expanded"));
+      const restoreLayout = () => {
+        if (!expanded) window.scrollTo({ top: keepPageY, left: 0, behavior: "auto" });
+        if (typeof window.__answerNativeWorkUpUpdate === "function") window.__answerNativeWorkUpUpdate();
+        requestAnimationFrame(() => {
+          if (typeof window.__answerNativeWorkUpUpdate === "function") window.__answerNativeWorkUpUpdate();
+        });
+      };
+      frame.addEventListener("load", () => {
+        restoreLayout();
+        setTimeout(restoreLayout, 180);
+        setTimeout(restoreLayout, 500);
+        setTimeout(restoreLayout, 1000);
+      }, { once: true });
       if (window.AnswerNativeBridge && typeof window.AnswerNativeBridge.reloadFrame === "function") {
         window.AnswerNativeBridge.reloadFrame(frameId);
+        setTimeout(restoreLayout, 120);
         showToast("Window reloaded.");
         return;
       }
-      try {
-        frame.src = frame.src;
-      } catch (_) {
-        frame.setAttribute("src", frame.getAttribute("src") || "https://workupjob.com");
-      }
+      try { frame.src = frame.src; }
+      catch (_) { frame.setAttribute("src", frame.getAttribute("src") || "https://workupjob.com"); }
       showToast("Window reloaded.");
     };
 

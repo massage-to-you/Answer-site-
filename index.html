@@ -3445,8 +3445,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     const RENEW_METHOD_NAMES = { bkash:"bKash", nagad:"Nagad", rocket:"Rocket", upay:"Upay" };
     function getEnabledRenewMethods() {
       return ["bkash","nagad","rocket","upay"].filter(key => {
-        const item=walletGatewayCache[key]||{};
-        return item.enabled!==false && Boolean(String(item.number||"").trim());
+        const item = walletGatewayCache[key] || {};
+        // Use the Wallet Gateway number first, with legacy Home Settings fallback.
+        // The shared enabled flag remains authoritative in either case.
+        return item.enabled !== false &&
+          Boolean(String(getWalletNumberForMethod(key) || "").trim());
       });
     }
     function renderRenewPaymentMethods() {

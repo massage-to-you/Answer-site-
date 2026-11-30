@@ -532,7 +532,12 @@
       font-size: 11px;
       font-variant-numeric: tabular-nums;
     }
-    .result-sender { color:var(--neon-blue); font-size:12px; font-weight:700; margin-bottom:8px; }
+    .result-sender { color:var(--neon-blue); font-size:12px; font-weight:700; margin-bottom:8px; display:flex; align-items:center; flex-wrap:nowrap; white-space:nowrap; gap:5px; overflow:hidden; }
+    .result-user-success { margin-left:auto; flex:0 0 auto; }
+    .result-user-success>span:first-child { display:none; }
+    .result-sender .result-user-success { gap:4px; }
+    .result-success-pie { width:15px; height:15px; flex-basis:15px; }
+    .result-success-pie::after { width:7px; height:7px; }
     .card-actions .copy-btn, .copy-number-btn { background:rgba(34,197,94,.12); border:1px solid rgba(34,197,94,.5); color:#86efac; border-radius:8px; padding:8px 11px; cursor:pointer; }
     .image-preview { width:100%; max-width:420px; aspect-ratio:16/9; object-fit:cover; border:1px solid var(--border-color); border-radius:10px; margin-top:10px; display:none; }
     .my-ans-item { align-items:flex-start; gap:12px; flex-wrap:wrap; }
@@ -785,6 +790,13 @@
       pointer-events: auto;
     }
 
+    .sidebar, .drawer-overlay { z-index: 9800 !important; }
+    .sidebar { isolation:isolate; }
+    .window-card, .windows-grid, .window-frame-scroll-wrap, iframe.window-frame { position:relative; z-index:1; }
+    .wallet-strip-heading, .wallet-title { display:none !important; }
+    .home-image-banner { width:100%; max-width:420px; margin:0 auto 12px; aspect-ratio:16/9; }
+    .home-image-banner img { width:100%; height:100%; object-fit:cover; }
+    .form-group>label { color:#38bdf8 !important; font-weight:800; }
     .window-card.expanded {
       position: fixed !important;
       top: max(env(safe-area-inset-top, 0px), 28px) !important;
@@ -1708,7 +1720,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             <div class="form-help">Upload an image, adjust the 16:9 crop border yourself, then press Apply Crop.</div>
           </div>
           <div class="form-group">
-            <label>YouTube Video Link (Optional)</label>
+            <label>YouTube link (optional)</label>
             <input type="url" id="post-yt-url" class="form-control" placeholder="https://youtube.com/watch?v=...">
           </div>
           <div id="admin-custom-post-fields"></div>
@@ -2997,7 +3009,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         const liveJob = jobsList.find(j => String(j.failureTrackingId || j.id || "") === failureId);
         return !liveJob || liveJob.edited === true || Number(liveJob.editCount || 0) > 0;
       });
-      const unsuccessful = Math.min(submitted, confirmedFailedIds.length);
+      const unsuccessful = Math.min(submitted, Math.max(confirmedFailedIds.length, Number(uData?.unsuccessfulAnswers || 0) && !Array.isArray(uData?.unsuccessfulJobIds) ? Number(uData.unsuccessfulAnswers) : 0));
       const successful = Math.max(0, submitted - unsuccessful);
       const rate = submitted > 0 ? Math.round((successful / submitted) * 100) : 0;
       return { submitted, unsuccessful, successful, rate };
@@ -3229,7 +3241,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             ${items.map((u, idx) => {
               const rank = Number(u.rank || (idx + 1));
               const label = u.loginId || u.name || u.uid || "User";
-              const count = u.submittedJobs ?? u.submittedCount ?? 0;
+              const count = u.successfulJobs ?? u.successfulCount ?? u.submittedJobs ?? u.submittedCount ?? 0;
               const medal = rank === 1 ? "💎" : rank === 2 ? "🥇" : rank === 3 ? "🥉" : String(rank);
               return `
                 <div class="top-user-row">
@@ -3246,8 +3258,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         `;
       };
 
-      const html = (topData.showManualUsers !== false ? renderGroup("Admin Selected Top Users", "fa-crown", manual, true) : "") +
-                   (topData.showAutoUsers !== false ? renderGroup("Live Submitted Ranking", "fa-chart-line", auto.slice(0, 10), false) : "");
+      const html = (topData.showManualUsers !== false ? renderGroup("Admin Selected Top Users", "fa-gem", manual, true) : "") +
+                   (topData.showAutoUsers !== false ? renderGroup("Live Successful Ranking", "fa-chart-line", auto.slice(0, 10), false) : "");
       box.innerHTML = html || '<div class="top-users-empty">No Top Users available right now.</div>';
     }
 
@@ -3307,6 +3319,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         const cfg = sections[key] || {};
         let visible = cfg.visible !== false;
         if (key === "workup" && typeof currentUserData.workupFramesVisible === "boolean") visible = currentUserData.workupFramesVisible;
+        if (key === "workup") {
+          const count = Math.max(1, Math.min(2, Number(siteSettingsCache.workupWindowCount || 1)));
+          const second = document.getElementById("sec-window-2");
+          if (second) second.style.display = count >= 2 ? "" : "none";
+          const first = document.getElementById("sec-window-1");
+          if (first) first.style.display = "";
+        }
         const menuVisibility = siteSettingsCache.menuVisibility || {};
         if (key === "wallet") {
           visible = visible;

@@ -97,7 +97,7 @@
     @keyframes reloadSpin {
       to { transform: rotate(360deg); }
     }
-    .reload-spinner-label {
+    .reload-spinner-label { display:none !important;
       font-size: 13px;
       font-weight: 600;
       color: #cbd5e1;
@@ -537,7 +537,7 @@
     .result-sender-login { overflow:hidden; text-overflow:ellipsis; min-width:0; }
     .result-user-success { margin-left:8px; }
     .result-user-success { margin-left:auto; flex:0 0 auto; }
-    .result-user-success>span:first-child { display:none; }
+    .result-user-success>span:first-child { display:inline; }
     .result-sender .result-user-success { gap:4px; }
     .result-success-pie { width:15px; height:15px; flex-basis:15px; }
     .result-success-pie::after { width:7px; height:7px; }
@@ -793,10 +793,11 @@
       pointer-events: auto;
     }
 
-    header { position:relative; z-index:100001 !important; }
-    .drawer-overlay { position:fixed !important; inset:0 !important; z-index:100000 !important; }
-    .sidebar { position:fixed !important; z-index:100002 !important; isolation:isolate; transform:translateZ(0); }
-    .window-card, .windows-grid, .window-frame-scroll-wrap, iframe.window-frame { position:relative; z-index:0; }
+    body.menu-open { overflow:hidden !important; }
+    header { position:relative; z-index:2147483000 !important; }
+    .drawer-overlay { position:fixed !important; inset:0 !important; z-index:2147483001 !important; }
+    .sidebar { position:fixed !important; top:0 !important; bottom:0 !important; z-index:2147483002 !important; isolation:isolate; transform:translate3d(0,0,0); }
+    .window-card, .windows-grid, .window-frame-scroll-wrap, iframe.window-frame { position:relative; z-index:0 !important; transform:none; }
     #sec-windows { position:relative; z-index:0; isolation:isolate; }
     .wallet-strip-heading { display:none !important; }
     .wallet-title { display:flex !important; align-items:center; gap:6px; color:var(--text-muted); font-size:11px; font-weight:800; letter-spacing:.25px; }
@@ -1573,7 +1574,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         <div class="wallet-value balance-amt" id="ui-user-balance">0.00 BDT</div>
       </div>
       <div class="wallet-box clickable-wallet" id="homeDepositBox" onclick="openWalletPage('deposit')" title="Click to open Withdraw / Deposit">
-        <div class="wallet-title"><i class="fa-solid fa-wallet" style="color:var(--neon-blue);"></i> Deposit</div>
+        <div class="wallet-title"><i class="fa-solid fa-wallet" style="color:var(--neon-blue);"></i> Deposit Balance</div>
         <div class="wallet-value deposit-amt" id="ui-user-deposit">0.00 BDT</div>
       </div>
     </div>
@@ -2069,7 +2070,9 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         ["ui-win1-frame", "ui-win2-frame"].forEach(id => {
           document.getElementById(id)?.addEventListener("load", restoreHomeScroll);
         });
-        setTimeout(() => { pendingHomeScrollRestore = null; }, 1800);
+        setTimeout(restoreHomeScroll, 2500);
+        setTimeout(restoreHomeScroll, 4000);
+        setTimeout(() => { pendingHomeScrollRestore = null; }, 4500);
       }
     } catch (scrollRestoreError) {
       console.warn("Home scroll restoration unavailable:", scrollRestoreError);
@@ -3748,11 +3751,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (isCurrentUserExpired) return;
       sidebar.classList.add("active");
       overlay.classList.add("active");
+      document.body.classList.add("menu-open");
     }
 
     function closeSidebar() {
       sidebar.classList.remove("active");
       overlay.classList.remove("active");
+      document.body.classList.remove("menu-open");
     }
 
     document.getElementById("hamburgerBtn").addEventListener("click", openSidebar);
@@ -3856,6 +3861,9 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     window.reloadWindow = function(frameId) {
       const frame = document.getElementById(frameId);
       if (!frame) return;
+      const keepPageY = window.scrollY || 0;
+      const restorePageY = () => { window.scrollTo({ top: keepPageY, left: 0, behavior: "auto" }); };
+      frame.addEventListener("load", () => { requestAnimationFrame(restorePageY); setTimeout(restorePageY, 180); setTimeout(restorePageY, 650); }, { once: true });
       if (window.AnswerNativeBridge && typeof window.AnswerNativeBridge.reloadFrame === "function") {
         window.AnswerNativeBridge.reloadFrame(frameId);
         showToast("Window reloaded.");

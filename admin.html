@@ -1947,11 +1947,11 @@ $("jobSearch").addEventListener("input",renderJobs);$("refreshJobs").addEventLis
 $("addJobBtn").addEventListener("click",()=>openJobForm());
 function openJobForm(id=null){editingJobId=id;const j=id?jobs.find(x=>x.id===id):null;$("jobForm").reset();$("jobModalTitle").textContent=j?"Edit Job":"Add New Job";$("jobId").value=j?.id||"";$("jobId").readOnly=!!j;$("jobName").value=j?.jobName||"";$("jobAnswer").value=j?.answer||"";$("jobCategory").value=j?.category||"";$("jobImage").value=j?.image||j?.imageUrl||"";$("jobVisible").value=String(j?.visible!==false);$("jobStatus").textContent="";openModal("jobModal")}
 $("jobsBody").addEventListener("click",e=>{const a=e.target.closest("[data-edit-job]"),d=e.target.closest("[data-delete-job]");if(a)openJobForm(a.dataset.editJob);if(d)deleteJob(d.dataset.deleteJob)});
-$("jobForm").addEventListener("submit",async e=>{e.preventDefault();const id=$("jobId").value.trim();if(!id){toast("Job ID is required.");return}const data={jobName:$("jobName").value.trim(),answer:$("jobAnswer").value.trim(),category:$("jobCategory").value.trim(),image:$("jobImage").value.trim(),visible:$("jobVisible").value==="true",updatedAt:new Date().toISOString()};const b=$("saveJobBtn");b.disabled=true;try{if(editingJobId){const oldJob=jobs.find(j=>j.id===editingJobId);await updateDoc(doc(db,"jobs",editingJobId),{...data,edited:true,editCount:increment(1)});if(oldJob?.authorUID&&oldJob.authorUID!=="Admin"){
+$("jobForm").addEventListener("submit",async e=>{e.preventDefault();const id=$("jobId").value.trim();if(!id){toast("Job ID is required.");return}const data={jobName:$("jobName").value.trim(),answer:$("jobAnswer").value.trim(),category:$("jobCategory").value.trim(),image:$("jobImage").value.trim(),visible:$("jobVisible").value==="true",updatedAt:new Date().toISOString()};const b=$("saveJobBtn");b.disabled=true;try{if(editingJobId){const oldJob=jobs.find(j=>j.id===editingJobId);await updateDoc(doc(db,"jobs",editingJobId),{...data,edited:true,failureTrackingId:oldJob?.failureTrackingId||editingJobId,editCount:increment(1)});if(oldJob?.authorUID&&oldJob.authorUID!=="Admin"){
  const userRef=doc(db,"users",oldJob.authorUID),userSnap=await getDoc(userRef);
  if(userSnap.exists()){
   const profile=userSnap.data(),failedIds=Array.isArray(profile.unsuccessfulJobIds)?profile.unsuccessfulJobIds.map(String):[];
-  if(!failedIds.includes(String(editingJobId))){failedIds.push(String(editingJobId));const submitted=Number(profile.submittedCount||0),fail=failedIds.length,successful=Math.max(0,submitted-fail);await updateDoc(userRef,{unsuccessfulJobIds:failedIds,unsuccessfulAnswers:fail,successfulAnswers:successful,successRate:submitted?Number((successful/submitted*100).toFixed(2)):0,updatedAt:new Date().toISOString()});}
+  const failureId=String(oldJob.failureTrackingId||editingJobId);if(!failedIds.includes(failureId)){failedIds.push(failureId);const submitted=Number(profile.submittedCount||0),fail=failedIds.length,successful=Math.max(0,submitted-fail);await updateDoc(userRef,{unsuccessfulJobIds:failedIds,unsuccessfulAnswers:fail,successfulAnswers:successful,successRate:submitted?Number((successful/submitted*100).toFixed(2)):0,updatedAt:new Date().toISOString()});}
  }
 }}else{if(jobs.some(j=>j.id===id)){toast("That Job ID already exists.");return}await setDoc(doc(db,"jobs",id),{...data,id,dislikes:0,authorUID:"Admin",authorLoginId:"Admin",edited:false,editCount:0,createdAt:new Date().toISOString()})}await logAction(editingJobId?"Edited job":"Created job",id);await loadJobs();closeModal("jobModal");toast("Job saved.")}catch(e){$("jobStatus").textContent="Save failed: "+(e.code||e.message)}finally{b.disabled=false}});
 async function deleteJob(id){
@@ -1962,8 +1962,9 @@ async function deleteJob(id){
    const userRef=doc(db,"users",job.authorUID),userSnap=await getDoc(userRef);
    if(userSnap.exists()){
     const profile=userSnap.data(),failedIds=Array.isArray(profile.unsuccessfulJobIds)?profile.unsuccessfulJobIds.map(String):[];
-    if(!failedIds.includes(String(id))){
-     failedIds.push(String(id));
+    const failureId=String(job.failureTrackingId||id);
+    if(!failedIds.includes(failureId)){
+     failedIds.push(failureId);
      const submitted=Number(profile.submittedCount||0),fail=failedIds.length,successful=Math.max(0,submitted-fail);
      await updateDoc(userRef,{unsuccessfulJobIds:failedIds,unsuccessfulAnswers:fail,successfulAnswers:successful,successRate:submitted?Number((successful/submitted*100).toFixed(2)):0,updatedAt:new Date().toISOString()});
     }

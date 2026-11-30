@@ -3257,6 +3257,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         } catch (err) { console.warn("Top user success count unavailable:", err); }
       }));
 
+      auto.sort((a,b)=>Number(b.successfulJobs||0)-Number(a.successfulJobs||0));
       const renderGroup = (title, icon, items, isManual) => {
         if (!items.length) return "";
         return `

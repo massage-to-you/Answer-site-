@@ -2257,7 +2257,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         if (Number.isFinite(ov)) return Math.max(0, ov);
       }
       const submitted = Math.max(0, Number(uData.submittedCount || 0));
-      const fail = Math.min(submitted, Math.max(0, Number(uData.unsuccessfulAnswers ?? (Array.isArray(uData.unsuccessfulJobIds) ? uData.unsuccessfulJobIds.length : 0))));
+      const fail = Math.min(submitted, Math.max(0, new Set((Array.isArray(uData.unsuccessfulJobIds) ? uData.unsuccessfulJobIds : []).map(String)).size));
       const successful = Math.max(0, submitted - fail);
       const reward = Number(siteSettingsCache.rewardPerSuccess || 0);
       const deduct = Number(siteSettingsCache.deductionPerFail || 0);
@@ -2949,7 +2949,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       }).length;
       const submitted = Math.max(Number(uData?.submittedCount || 0), submittedFromJobs);
       const failedIds = Array.isArray(uData?.unsuccessfulJobIds) ? uData.unsuccessfulJobIds.map(String) : [];
-      const unsuccessful = Math.min(submitted, Math.max(Number(uData?.unsuccessfulAnswers || 0), failedIds.length));
+      const unsuccessful = Math.min(submitted, new Set(failedIds).size);
       const successful = Math.max(0, submitted - unsuccessful);
       const rate = submitted > 0 ? Math.round((successful / submitted) * 100) : 0;
       return { submitted, unsuccessful, successful, rate };
@@ -2998,7 +2998,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         ? [...existingIds, keyStr]
         : existingIds;
       if (keyStr && existingIds.includes(keyStr)) return;
-      const nextUnsuccessful = Math.max(Number(userSnapData.unsuccessfulAnswers || 0) + 1, uniqueIds.length);
+      const nextUnsuccessful = uniqueIds.length;
       const submitted = Math.max(0, Number(userSnapData.submittedCount || 0));
       const successful = Math.max(0, submitted - nextUnsuccessful);
       const hasBalanceOverride = userSnapData.balanceOverride !== undefined && userSnapData.balanceOverride !== null && userSnapData.balanceOverride !== "";
@@ -4049,7 +4049,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         const nextBalance = hasBalanceOverride
           ? Math.max(0, computeUserBalance(currentUserData) + Number(siteSettingsCache.rewardPerSuccess || 0))
           : computeUserBalance(nextUserSnapshot);
-        const nextSuccessful = Math.max(0, nextSubmitted - Math.max(Number(currentUserData.unsuccessfulAnswers || 0), Array.isArray(currentUserData.unsuccessfulJobIds) ? currentUserData.unsuccessfulJobIds.length : 0));
+        const nextSuccessful = Math.max(0, nextSubmitted - new Set((Array.isArray(currentUserData.unsuccessfulJobIds) ? currentUserData.unsuccessfulJobIds : []).map(String)).size);
         currentUserData.submittedCount = nextSubmitted;
         currentUserData.balance = Number(nextBalance.toFixed(2));
         if (hasBalanceOverride) currentUserData.balanceOverride = Number(nextBalance.toFixed(2));
@@ -4068,7 +4068,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           currentUserData.balanceSyncPending = true;
           console.warn("Answer posted, but user balance sync was blocked:", balanceError);
         }
-        currentUserData.successfulAnswers = Math.max(0, nextSubmitted - Math.max(Number(currentUserData.unsuccessfulAnswers || 0), Array.isArray(currentUserData.unsuccessfulJobIds) ? currentUserData.unsuccessfulJobIds.length : 0));
+        currentUserData.successfulAnswers = Math.max(0, nextSubmitted - new Set((Array.isArray(currentUserData.unsuccessfulJobIds) ? currentUserData.unsuccessfulJobIds : []).map(String)).size);
         currentUserData.successRate = nextSubmitted ? Number((currentUserData.successfulAnswers / nextSubmitted * 100).toFixed(2)) : 0;
         await loadAllJobs();
         renderUserWallets();

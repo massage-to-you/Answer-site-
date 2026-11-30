@@ -533,6 +533,9 @@
       font-variant-numeric: tabular-nums;
     }
     .result-sender { color:var(--neon-blue); font-size:12px; font-weight:700; margin-bottom:8px; display:flex; align-items:center; flex-wrap:nowrap; white-space:nowrap; gap:5px; overflow:hidden; }
+    .result-sender-prefix { flex:0 0 auto; }
+    .result-sender-login { overflow:hidden; text-overflow:ellipsis; min-width:0; }
+    .result-user-success { margin-left:8px; }
     .result-user-success { margin-left:auto; flex:0 0 auto; }
     .result-user-success>span:first-child { display:none; }
     .result-sender .result-user-success { gap:4px; }
@@ -790,14 +793,20 @@
       pointer-events: auto;
     }
 
-    .sidebar, .drawer-overlay { z-index: 9800 !important; }
-    .sidebar { isolation:isolate; }
-    .window-card, .windows-grid, .window-frame-scroll-wrap, iframe.window-frame { position:relative; z-index:1; }
-    .wallet-strip-heading, .wallet-title { display:none !important; }
+    header { position:relative; z-index:100001 !important; }
+    .drawer-overlay { position:fixed !important; inset:0 !important; z-index:100000 !important; }
+    .sidebar { position:fixed !important; z-index:100002 !important; isolation:isolate; transform:translateZ(0); }
+    .window-card, .windows-grid, .window-frame-scroll-wrap, iframe.window-frame { position:relative; z-index:0; }
+    #sec-windows { position:relative; z-index:0; isolation:isolate; }
+    .wallet-strip-heading { display:none !important; }
+    .wallet-title { display:flex !important; align-items:center; gap:6px; color:var(--text-muted); font-size:11px; font-weight:800; letter-spacing:.25px; }
+    .wallet-value { display:block !important; }
     .home-image-banner { width:100%; max-width:420px; margin:0 auto 12px; aspect-ratio:16/9; }
     .windows-grid { align-items:start; }
     .window-card { align-self:start; min-height:320px; }
-    .window-frame-scroll-wrap { min-height:260px; overflow:hidden; }
+    .window-frame-scroll-wrap { min-height:260px; overflow:hidden; overflow-anchor:none; }
+    #sec-windows, .window-card, .window-frame-scroll-wrap { overflow-anchor:none; }
+    iframe.window-frame { display:block; }
     .home-image-banner img { width:100%; height:100%; object-fit:cover; }
     .form-group>label { color:#38bdf8 !important; font-weight:800; }
     .window-card.expanded {
@@ -1425,9 +1434,10 @@
 .wallet-strip-heading{grid-column:1/-1;color:var(--neon-blue);font-size:12px;font-weight:800;letter-spacing:.45px;padding:0 2px 2px;text-transform:uppercase}
 .home-image-banner{width:100%;margin:0 0 12px;border:1px solid var(--border-color);border-radius:14px;overflow:hidden;aspect-ratio:16/9;background:var(--bg-card);box-shadow:0 8px 24px rgba(0,0,0,.2)}
 .home-image-banner img{display:block;width:100%;height:100%;object-fit:cover}
-.top-user-number.rank-1{background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#241300;border:1px solid #fde68a}
-.top-user-number.rank-2{background:linear-gradient(135deg,#c7d2fe,#94a3b8);color:#111827;border:1px solid #e2e8f0}
-.top-user-number.rank-3{background:linear-gradient(135deg,#d97706,#92400e);color:#fff;border:1px solid #fbbf24}
+.top-user-number.rank-1{background:linear-gradient(135deg,#e0f2fe,#38bdf8,#1d4ed8);color:#eff6ff;border:1px solid #bae6fd;text-shadow:0 1px 3px #075985}
+.top-user-number.rank-2{background:linear-gradient(135deg,#fff7ad,#fbbf24,#b45309);color:#422006;border:1px solid #fde68a;text-shadow:0 1px 2px #fff}
+.top-user-number.rank-3{background:linear-gradient(135deg,#fed7aa,#b87333,#78350f);color:#fff7ed;border:1px solid #fdba74;text-shadow:0 1px 2px #7c2d12}
+.top-user-number.rank-1,.top-user-number.rank-2,.top-user-number.rank-3{font-size:18px;line-height:1}
 body[data-home-theme='emerald']{--bg-dark:#06130f;--bg-card:#0b211a;--bg-card-hover:#123528;--primary-blue:#059669;--neon-blue:#34d399;--blue-glow:rgba(5,150,105,.32);--border-color:rgba(52,211,153,.2)}
 body[data-home-theme='purple']{--bg-dark:#10091c;--bg-card:#1b1230;--bg-card-hover:#2a1b45;--primary-blue:#7c3aed;--neon-blue:#c084fc;--blue-glow:rgba(124,58,237,.32);--border-color:rgba(192,132,252,.2)}
 body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hover:#15364a;--primary-blue:#0284c7;--neon-blue:#67e8f9;--blue-glow:rgba(2,132,199,.32)}
@@ -1444,7 +1454,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
   <!-- index.html - Smooth Reload Loading Indicator -->
   <div id="smoothReloadSpinner" aria-hidden="false">
     <div class="reload-spinner-ring"></div>
-    <div class="reload-spinner-label" id="reloadSpinnerText" style="display:none"></div>
   </div>
 
   <!-- index.html - Top Header -->
@@ -3267,7 +3276,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
               const rank = Number(u.rank || (idx + 1));
               const label = u.loginId || u.name || u.uid || "User";
               const count = u.successfulJobs ?? u.successfulCount ?? u.submittedJobs ?? u.submittedCount ?? 0;
-              const medal = rank === 1 ? "💎" : rank === 2 ? "🥇" : rank === 3 ? "🥉" : String(rank);
+              const medal = rank <= 3 ? "👑" : String(rank);
               return `
                 <div class="top-user-row">
                   <div class="top-user-number rank-${rank <= 3 ? rank : "other"}">${medal}</div>
@@ -3926,7 +3935,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             <div class="result-details">
               <span class="job-id-tag">Job ID: ${escapeHtml(jobId)}</span>
               <h3>${escapeHtml(jobName)}</h3>
-              <div class="result-sender"><i class="fa-solid fa-user-check"></i> ${escapeHtml(sender)}${senderSuccessRate !== null ? `<span class="result-user-success"><span>Success Rate:</span><span class="result-success-pie" style="--success-angle:${senderSuccessRate}%"></span><span class="result-success-percent">${senderSuccessRate}%</span></span>` : ""}</div>
+              <div class="result-sender"><i class="fa-solid fa-user-check"></i><span class="result-sender-prefix">Submitted by:</span><span class="result-sender-login">${escapeHtml(sender)}</span>${senderSuccessRate !== null ? `<span class="result-user-success"><span>Success Rate:</span><span class="result-success-pie" style="--success-angle:${senderSuccessRate}%"></span><span class="result-success-percent">${senderSuccessRate}%</span></span>` : ""}</div>
               <div class="answer-container">
                 <span class="correct-answer-label">Correct Answer:</span>
                 <div class="answer-text">${escapeHtml(ansText)}</div>

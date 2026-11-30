@@ -2085,7 +2085,8 @@ $("renewBody").addEventListener("click",async e=>{
     const raw=String(uSnap.data().validUntil||"").trim();
     const parsed=raw && raw.toLowerCase()!=="not set" ? new Date(raw) : null;
     const base=(parsed && !Number.isNaN(parsed.getTime()) && parsed.getTime()>Date.now()) ? parsed : new Date();
-    base.setDate(base.getDate()+30);
+    const validityDays=Math.max(1,Math.min(3650,Math.floor(Number(reqObj.validityDays)||30)));
+    base.setDate(base.getDate()+validityDays);
     nextValidStr=base.toISOString().slice(0,10);
     await updateDoc(uRef,{validUntil:nextValidStr,updatedAt:new Date().toISOString()});
     await loadUsers();

@@ -8,6 +8,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <style>
+.field>label { color:#38bdf8 !important; font-weight:800; }
+
 :root{--bg:#060913;--panel:#111a30;--panel2:#0c1427;--line:#ffffff18;--text:#f8fafc;--muted:#94a3b8;--accent:#e5a93c;--blue:#4f46e5;--green:#22c55e;--red:#ef4444}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:'Plus Jakarta Sans',sans-serif}
@@ -475,6 +477,7 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
       <div class="field"><label>SHOW MY ANSWER HEADLINE</label><select id="showMyAnswerHeadline"><option value="true">Show</option><option value="false">Hide</option></select></div>
       <div class="field"><label>TOP USERS HEADLINE</label><input id="topUsersHeadline" placeholder="Top Users"></div>
       <div class="field"><label>SHOW TOP USERS HEADLINE</label><select id="showTopUsersHeadline"><option value="true">Show</option><option value="false">Hide</option></select></div>
+      <div class="field"><label>NUMBER OF WORKUPJOB WINDOWS</label><select id="workupWindowCount"><option value="1" selected>1 Window (Default)</option><option value="2">2 Windows</option></select></div>
      </div>
 
      <div class="subhead">Support Contacts</div>
@@ -820,7 +823,7 @@ const successRateOf=u=>{
   const liveJob=jobs.find(j=>String(j.failureTrackingId||j.id||"")===id);
   return !liveJob || liveJob.edited===true || Number(liveJob.editCount||0)>0;
  });
- const fail=Math.min(submitted,confirmed.length),successful=Math.max(0,submitted-fail);
+ const fail=Math.min(submitted,Math.max(confirmed.length,Number(u.unsuccessfulAnswers||0))),successful=Math.max(0,submitted-fail);
  return submitted?Number((successful/submitted*100).toFixed(2)):0;
 };
 const calcBalanceOf=(u,submittedOverride=null,failOverride=null)=>{
@@ -829,7 +832,7 @@ const calcBalanceOf=(u,submittedOverride=null,failOverride=null)=>{
   if(Number.isFinite(ov))return Math.max(0,ov);
  }
  const sub=submittedOverride!==null?Number(submittedOverride):Number(u.submittedCount??0);
- const fail=failOverride!==null?Number(failOverride):new Set((Array.isArray(u.unsuccessfulJobIds)?u.unsuccessfulJobIds:[]).map(String)).size;
+ const fail=failOverride!==null?Number(failOverride):(Array.isArray(u.unsuccessfulJobIds)?new Set(u.unsuccessfulJobIds.map(String)).size:Number(u.unsuccessfulAnswers||0));
  const succ=Math.max(0,sub-fail);
  return Math.max(0,(succ*Number(homeRates.rewardPerSuccess||0))-(fail*Number(homeRates.deductionPerFail||0)));
 };
@@ -1335,7 +1338,7 @@ function openProfile(id){
  $("editSubmitted").value=u.submittedCount??0;
  $("editDeleted").value=u.deletedCount??0;
  $("editSuccess").value=Math.max(0,Number(u.submittedCount??0)-Number(u.unsuccessfulAnswers??0));
- $("editFail").value=u.unsuccessfulAnswers??0;
+ $("editFail").value=Array.isArray(u.unsuccessfulJobIds)?new Set(u.unsuccessfulJobIds.map(String)).size:(u.unsuccessfulAnswers??0);
  $("profileStatus").textContent="";
  $("toggleProfileStatus").textContent=blocked(u)?"Activate User":"Deactivate User";
  $("toggleProfileStatus").className="btn "+(blocked(u)?"success":"danger");
@@ -1375,6 +1378,7 @@ $("saveProfileBtn").addEventListener("click",async()=>{
    deletedCount:deleted,
    successfulAnswers:success,
    unsuccessfulAnswers:fail,
+   unsuccessfulJobIds:fail===0?[]:(Array.isArray(currentUser.unsuccessfulJobIds)?currentUser.unsuccessfulJobIds.map(String).slice(0,fail):[]),
    successRate:rate,
    updatedAt:new Date().toISOString()
   });
@@ -2397,6 +2401,7 @@ async function loadSettings(){
   $("showPostAnswerHeadline").value=String(d.showPostAnswerHeadline!==false);
   $("showMyAnswerHeadline").value=String(d.showMyAnswerHeadline!==false);
   $("showTopUsersHeadline").value=String(d.showTopUsersHeadline!==false);
+  $("workupWindowCount").value=String(Number(d.workupWindowCount)===2?2:1);
   $("supportContactsText").value=Array.isArray(d.supportContacts)?d.supportContacts.map(c=>`${c.label||c.name||"Support"} | ${c.url||""} | ${c.description||""}`).join("\n"):"";
   $("renewAmount").value=d.renewAmount||"500 BDT";
   $("homeNotice").value=d.homeNotice||"";
@@ -2447,6 +2452,7 @@ $("saveSettingsBtn").addEventListener("click",async()=>{
   showPostAnswerHeadline:$("showPostAnswerHeadline").value==="true",
   showMyAnswerHeadline:$("showMyAnswerHeadline").value==="true",
   showTopUsersHeadline:$("showTopUsersHeadline").value==="true",
+  workupWindowCount:Number($("workupWindowCount").value)===2?2:1,
   supportContacts,
   renewAmount:$("renewAmount").value.trim(),
   homeNotice:$("homeNotice").value,

@@ -2949,7 +2949,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       }).length;
       const submitted = Math.max(Number(uData?.submittedCount || 0), submittedFromJobs);
       const failedIds = Array.isArray(uData?.unsuccessfulJobIds) ? uData.unsuccessfulJobIds.map(String) : [];
-      const unsuccessful = Math.min(submitted, new Set(failedIds).size);
+      // Ignore stale failure IDs that currently point to a live, never-updated submission.
+      // A job is unsuccessful only after an actual update or auto-delete.
+      const confirmedFailedIds = [...new Set(failedIds)].filter(failureId => {
+        const liveJob = jobsList.find(j => String(j.failureTrackingId || j.id || "") === failureId);
+        return !liveJob || liveJob.edited === true || Number(liveJob.editCount || 0) > 0;
+      });
+      const unsuccessful = Math.min(submitted, confirmedFailedIds.length);
       const successful = Math.max(0, submitted - unsuccessful);
       const rate = submitted > 0 ? Math.round((successful / submitted) * 100) : 0;
       return { submitted, unsuccessful, successful, rate };
@@ -4022,7 +4028,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         const payload = {
           id: cleanDocId,
           jobId: jobIdRaw,
-          failureTrackingId: cleanDocId,
+          // Give every new submission its own tracking key so reusing a Job ID
+          // cannot inherit an older update/delete failure record.
+          failureTrackingId: (window.crypto && typeof window.crypto.randomUUID === "function")
+            ? window.crypto.randomUUID()
+            : ("submission_" + Date.now() + "_" + Math.random().toString(36).slice(2)),
           jobName,
           answer,
           image: uploadedImageUrl,

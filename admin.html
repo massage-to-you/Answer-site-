@@ -255,7 +255,7 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
     <div class="panel">
      <div class="panel-head"><h3>All Users</h3><button class="btn secondary" id="refreshUsers">Refresh</button></div>
      <div class="toolbar"><input class="search" id="userSearch" placeholder="Search Login ID or name"><select id="userFilter"><option value="all">All Status</option><option value="active">Active</option><option value="blocked">Blocked</option></select></div>
-     <div class="table-wrap"><table><thead><tr><th>LOGIN ID</th><th>NAME</th><th>STATUS</th><th>BALANCE</th><th>DEPOSIT</th><th>VALID UNTIL</th><th>SUBMITTED</th><th>SUCCESS RATE</th><th>WORKUP FRAMES</th><th>ACTION</th></tr></thead><tbody id="usersBody"></tbody></table></div><div class="empty" id="usersEmpty">Loading...</div>
+     <div class="table-wrap"><table><thead><tr><th>LOGIN ID</th><th>NAME</th><th>STATUS</th><th>BALANCE</th><th>DEPOSIT</th><th>VALID UNTIL</th><th>SUBMITTED</th><th>SUCCESS RATE</th><th>WORKUP FRAMES</th><th>WITHDRAW / DEPOSIT</th><th>ACTION</th></tr></thead><tbody id="usersBody"></tbody></table></div><div class="empty" id="usersEmpty">Loading...</div>
     </div>
    </section>
 
@@ -1170,6 +1170,7 @@ function renderUsers(){
   <td>${esc(u.submittedCount??0)}</td>
   <td>${esc(successRateOf(u))}%</td>
   <td><select data-workup-visibility="${esc(u.id)}" aria-label="WorkUp frames visibility for ${esc(loginOf(u))}" style="background:#080e1d;color:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 8px;font-size:11px"><option value="inherit" ${typeof u.workupFramesVisible!=="boolean"?"selected":""}>Global</option><option value="true" ${u.workupFramesVisible===true?"selected":""}>Show</option><option value="false" ${u.workupFramesVisible===false?"selected":""}>Hide</option></select></td>
+  <td><select data-wallet-visibility="${esc(u.id)}" aria-label="Withdraw and Deposit visibility for ${esc(loginOf(u))}" style="background:#080e1d;color:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 8px;font-size:11px"><option value="inherit" ${typeof u.depositWithdrawVisible!=="boolean"?"selected":""}>Global</option><option value="true" ${u.depositWithdrawVisible===true?"selected":""}>Show</option><option value="false" ${u.depositWithdrawVisible===false?"selected":""}>Hide</option></select></td>
   <td><div class="actions"><button class="btn ${blocked(u)?"success":"danger"}" data-toggle="${esc(u.id)}">${blocked(u)?"Activate":"Deactivate"}</button><button class="btn danger" data-delete-user="${esc(u.id)}">Delete</button></div></td>
  </tr>`).join("");
  $("usersEmpty").classList.toggle("hidden",list.length>0);
@@ -1199,6 +1200,24 @@ $("refreshWorkHistory").addEventListener("click",async()=>{await Promise.all([lo
 $("usersBody").addEventListener("click",e=>{const p=e.target.closest("[data-profile]"),t=e.target.closest("[data-toggle]"),d=e.target.closest("[data-delete-user]");if(p)openProfile(p.dataset.profile);if(t)toggleUser(t.dataset.toggle);if(d)permanentlyDeleteUser(d.dataset.deleteUser)});
 $("dashUsersBody").addEventListener("click",e=>{const p=e.target.closest("[data-profile]");if(p)openProfile(p.dataset.profile)});
 $("usersBody").addEventListener("change",async e=>{
+ const walletSel=e.target.closest("[data-wallet-visibility]");
+ if(walletSel){
+  const walletUid=walletSel.dataset.walletVisibility;
+  const walletUser=users.find(x=>x.id===walletUid);
+  if(!walletUser)return;
+  const previous=typeof walletUser.depositWithdrawVisible==="boolean"?String(walletUser.depositWithdrawVisible):"inherit";
+  const value=walletSel.value;
+  try{
+   await updateDoc(doc(db,"users",walletUid),{depositWithdrawVisible:value==="inherit"?null:value==="true",depositWithdrawVisibilityUpdatedAt:new Date().toISOString()});
+   walletUser.depositWithdrawVisible=value==="inherit"?null:value==="true";
+   await logAction("Changed Withdraw / Deposit visibility",loginOf(walletUser)+" → "+(value==="inherit"?"Global":value==="true"?"Show":"Hide"));
+   toast("Withdraw / Deposit visibility updated for "+loginOf(walletUser)+".");
+  }catch(err){
+   walletSel.value=previous;
+   toast("Could not update Withdraw / Deposit visibility: "+(err.code||err.message));
+  }
+  return;
+ }
  const sel=e.target.closest("[data-workup-visibility]");
  if(!sel)return;
  const uid=sel.dataset.workupVisibility;
@@ -1935,7 +1954,27 @@ $("jobForm").addEventListener("submit",async e=>{e.preventDefault();const id=$("
   if(!failedIds.includes(String(editingJobId))){failedIds.push(String(editingJobId));const submitted=Number(profile.submittedCount||0),fail=failedIds.length,successful=Math.max(0,submitted-fail);await updateDoc(userRef,{unsuccessfulJobIds:failedIds,unsuccessfulAnswers:fail,successfulAnswers:successful,successRate:submitted?Number((successful/submitted*100).toFixed(2)):0,updatedAt:new Date().toISOString()});}
  }
 }}else{if(jobs.some(j=>j.id===id)){toast("That Job ID already exists.");return}await setDoc(doc(db,"jobs",id),{...data,id,dislikes:0,authorUID:"Admin",authorLoginId:"Admin",edited:false,editCount:0,createdAt:new Date().toISOString()})}await logAction(editingJobId?"Edited job":"Created job",id);await loadJobs();closeModal("jobModal");toast("Job saved.")}catch(e){$("jobStatus").textContent="Save failed: "+(e.code||e.message)}finally{b.disabled=false}});
-async function deleteJob(id){if(!await websiteConfirm("Permanently delete Job ID "+id+"?","Delete Job"))return;try{await deleteDoc(doc(db,"jobs",id));await logAction("Deleted job",id);await loadJobs();toast("Job deleted.")}catch(e){toast("Delete failed: "+(e.code||e.message))}}
+async function deleteJob(id){
+ if(!await websiteConfirm("Permanently delete Job ID "+id+"?","Delete Job"))return;
+ try{
+  const job=jobs.find(x=>x.id===id);
+  if(job?.authorUID && job.authorUID!=="Admin"){
+   const userRef=doc(db,"users",job.authorUID),userSnap=await getDoc(userRef);
+   if(userSnap.exists()){
+    const profile=userSnap.data(),failedIds=Array.isArray(profile.unsuccessfulJobIds)?profile.unsuccessfulJobIds.map(String):[];
+    if(!failedIds.includes(String(id))){
+     failedIds.push(String(id));
+     const submitted=Number(profile.submittedCount||0),fail=failedIds.length,successful=Math.max(0,submitted-fail);
+     await updateDoc(userRef,{unsuccessfulJobIds:failedIds,unsuccessfulAnswers:fail,successfulAnswers:successful,successRate:submitted?Number((successful/submitted*100).toFixed(2)):0,updatedAt:new Date().toISOString()});
+    }
+   }
+  }
+  await deleteDoc(doc(db,"jobs",id));
+  await logAction("Deleted job",id);
+  await loadJobs();
+  toast("Job deleted.");
+ }catch(e){toast("Delete failed: "+(e.code||e.message))}
+}
 function timestampValue(v){if(v?.toDate)return v.toDate().getTime();const n=Date.parse(v||"");return Number.isFinite(n)?n:0;}
 $("deleteOld100Jobs").addEventListener("click",async()=>{
  if(!await websiteConfirm("Permanently delete the 100 oldest jobs from Firestore, including their reaction/dislike subcollection records? This cannot be undone.","Delete Oldest 100 Jobs"))return;

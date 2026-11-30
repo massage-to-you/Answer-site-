@@ -44,7 +44,7 @@
         .brand span{background:linear-gradient(90deg,#ffffff,#38bdf8);-webkit-background-clip:text;
           background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
         .brand i{color:#38bdf8;-webkit-text-fill-color:#38bdf8;margin-right:9px;font-size:20px}
-        .page{width:100%;max-width:480px;margin:auto;padding:46px 18px 36px;flex:1;display:flex;flex-direction:column;justify-content:center}
+        .page{width:100%;max-width:480px;margin:0 auto;padding:24px 18px 36px;flex:1;display:flex;flex-direction:column;justify-content:flex-start}
         .marquee-shell{
           width:100%;overflow:hidden;border:1px solid var(--line);border-radius:12px;
           background:linear-gradient(110deg,rgba(37,99,235,.2),rgba(13,19,36,.92));
@@ -370,19 +370,25 @@
               console.warn("Could not retrieve login IP:", ipError);
             }
 
-            // Browser-scoped identifier only; browsers do not expose a real phone hardware ID.
+            // App-installation identifier only; no IMEI, serial number, GPS or Android permission.
             let deviceId = localStorage.getItem("answerSiteBrowserDeviceId");
             if (!deviceId) {
               deviceId = (globalThis.crypto && typeof crypto.randomUUID === "function")
                 ? crypto.randomUUID()
-                : "browser-" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+                : "installation-" + Math.random().toString(36).slice(2) + Date.now().toString(36);
               localStorage.setItem("answerSiteBrowserDeviceId", deviceId);
             }
+            const userAgent = navigator.userAgent || "";
+            const androidVersion = (userAgent.match(/Android\\s+([0-9.]+)/i) || [])[1] || "Unknown";
+            const deviceModel = (userAgent.match(/Android\\s+[^;]+;\\s*([^;)]+)/i) || [])[1]?.replace(/\\s+Build.*$/i, "").trim() || "Unknown";
             await addDoc(collection(db, "loginHistory"), {
               uid: credential.user.uid,
               loginId: String(profile.loginId || uid),
               ipAddress,
               deviceId,
+              deviceModel,
+              androidVersion,
+              platform: /Android/i.test(userAgent) ? "Android" : (navigator.platform || "Web"),
               loginAt: serverTimestamp(),
               clientLoginAt: loginAt.toISOString()
             });

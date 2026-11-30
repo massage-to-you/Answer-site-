@@ -300,7 +300,7 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
    </section>
 
    <section id="section-loginhistory" class="section">
-    <div class="page-head"><div><h1>Login History (48h Auto-Delete)</h1><p>Successful user logins, IP addresses and repeated logins within 24 hours. Entries older than 48 hours are automatically deleted.</p></div><div class="actions"><button class="btn secondary" id="refreshLoginHistory">Refresh</button><button class="btn gold" id="cleanupOldLoginHistoryBtn">Clean Up &gt;48h Now</button></div></div>
+    <div class="page-head"><div><h1>Login History (48h Auto-Delete)</h1><p>Successful user logins, IP addresses and repeated logins within 24 hours. Entries older than 48 hours are automatically deleted.</p></div><div class="actions"><button class="btn secondary" id="refreshLoginHistory">Refresh</button><button class="btn gold" id="cleanupOldLoginHistoryBtn">Clean Up &gt;48h Now</button><button class="btn danger" id="deleteAllLoginHistoryBtn">Delete All History Permanently</button></div></div>
     <div class="notice">Login history records older than 48 hours are automatically removed from Firestore. A repeat login is marked when the same Firebase UID has another successful login within 24 hours.</div>
     <div class="panel">
      <div class="toolbar"><input class="search" id="loginHistorySearch" placeholder="Search Login ID, UID, IP or device ID"></div>
@@ -568,7 +568,7 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
     <div class="grid2">
      <div class="panel">
       <h3>Logout Selected User</h3>
-      <div class="field"><label>SELECT USER</label><select id="logoutTargetUserSelect"><option value="">Choose a user...</option></select></div>
+      <div class="field"><label>USER LOGIN ID</label><input id="logoutTargetLoginId" type="text" placeholder="Enter exact Login ID" autocomplete="off" autocapitalize="none"></div>
       <div class="field"><label>REASON / NOTE (OPTIONAL)</label><input id="logoutSingleReason" placeholder="e.g., Security check or session reset"></div>
       <div class="actions">
        <button class="btn danger" id="forceLogoutSelectedBtn"><i class="fa-solid fa-user-slash"></i> Force Logout Selected User</button>
@@ -1002,13 +1002,6 @@ function populateUserDropdowns(){
   notifSel.innerHTML=`<option value="all">All Users (Broadcast)</option>`+users.map(u=>`<option value="${esc(u.id)}">${esc(loginOf(u))} (${esc(u.name||"User")})</option>`).join("");
   notifSel.value=users.some(u=>u.id===prev)?prev:"all";
  }
- const logoutSel=$("logoutTargetUserSelect");
- if(logoutSel){
-  const prevLogout=logoutSel.value||"";
-  const logoutUsers=users.map(u=>({...u,authUid:String(u.uid||u.id||"").trim()})).filter(u=>u.authUid && u.authUid!==ADMIN_UID);
-  logoutSel.innerHTML=`<option value="">Choose a user...</option>`+logoutUsers.map(u=>`<option value="${esc(u.authUid)}">${esc(loginOf(u))} — ${esc(u.name||"User")} (${esc(u.authUid)})</option>`).join("");
-  if(logoutUsers.some(u=>u.authUid===prevLogout))logoutSel.value=prevLogout;
- }
 }
 
 async function loadKycNotes(){
@@ -1401,6 +1394,13 @@ function renderLoginHistory(){
 }
 $("refreshLoginHistory").addEventListener("click",loadLoginHistory);
 $("cleanupOldLoginHistoryBtn").addEventListener("click",async()=>{await pruneExpiredLoginHistory(true);await loadLoginHistory();});
+$("deleteAllLoginHistoryBtn").addEventListener("click",async()=>{
+ if(!await websiteConfirm("Permanently delete EVERY login history record? This cannot be undone.","Delete All Login History"))return;
+ const button=$("deleteAllLoginHistoryBtn");button.disabled=true;button.textContent="Deleting...";
+ try{const snap=await getDocs(collection(db,"loginHistory"));let deleted=0;for(let start=0;start<snap.docs.length;start+=450){const batch=writeBatch(db);const group=snap.docs.slice(start,start+450);group.forEach(item=>batch.delete(item.ref));await batch.commit();deleted+=group.length;}await logAction("Permanently deleted all login history",String(deleted)+" records");await loadLoginHistory();toast("Permanently deleted "+deleted+" login history records.");}
+ catch(e){toast("Delete failed: "+(e.code||e.message));}
+ finally{button.disabled=false;button.textContent="Delete All History Permanently";}
+});
 $("loginHistorySearch").addEventListener("input",renderLoginHistory);
 
 async function loadDwRequests(){
@@ -1666,33 +1666,31 @@ function renderSessionControl(){
  `;
 }
 $("forceLogoutSelectedBtn").addEventListener("click",async()=>{
- const uid=$("logoutTargetUserSelect").value;
- if(!uid){toast("Please choose a user first.");return;}
- const reason=$("logoutSingleReason").value.trim()||"Forced logout by administrator";
- try{
-  const ts=new Date().toISOString();
-  await setDoc(doc(db,"siteSettings","sessionControl"),{
-   userLogouts:{[uid]:{forceLogoutAt:ts,reason}},
-   updatedAt:ts
-  },{merge:true});
-  await logAction("Force logged out user",`${uid} (${reason})`);
-  await loadSessionControl();
-  toast("Force logout signal sent for selected user.");
- }catch(e){toast("Failed: "+(e.code||e.message))}
-});
-$("clearLogoutSelectedBtn").addEventListener("click",async()=>{
- const uid=$("logoutTargetUserSelect").value;
- if(!uid){toast("Choose a user to clear flag.");return;}
- try{
-  await setDoc(doc(db,"siteSettings","sessionControl"),{
-   userLogouts:{[uid]:{forceLogoutAt:"",reason:""}},
-   updatedAt:new Date().toISOString()
-  },{merge:true});
-  await logAction("Cleared user logout flag",uid);
-  await loadSessionControl();
-  toast("User logout flag cleared.");
- }catch(e){toast("Failed: "+(e.code||e.message))}
-});
+  const loginId=$("logoutTargetLoginId").value.trim().toLowerCase();
+  if(!loginId){toast("Enter the user's Login ID first.");return;}
+  const target=users.find(u=>String(loginOf(u)||"").trim().toLowerCase()===loginId);
+  const uid=String(target?.uid||target?.id||"").trim();
+  if(!target||!uid||uid===ADMIN_UID){toast("No matching user found. Check the exact Login ID.");return;}
+  const reason=$("logoutSingleReason").value.trim()||"Forced logout by administrator";
+  try{
+   const ts=new Date().toISOString();
+   await setDoc(doc(db,"siteSettings","sessionControl"),{userLogouts:{[uid]:{forceLogoutAt:ts,reason}},updatedAt:ts},{merge:true});
+   await logAction("Force logged out user",`${loginOf(target)} / ${uid} (${reason})`);
+   await loadSessionControl();toast("Force logout signal sent for "+loginOf(target)+".");
+  }catch(e){toast("Failed: "+(e.code||e.message))}
+ });
+ $("clearLogoutSelectedBtn").addEventListener("click",async()=>{
+  const loginId=$("logoutTargetLoginId").value.trim().toLowerCase();
+  if(!loginId){toast("Enter the user's Login ID first.");return;}
+  const target=users.find(u=>String(loginOf(u)||"").trim().toLowerCase()===loginId);
+  const uid=String(target?.uid||target?.id||"").trim();
+  if(!target||!uid){toast("No matching user found. Check the exact Login ID.");return;}
+  try{
+   await setDoc(doc(db,"siteSettings","sessionControl"),{userLogouts:{[uid]:{forceLogoutAt:"",reason:""}},updatedAt:new Date().toISOString()},{merge:true});
+   await logAction("Cleared user logout flag",loginOf(target));
+   await loadSessionControl();toast("User logout flag cleared.");
+  }catch(e){toast("Failed: "+(e.code||e.message))}
+ });
 $("forceLogoutAllBtn").addEventListener("click",async()=>{
  if(!await websiteConfirm("Force logout ALL users on the website immediately?","Force Logout All Users"))return;
  const reason=$("logoutAllReason").value.trim()||"Session reset by administrator";

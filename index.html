@@ -948,12 +948,9 @@
       box-shadow: 0 0 20px var(--blue-glow);
     }
 
-    .payment-methods {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-      margin-bottom: 18px;
-    }
+    .payment-methods { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-bottom:18px; }
+    .pay-pill { display:flex; align-items:center; justify-content:center; gap:9px; min-height:62px; }
+    .pay-pill img { width:34px; height:34px; object-fit:contain; border-radius:7px; background:#fff; padding:3px; }
 
     .pay-pill {
       background: var(--bg-dark);
@@ -1751,11 +1748,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         </div>
 
         <label style="display:block; font-size:13px; color:var(--text-muted); margin-bottom:8px;">Select Payment Method</label>
-        <div class="payment-methods">
-          <div class="pay-pill active" onclick="selectPayMethod(this, 'Bkash')">Bkash</div>
-          <div class="pay-pill" onclick="selectPayMethod(this, 'Nagad')">Nagad</div>
-          <div class="pay-pill" onclick="selectPayMethod(this, 'Rocket')">Rocket</div>
-        </div>
+        <div class="payment-methods" id="renewPaymentMethods"><div class="form-help">Loading enabled payment methods...</div></div>
 
         <div class="send-to-card">
           <div><div style="font-size:11px;color:var(--text-muted);font-weight:700;margin-bottom:4px;">SEND MONEY TO (ADMIN NUMBER)</div>
@@ -2388,6 +2381,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         if (submit) submit.disabled = !available;
       });
       updateDepositSendNumber();
+      renderRenewPaymentMethods();
     }
 
     window.openWalletPage = function(tab = "withdraw") {
@@ -3369,14 +3363,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             rulesPanel.classList.toggle("hidden-by-admin", !hasRules);
           }
 
-          const numbersWrap = document.getElementById("renew-payment-numbers");
-          if (numbersWrap) {
-            const numItems = [];
-            if (data.bkashNumber) numItems.push(`Bkash: ${escapeHtml(data.bkashNumber)}`);
-            if (data.nagadNumber) numItems.push(`Nagad: ${escapeHtml(data.nagadNumber)}`);
-            if (data.rocketNumber) numItems.push(`Rocket: ${escapeHtml(data.rocketNumber)}`);
-            numbersWrap.innerHTML = numItems.length ? `Payment Numbers: ${numItems.join(" | ")}` : "";
-          }
+          const numbersWrap=document.getElementById("renew-payment-numbers");
+          if(numbersWrap)numbersWrap.textContent=getEnabledRenewMethods().length
+            ?"Only enabled payment methods from Withdraw / Deposit are available above."
+            :"No mobile banking method is enabled. Please contact Admin.";
+          renderRenewPaymentMethods();
 
           const contactsWrap = document.getElementById("admin-support-contacts");
           if (contactsWrap) {
@@ -3444,14 +3435,39 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       btn.classList.toggle("visible", allowed && matchesTarget);
     }
 
-    function getSelectedPaymentNumber() {
-      return getWalletNumberForMethod(selectedPayMethod);
+    const RENEW_METHOD_LOGOS = {"bkash":"https://raw.githubusercontent.com/mdmubarokhosin/Bd-MFS-Logo/refs/heads/main/logos/png/bkash.png","nagad":"https://raw.githubusercontent.com/mdmubarokhosin/Bd-MFS-Logo/refs/heads/main/logos/png/nagad.png","rocket":"https://raw.githubusercontent.com/mdmubarokhosin/Bd-MFS-Logo/refs/heads/main/logos/png/rocket.png","upay":"https://raw.githubusercontent.com/mdmubarokhosin/Bd-MFS-Logo/refs/heads/main/logos/png/upay.png"};
+    const RENEW_METHOD_NAMES = { bkash:"bKash", nagad:"Nagad", rocket:"Rocket", upay:"Upay" };
+    function getEnabledRenewMethods() {
+      return ["bkash","nagad","rocket","upay"].filter(key => {
+        const item=walletGatewayCache[key]||{};
+        return item.enabled!==false && Boolean(String(item.number||"").trim());
+      });
     }
-
+    function renderRenewPaymentMethods() {
+      const wrap=document.getElementById("renewPaymentMethods");
+      if(!wrap)return;
+      const methods=getEnabledRenewMethods();
+      if(!methods.length){
+        selectedPayMethod="";
+        wrap.innerHTML='<div class="form-help">No mobile banking method is currently enabled by Admin.</div>';
+        updatePaymentNumberDisplay();
+        return;
+      }
+      if(!methods.includes(String(selectedPayMethod).toLowerCase()))selectedPayMethod=methods[0];
+      wrap.innerHTML=methods.map(key=>`<button type="button" class="pay-pill ${key===selectedPayMethod.toLowerCase()?"active":""}" data-renew-method="${key}"><img src="${RENEW_METHOD_LOGOS[key]}" alt="${RENEW_METHOD_NAMES[key]} logo" loading="lazy"><span>${RENEW_METHOD_NAMES[key]}</span></button>`).join("");
+      updatePaymentNumberDisplay();
+    }
+    function getSelectedPaymentNumber() { return getWalletNumberForMethod(selectedPayMethod); }
     function updatePaymentNumberDisplay() {
-      const numEl = document.getElementById("renew-send-to-number");
-      if (numEl) numEl.textContent = getSelectedPaymentNumber();
+      const numEl=document.getElementById("renew-send-to-number");
+      if(numEl)numEl.textContent=getSelectedPaymentNumber()||"No enabled payment number";
     }
+    document.getElementById("renewPaymentMethods")?.addEventListener("click",e=>{
+      const btn=e.target.closest("[data-renew-method]");
+      if(!btn)return;
+      selectedPayMethod=btn.dataset.renewMethod;
+      renderRenewPaymentMethods();
+    });
 
     window.copySelectedPaymentNumber = async function() {
       const num = getSelectedPaymentNumber();
@@ -4234,6 +4250,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const trxId = document.getElementById("renew-trx-id").value.trim();
       const amount = document.getElementById("ui-renew-amount").value.trim() || "500 BDT";
 
+      if (!getSelectedPaymentNumber() || !getEnabledRenewMethods().includes(String(selectedPayMethod).toLowerCase())) {
+        showToast("No enabled mobile banking method is available. Please contact Admin.");
+        return;
+      }
       if (!senderMobile || !trxId) {
         showToast("Please enter Sender Mobile Number and Transaction ID.");
         return;
@@ -4244,7 +4264,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         await addDoc(collection(db, "renewRequests"), {
           uid: currentUser.uid,
           loginId: currentUserData.loginId || currentUser.email?.split("@")[0] || currentUser.uid,
-          paymentMethod: selectedPayMethod,
+          paymentMethod: RENEW_METHOD_NAMES[String(selectedPayMethod).toLowerCase()] || selectedPayMethod,
+          paymentNumber: getSelectedPaymentNumber(),
           senderMobile,
           trxId,
           amount,

@@ -2232,21 +2232,27 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     async function create48hNotification({ title, message, targetUid = "all", eventType = "auto", meta = {} }) {
       const cleanTitle = String(title || "").trim();
       const cleanMsg = String(message || "").trim();
-      if (!cleanTitle || !cleanMsg) return;
+      if (!cleanTitle || !cleanMsg) throw new Error("Notification title or message is empty.");
       const nowMs = Date.now();
+      const createdDate = new Date(nowMs);
       const expiresDate = new Date(nowMs + FORTY_EIGHT_HOURS_MS);
-      await addDoc(collection(db, "notifications"), {
+      const notification = {
         title: cleanTitle,
         message: cleanMsg,
         targetUid: String(targetUid || "all"),
         eventType,
         meta,
-        createdAt: Timestamp.fromDate(new Date(nowMs)),
+        createdAt: Timestamp.fromDate(createdDate),
         expiresAt: Timestamp.fromDate(expiresDate),
-        clientCreatedAt: new Date(nowMs).toISOString(),
+        clientCreatedAt: createdDate.toISOString(),
         clientExpiresAt: expiresDate.toISOString(),
         createdBy: currentUser?.uid || "system"
-      });
+      };
+      const saved = await addDoc(collection(db, "notifications"), notification);
+      const visibleNotification = { id: saved.id, ...notification };
+      activeNotifications = [visibleNotification, ...activeNotifications.filter(n => n.id !== saved.id)];
+      renderNotificationsUI();
+      return visibleNotification;
     }
 
     function computeUserBalance(uData) {
@@ -2640,7 +2646,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
         try {
           await create48hNotification({
-            title: "Renew Account Approved (Deposit Balance)",
+            title: "Account Renewed",
             message: `Your account renewal of ${fmtMoney(fee)} BDT from Deposit Balance has been automatically approved! Your account is now valid until ${nextValidStr}.`,
             targetUid: currentUser.uid,
             eventType: "auto_deposit_renew_approved",
@@ -2648,7 +2654,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           });
           renderNotificationsUI();
         } catch (notifErr) {
-          console.warn("Notification log warning:", notifErr);
+          console.error("Deposit renewal notification could not be saved:", notifErr);
+          showToast("Account renewed, but notification failed: " + (notifErr.code || notifErr.message || notifErr));
         }
       } catch (err) {
         showToast("Deposit renewal failed: " + (err.message || err));

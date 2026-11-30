@@ -795,6 +795,9 @@
     .window-card, .windows-grid, .window-frame-scroll-wrap, iframe.window-frame { position:relative; z-index:1; }
     .wallet-strip-heading, .wallet-title { display:none !important; }
     .home-image-banner { width:100%; max-width:420px; margin:0 auto 12px; aspect-ratio:16/9; }
+    .windows-grid { align-items:start; }
+    .window-card { align-self:start; min-height:320px; }
+    .window-frame-scroll-wrap { min-height:260px; overflow:hidden; }
     .home-image-banner img { width:100%; height:100%; object-fit:cover; }
     .form-group>label { color:#38bdf8 !important; font-weight:800; }
     .window-card.expanded {
@@ -1441,7 +1444,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
   <!-- index.html - Smooth Reload Loading Indicator -->
   <div id="smoothReloadSpinner" aria-hidden="false">
     <div class="reload-spinner-ring"></div>
-    <div class="reload-spinner-label" id="reloadSpinnerText">Loading Answer Site...</div>
+    <div class="reload-spinner-label" id="reloadSpinnerText" style="display:none"></div>
   </div>
 
   <!-- index.html - Top Header -->
@@ -3227,11 +3230,32 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       applyWalletGatewayUI();
     });
 
-    function renderTopUsersList(topData = {}) {
+    async function renderTopUsersList(topData = {}) {
       const box = document.getElementById("topUsersList");
       if (!box) return;
       const manual = Array.isArray(topData.users) ? topData.users : [];
       const auto = Array.isArray(topData.autoUsers) ? topData.autoUsers : [];
+      await loadAllJobs();
+      const rankedUsers = [...manual, ...auto];
+      await Promise.all(rankedUsers.map(async item => {
+        try {
+          let snap = item.uid ? await getDoc(doc(db, "users", String(item.uid))) : null;
+          if ((!snap || !snap.exists()) && item.loginId) {
+            const found = await getDocs(query(collection(db, "users"), where("loginId", "==", String(item.loginId)), limit(1)));
+            snap = found.empty ? null : found.docs[0];
+          }
+          if (snap?.exists?.()) {
+            const profile = snap.data() || {};
+            const submitted = Math.max(0, Number(profile.submittedCount || 0));
+            const ids = [...new Set((Array.isArray(profile.unsuccessfulJobIds) ? profile.unsuccessfulJobIds : []).map(String))];
+            const failures = ids.filter(id => {
+              const live = allJobsCache.find(job => String(job.failureTrackingId || job.id || "") === id);
+              return !live || live.edited === true || Number(live.editCount || 0) > 0;
+            }).length;
+            item.successfulJobs = Math.max(0, submitted - Math.min(submitted, failures));
+          } else item.successfulJobs = 0;
+        } catch (err) { console.warn("Top user success count unavailable:", err); }
+      }));
 
       const renderGroup = (title, icon, items, isManual) => {
         if (!items.length) return "";
@@ -3275,6 +3299,9 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
     onSnapshot(doc(db, "siteSettings", "topUsers"), snap => {
       if (snap.exists()) renderTopUsersList(snap.data());
+    });
+    onSnapshot(collection(db, "users"), () => {
+      if (document.getElementById("view-top-users")?.classList.contains("active")) loadTopUsersView();
     });
 
     function checkAccountExpiration(userData) {

@@ -2050,6 +2050,34 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       query, where, limit, serverTimestamp, onSnapshot, increment, Timestamp, writeBatch
     } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
+    const HOME_SCROLL_RESTORE_KEY = "answerSiteHomeScrollY";
+    let pendingHomeScrollRestore = null;
+    try {
+      const savedScroll = sessionStorage.getItem(HOME_SCROLL_RESTORE_KEY);
+      if (savedScroll !== null) {
+        pendingHomeScrollRestore = Math.max(0, Number(savedScroll) || 0);
+        sessionStorage.removeItem(HOME_SCROLL_RESTORE_KEY);
+        const restoreHomeScroll = () => {
+          if (pendingHomeScrollRestore === null) return;
+          window.scrollTo(0, pendingHomeScrollRestore);
+        };
+        requestAnimationFrame(restoreHomeScroll);
+        setTimeout(restoreHomeScroll, 250);
+        setTimeout(restoreHomeScroll, 800);
+        setTimeout(restoreHomeScroll, 1500);
+        window.addEventListener("load", restoreHomeScroll, { once: true });
+        ["ui-win1-frame", "ui-win2-frame"].forEach(id => {
+          document.getElementById(id)?.addEventListener("load", restoreHomeScroll);
+        });
+        setTimeout(() => { pendingHomeScrollRestore = null; }, 1800);
+      }
+    } catch (scrollRestoreError) {
+      console.warn("Home scroll restoration unavailable:", scrollRestoreError);
+    }
+    window.addEventListener("beforeunload", () => {
+      try { sessionStorage.setItem(HOME_SCROLL_RESTORE_KEY, String(window.scrollY || 0)); } catch (_) {}
+    });
+
     const ADMIN_UID = "DEBuc9USNcULaH9BY1";
     const FORTY_EIGHT_HOURS_MS = 48 * 60 * 60 * 1000;
     const JOB_RELOAD_POPUP_STORAGE_KEY = "answer_site_pending_job_reload_v1";

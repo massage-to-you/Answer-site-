@@ -34,13 +34,15 @@
           overflow-x:hidden;overscroll-behavior-y:none;-webkit-font-smoothing:antialiased
         }
         .topbar{
-          min-height:70px;padding:14px 22px;display:flex;align-items:center;justify-content:center;
+          min-height:70px;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:8px;
           border-bottom:1px solid var(--line);background:rgba(6,9,19,.82);
           backdrop-filter:blur(14px);position:relative;z-index:2
         }
-        .brand{font-size:21px;font-weight:800;letter-spacing:.4px;
+        /* Match the home-page header: reserve the hamburger's space before the brand. */
+        .topbar::before{content:"";width:42px;flex:0 0 42px;order:-1}
+        .brand{font-size:20px;font-weight:700;letter-spacing:.5px;
           color:#f8fafc;-webkit-text-fill-color:#f8fafc;text-decoration:none;
-          display:inline-flex;align-items:center}
+          display:inline-flex;align-items:center;white-space:nowrap}
         .brand span{background:linear-gradient(90deg,#ffffff,#38bdf8);-webkit-background-clip:text;
           background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
         .brand i{color:#38bdf8;-webkit-text-fill-color:#38bdf8;margin-right:9px;font-size:20px}

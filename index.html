@@ -2018,6 +2018,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       walletScrollingHeadline: "",
       showWalletScrollingHeadline: true
     };
+    let renewAccountSettingsCache = { enabled:true, pageTitle:"Renew Account", headline:"", showHeadline:true, paymentAmount:500, validityDays:30, depositEnabled:true, depositFee:4, methods:{} };
     let walletGatewayCache = {
       scrollingHeadline: "",
       showScrollingHeadline: true,
@@ -2565,7 +2566,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
     window.renewAccountWithDeposit = async function() {
       if (isRenewingWithDeposit || !currentUser) return;
-      const fee = Math.max(0, Number(siteSettingsCache.depositRenewCost ?? 4));
+      if(renewAccountSettingsCache.enabled===false || renewAccountSettingsCache.depositEnabled!==true){showToast("Deposit renewal is currently disabled by Admin.");return;}
+      const fee = Math.max(0, Number(renewAccountSettingsCache.depositFee ?? 4));
       const curDep = Math.max(0, Number(currentUserData.depositBalance ?? 0));
 
       if (curDep < fee) {
@@ -2577,7 +2579,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       }
 
       const ok = await window.uiConfirm(
-        `Deduct ${fmtMoney(fee)} BDT from your Deposit Balance to renew your account for 30 days?`,
+        `Deduct ${fmtMoney(fee)} BDT from your Deposit Balance to renew your account for ${Math.max(1,Number(renewAccountSettingsCache.validityDays)||30)} days?`,
         "Renew Account With Deposit Balance"
       );
       if (!ok) return;
@@ -2593,7 +2595,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         const baseDate = (parsed && !Number.isNaN(parsed.getTime()) && parsed.getTime() > Date.now())
           ? new Date(parsed.getTime())
           : new Date();
-        baseDate.setDate(baseDate.getDate() + 30);
+        baseDate.setDate(baseDate.getDate() + Math.max(1,Number(renewAccountSettingsCache.validityDays)||30));
         const nextValidStr = baseDate.toISOString().slice(0, 10);
 
         const targetDocId = currentUserDocId || currentUser.uid;
@@ -3443,14 +3445,34 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
     const RENEW_METHOD_LOGOS = {"bkash":"https://raw.githubusercontent.com/mdmubarokhosin/Bd-MFS-Logo/refs/heads/main/logos/png/bkash.png","nagad":"https://raw.githubusercontent.com/mdmubarokhosin/Bd-MFS-Logo/refs/heads/main/logos/png/nagad.png","rocket":"https://raw.githubusercontent.com/mdmubarokhosin/Bd-MFS-Logo/refs/heads/main/logos/png/rocket.png","upay":"https://raw.githubusercontent.com/mdmubarokhosin/Bd-MFS-Logo/refs/heads/main/logos/png/upay.png"};
     const RENEW_METHOD_NAMES = { bkash:"bKash", nagad:"Nagad", rocket:"Rocket", upay:"Upay" };
+    function getRenewMethodConfig(key) { return renewAccountSettingsCache.methods?.[key] || {}; }
     function getEnabledRenewMethods() {
       return ["bkash","nagad","rocket","upay"].filter(key => {
-        const item = walletGatewayCache[key] || {};
-        // Use the Wallet Gateway number first, with legacy Home Settings fallback.
-        // The shared enabled flag remains authoritative in either case.
-        return item.enabled !== false &&
-          Boolean(String(getWalletNumberForMethod(key) || "").trim());
+        const item=getRenewMethodConfig(key);
+        return item.enabled===true && Boolean(String(item.number||"").trim());
       });
+    }
+    function applyRenewAccountSettings() {
+      const cfg=renewAccountSettingsCache;
+      const title=document.querySelector("#view-renew .panel-header h3");
+      if(title)title.textContent=cfg.pageTitle||"Renew Account";
+      const headline=document.getElementById("ui-renew-headline");
+      if(headline)headline.textContent=cfg.headline||"";
+      const marquee=document.getElementById("renew-marquee-box");
+      if(marquee)marquee.style.display=cfg.showHeadline===false||!cfg.headline?"none":"block";
+      const amount=document.getElementById("ui-renew-amount");
+      if(amount)amount.value=Number(cfg.paymentAmount??500).toFixed(2)+" BDT";
+      const fee=document.getElementById("renewPageDepositFee");
+      if(fee)fee.textContent=Number(cfg.depositFee??4).toFixed(2);
+      const depositBox=document.getElementById("renewDepositBalanceBox");
+      if(depositBox)depositBox.style.display=cfg.enabled!==false&&cfg.depositEnabled===true?"":"none";
+      const page=document.getElementById("view-renew");
+      if(page)page.dataset.renewDisabled=cfg.enabled===false?"true":"false";
+      const submit=page?.querySelector('form button[type="submit"]');
+      if(submit)submit.textContent=cfg.submitLabel||"Submit Renewal Request";
+      const note=document.getElementById("renew-payment-numbers");
+      if(note)note.textContent=cfg.instructions||"";
+      renderRenewPaymentMethods();
     }
     function renderRenewPaymentMethods() {
       const wrap=document.getElementById("renewPaymentMethods");
@@ -3463,10 +3485,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         return;
       }
       if(!methods.includes(String(selectedPayMethod).toLowerCase()))selectedPayMethod=methods[0];
-      wrap.innerHTML=methods.map(key=>`<button type="button" class="pay-pill ${key===selectedPayMethod.toLowerCase()?"active":""}" data-renew-method="${key}"><img src="${RENEW_METHOD_LOGOS[key]}" alt="${RENEW_METHOD_NAMES[key]} logo" loading="lazy"><span>${RENEW_METHOD_NAMES[key]}</span></button>`).join("");
+      wrap.innerHTML=methods.map(key=>{const item=getRenewMethodConfig(key);const logo=String(item.logo||RENEW_METHOD_LOGOS[key]);return `<button type="button" class="pay-pill ${key===selectedPayMethod.toLowerCase()?"active":""}" data-renew-method="${key}"><img src="${escapeHtml(logo)}" alt="${RENEW_METHOD_NAMES[key]} logo" loading="lazy"><span>${RENEW_METHOD_NAMES[key]} · ${escapeHtml(item.type||"Personal")}</span></button>`;}).join("");
       updatePaymentNumberDisplay();
     }
-    function getSelectedPaymentNumber() { return getWalletNumberForMethod(selectedPayMethod); }
+    function getSelectedPaymentNumber() { return String(getRenewMethodConfig(String(selectedPayMethod).toLowerCase()).number||"").trim(); }
     function updatePaymentNumberDisplay() {
       const numEl=document.getElementById("renew-send-to-number");
       if(numEl)numEl.textContent=getSelectedPaymentNumber()||"No enabled payment number";
@@ -3488,6 +3510,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     onSnapshot(doc(db, "siteSettings", "home"), snap => {
       if (snap.exists()) applySiteSettings();
     });
+    onSnapshot(doc(db, "siteSettings", "renewAccount"), snap => {
+      renewAccountSettingsCache = { ...renewAccountSettingsCache, ...(snap.exists()?snap.data():{}), methods:snap.exists()?(snap.data().methods||{}):{} };
+      applyRenewAccountSettings();
+    });
 
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
@@ -3502,6 +3528,9 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       userSessionStartIso = new Date().toISOString();
       await loadFormBuilderConfig();
       await applySiteSettings();
+      const renewSnap = await getDoc(doc(db,"siteSettings","renewAccount"));
+      if(renewSnap.exists()) renewAccountSettingsCache={...renewAccountSettingsCache,...renewSnap.data(),methods:renewSnap.data().methods||{}};
+      applyRenewAccountSettings();
       startNotificationsListener();
       startSessionControlListener();
 
@@ -4255,9 +4284,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     window.submitRenew = async function(e) {
       e.preventDefault();
       if (isSubmittingRenew || !currentUser) return;
+      if(renewAccountSettingsCache.enabled===false){showToast("Renew Account is currently disabled by Admin.");return;}
       const senderMobile = document.getElementById("renew-sender-mobile").value.trim();
       const trxId = document.getElementById("renew-trx-id").value.trim();
-      const amount = document.getElementById("ui-renew-amount").value.trim() || "500 BDT";
+      const amount = Number(renewAccountSettingsCache.paymentAmount??500).toFixed(2) + " BDT";
 
       if (!getSelectedPaymentNumber() || !getEnabledRenewMethods().includes(String(selectedPayMethod).toLowerCase())) {
         showToast("No enabled mobile banking method is available. Please contact Admin.");
@@ -4278,6 +4308,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           senderMobile,
           trxId,
           amount,
+          validityDays: Math.max(1,Number(renewAccountSettingsCache.validityDays)||30),
           status: "pending",
           createdAt: new Date().toISOString()
         });

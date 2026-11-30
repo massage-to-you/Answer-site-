@@ -8,20 +8,25 @@ initializeApp();
 const ADMIN_UID = "DEBuc9USNcULaH9BY1";
 const db = getFirestore();
 
-async function deleteMatchingDocuments(collectionName, fields, values) {
+async function deleteMatchingDocuments(collectionName, fields, values, recursive = false) {
   const refs = new Map();
   for (const field of fields) {
     for (const value of values) {
       if (!value) continue;
       const snapshot = await db.collection(collectionName).where(field, "==", value).get();
-      snapshot.docs.forEach((doc) => refs.set(doc.ref.path, doc.ref));
+      snapshot.docs.forEach((item) => refs.set(item.ref.path, item.ref));
     }
   }
   const docs = [...refs.values()];
-  for (let offset = 0; offset < docs.length; offset += 400) {
-    const batch = db.batch();
-    docs.slice(offset, offset + 400).forEach((ref) => batch.delete(ref));
-    await batch.commit();
+  if (recursive) {
+    // Job documents can contain reactions/dislikes subcollections; remove those too.
+    for (const ref of docs) await db.recursiveDelete(ref);
+  } else {
+    for (let offset = 0; offset < docs.length; offset += 400) {
+      const batch = db.batch();
+      docs.slice(offset, offset + 400).forEach((ref) => batch.delete(ref));
+      await batch.commit();
+    }
   }
   return docs.length;
 }
@@ -48,12 +53,16 @@ exports.adminDeleteUser = onCall({ region: "asia-south1" }, async (request) => {
 
   // Remove records owned by this user while retaining admin activity/audit logs.
   const related = [
-    ["loginHistory", ["uid", "loginId"]],
-    ["jobs", ["authorUID", "authorLoginId", "loginId", "submitterUid"]],
-    ["renewRequests", ["uid", "userId", "loginId"]],
-    ["depositWithdrawRequests", ["uid", "userId", "loginId"]],
-    ["supportTickets", ["uid", "userId", "loginId"]],
-    ["userKycNotes", ["uid", "userId", "loginId"]]
+    // Submitted jobs and archived jobs; recursively remove job reactions/dislikes too.
+    ["jobs", ["authorUID", "authorLoginId", "loginId"], true],
+    ["archivedJobs", ["authorUID", "authorLoginId", "loginId"], false],
+    // User payment, renewal and login history.
+    ["renewRequests", ["uid", "loginId", "userId"], false],
+    ["depositWithdrawRequests", ["uid", "loginId", "userId"], false],
+    ["loginHistory", ["uid", "loginId"], false],
+    // Other records explicitly linked to the deleted account.
+    ["supportTickets", ["uid", "loginId", "userId"], false],
+    ["userKycNotes", ["uid", "loginId", "userId"], false]
   ];
 
   try {
@@ -63,8 +72,8 @@ exports.adminDeleteUser = onCall({ region: "asia-south1" }, async (request) => {
   }
 
   let removedRecords = 0;
-  for (const [collectionName, fields] of related) {
-    removedRecords += await deleteMatchingDocuments(collectionName, fields, values);
+  for (const [collectionName, fields, recursive] of related) {
+    removedRecords += await deleteMatchingDocuments(collectionName, fields, values, recursive);
   }
 
   await db.recursiveDelete(userRef);

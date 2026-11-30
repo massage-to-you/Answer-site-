@@ -34,7 +34,8 @@
           overflow-x:hidden;overscroll-behavior-y:none;-webkit-font-smoothing:antialiased
         }
         .topbar{
-          min-height:70px;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:8px;
+          min-height:70px;padding: max(28px, env(safe-area-inset-top, 28px)) 20px 14px;
+          display:flex;align-items:center;justify-content:space-between;gap:8px;
           border-bottom:1px solid var(--line);background:rgba(6,9,19,.82);
           backdrop-filter:blur(14px);position:relative;z-index:2
         }

@@ -2094,6 +2094,16 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (sp) sp.classList.add("fade-out");
     }
 
+    function signalNativePageReady() {
+      try {
+        if (window.AnswerNativeBridge && typeof window.AnswerNativeBridge.pageReady === "function") {
+          window.AnswerNativeBridge.pageReady();
+        }
+      } catch (error) {
+        console.warn("Native page-ready signal failed:", error);
+      }
+    }
+
     function showToast(msg) {
       const t = document.getElementById("toastMsg");
       if (!t) return;
@@ -2283,9 +2293,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
     function applyMenuAndWalletVisibility() {
       const vis = siteSettingsCache.menuVisibility || {};
-      const dwVisible = (typeof vis.depositWithdraw === "boolean")
+      const globalDwVisible = (typeof vis.depositWithdraw === "boolean")
         ? vis.depositWithdraw
         : (siteSettingsCache.showDepositWithdrawMenu !== false);
+      const dwVisible = typeof currentUserData.depositWithdrawVisible === "boolean"
+        ? currentUserData.depositWithdrawVisible
+        : globalDwVisible;
       const homeBalVisible = siteSettingsCache.showHomeBalanceSection !== false;
       const homeDepVisible = siteSettingsCache.showHomeDepositSection !== false;
 
@@ -2623,6 +2636,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             eventType: "auto_deposit_renew_approved",
             meta: { fee, validUntil: nextValidStr }
           });
+          renderNotificationsUI();
         } catch (notifErr) {
           console.warn("Notification log warning:", notifErr);
         }
@@ -2876,28 +2890,34 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       }
     }
 
-    async function loadProfilePaymentTotals() {
+    let profileWalletTotalsUnsubscribe = null;
+    function loadProfilePaymentTotals() {
       if (!currentUser) return;
+      if (profileWalletTotalsUnsubscribe) profileWalletTotalsUnsubscribe();
       const receivedEl = document.getElementById("profile-payment-received");
       const depositEl = document.getElementById("profile-total-deposit");
       if (depositEl) depositEl.textContent = "Loading...";
       if (receivedEl) receivedEl.textContent = "Loading...";
-      try {
-        const snap = await getDocs(query(collection(db, "depositWithdrawRequests"), where("uid", "==", currentUser.uid)));
-        const received = snap.docs.reduce((sum, item) => {
-          const data = item.data() || {};
-          const type = String(data.type || data.requestType || "").toLowerCase();
-          const status = String(data.status || "").toLowerCase();
-          const amount = Number(String(data.amount || 0).replace(/[^0-9.]/g, "")) || 0;
-          return type === "deposit" && status === "approved" ? sum + Math.max(0, amount) : sum;
-        }, 0);
-        const paymentReceived = computeUserBalance(currentUserData);
-        if (receivedEl) receivedEl.textContent = `${fmtMoney(paymentReceived)} BDT`;
-        if (depositEl) depositEl.textContent = `${fmtMoney(received)} BDT`;
-      } catch (error) {
-        if (receivedEl) receivedEl.textContent = "Unavailable";
-        console.warn("Profile payment totals unavailable:", error);
-      }
+      profileWalletTotalsUnsubscribe = onSnapshot(
+        query(collection(db, "depositWithdrawRequests"), where("uid", "==", currentUser.uid)),
+        snap => {
+          const totals = snap.docs.reduce((sum, item) => {
+            const data = item.data() || {};
+            const type = String(data.type || data.requestType || "").toLowerCase();
+            const status = String(data.status || "").toLowerCase();
+            const amount = Number(String(data.amount || 0).replace(/[^0-9.]/g, "")) || 0;
+            if (status === "approved" && type === "withdraw") sum.withdraw += Math.max(0, amount);
+            if (status === "approved" && type === "deposit") sum.deposit += Math.max(0, amount);
+            return sum;
+          }, { withdraw: 0, deposit: 0 });
+          if (receivedEl) receivedEl.textContent = `${fmtMoney(totals.withdraw)} BDT`;
+          if (depositEl) depositEl.textContent = `${fmtMoney(totals.deposit)} BDT`;
+        },
+        error => {
+          if (receivedEl) receivedEl.textContent = "Unavailable";
+          console.warn("Profile wallet totals listener failed:", error);
+        }
+      );
     }
 
     function computeUserStats(uData, jobsList = []) {
@@ -3477,8 +3497,14 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       applyHomeLayoutAndTheme(siteSettingsCache.homeLayout || {});
       onSnapshot(doc(db, "users", currentUserDocId || user.uid), userSnap => {
         if (!userSnap.exists()) return;
-        currentUserData = { ...currentUserData, ...userSnap.data() };
+        currentUserData = userSnap.data() || {};
+        renderUserWallets();
+        renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
+        const validityInput = document.getElementById("prof-validity");
+        if (validityInput) validityInput.value = currentUserData.validUntil || "Not set";
         applyHomeLayoutAndTheme(siteSettingsCache.homeLayout || {});
+        const nowExpired = checkAccountExpiration(currentUserData);
+        if (nowExpired !== isCurrentUserExpired) applyExpiredAccountState(nowExpired);
       }, err => console.warn("User visibility settings listener failed:", err));
       const loginIdDisplay = userData?.loginId || user.email?.split("@")[0] || user.uid;
       document.getElementById("ui-user-uid").textContent = "ID: " + loginIdDisplay;
@@ -3502,7 +3528,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
       const expired = checkAccountExpiration(userData);
       document.body.style.visibility = "visible";
-      hideSmoothReloadSpinner();
       applyExpiredAccountState(expired);
       if (!expired) {
         let savedView = "home";
@@ -3511,6 +3536,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           switchView(savedView, document.querySelector('.nav-item[data-view="' + savedView + '"]'));
         }
       }
+      hideSmoothReloadSpinner();
+      signalNativePageReady();
     });
 
     function toggleHomeInfo(id) {
@@ -3857,7 +3884,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           await batch.commit();
 
           try {
-            await recordUnsuccessfulJobForUser(authorUid, authorLogin, `${docId}_deleted`);
+            await recordUnsuccessfulJobForUser(authorUid, authorLogin, docId);
           } catch (profileError) {
             console.warn("Unsuccessful count awaits Firestore permission update:", profileError);
           }
@@ -4116,7 +4143,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       await recordUnsuccessfulJobForUser(
         currentItem.authorUID || currentUser.uid,
         currentItem.authorLoginId || currentUserData.loginId,
-        `${cleanNextDocId}_update_${Date.now()}`
+        String(oldId)
       );
       showToast("Answer updated & recorded in unsuccessful jobs!");
     }

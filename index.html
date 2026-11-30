@@ -2046,7 +2046,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
     let activeNotifications = [];
     let seenNotificationIds = new Set();
-    let userSessionStartIso = new Date().toISOString();
+    const persistedSessionStart = Number(localStorage.getItem("answerSiteSessionStart") || 0);
+    let userSessionStartIso = new Date(persistedSessionStart > 0 ? persistedSessionStart : Date.now()).toISOString();
 
     function getSeenStorageKey() {
       return `answer_site_seen_notifs_${currentUser?.uid || "guest"}`;

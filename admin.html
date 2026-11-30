@@ -304,7 +304,7 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
     <div class="notice">Login history records older than 48 hours are automatically removed from Firestore. A repeat login is marked when the same Firebase UID has another successful login within 24 hours.</div>
     <div class="panel">
      <div class="toolbar"><input class="search" id="loginHistorySearch" placeholder="Search Login ID, UID, IP or device ID"></div>
-     <div class="table-wrap"><table><thead><tr><th>DATE &amp; TIME</th><th>LOGIN ID</th><th>FIREBASE UID</th><th>IP ADDRESS</th><th>BROWSER DEVICE ID</th><th>STATUS</th></tr></thead><tbody id="loginHistoryBody"></tbody></table></div>
+     <div class="table-wrap"><table><thead><tr><th>DATE &amp; TIME</th><th>LOGIN ID</th><th>FIREBASE UID</th><th>IP ADDRESS</th><th>DEVICE MODEL</th><th>ANDROID VERSION</th><th>PLATFORM</th><th>BROWSER DEVICE ID</th><th>STATUS</th></tr></thead><tbody id="loginHistoryBody"></tbody></table></div>
      <div class="empty" id="loginHistoryEmpty">Login history will appear here.</div>
     </div>
    </section>
@@ -1390,11 +1390,11 @@ async function loadLoginHistory(){
 }
 function renderLoginHistory(){
  const q=$("loginHistorySearch").value.trim().toLowerCase();
- const list=loginHistory.filter(x=>`${x.loginId||""} ${x.uid||""} ${x.ipAddress||""} ${x.deviceId||x.browserDeviceId||""}`.toLowerCase().includes(q));
+ const list=loginHistory.filter(x=>`${x.loginId||""} ${x.uid||""} ${x.ipAddress||""} ${x.deviceModel||""} ${x.androidVersion||""} ${x.platform||""} ${x.deviceId||x.browserDeviceId||""}`.toLowerCase().includes(q));
  $("loginHistoryBody").innerHTML=list.map(x=>{
   const date=loginHistoryDate(x);
   const formatted=date?new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Dhaka",dateStyle:"medium",timeStyle:"medium",hour12:true}).format(new Date(date))+" (BDT)":"—";
-  return `<tr><td>${esc(formatted)}</td><td>${esc(x.loginId||"—")}</td><td>${esc(x.uid||"—")}</td><td>${esc(x.ipAddress||"—")}</td><td>${esc(x.deviceId||x.browserDeviceId||"—")}</td><td>${x.repeated?'<span class="tag warn">Repeat within 24h</span>':'<span class="tag">Within 48h window</span>'}</td></tr>`;
+  return `<tr><td>${esc(formatted)}</td><td>${esc(x.loginId||"—")}</td><td>${esc(x.uid||"—")}</td><td>${esc(x.ipAddress||"—")}</td><td>${esc(x.deviceModel||"—")}</td><td>${esc(x.androidVersion||"—")}</td><td>${esc(x.platform||"—")}</td><td>${esc(x.deviceId||x.browserDeviceId||"—")}</td><td>${x.repeated?'<span class="tag warn">Repeat within 24h</span>':'<span class="tag">Within 48h window</span>'}</td></tr>`;
  }).join("");
  $("loginHistoryEmpty").classList.toggle("hidden",list.length>0);
  if(!list.length)$("loginHistoryEmpty").textContent="No login history found (older than 48h entries are auto-deleted).";

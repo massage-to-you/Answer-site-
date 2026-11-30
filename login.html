@@ -379,8 +379,8 @@
               localStorage.setItem("answerSiteBrowserDeviceId", deviceId);
             }
             const userAgent = navigator.userAgent || "";
-            const androidVersion = (userAgent.match(/Android\\s+([0-9.]+)/i) || [])[1] || "Unknown";
-            const deviceModel = (userAgent.match(/Android\\s+[^;]+;\\s*([^;)]+)/i) || [])[1]?.replace(/\\s+Build.*$/i, "").trim() || "Unknown";
+            const androidVersion = (userAgent.match(/Android\s+([0-9.]+)/i) || [])[1] || "Unknown";
+            const deviceModel = (userAgent.match(/Android\s+[^;]+;\s*([^;)]+)/i) || [])[1]?.replace(/\s+Build.*$/i, "").trim() || "Unknown";
             await addDoc(collection(db, "loginHistory"), {
               uid: credential.user.uid,
               loginId: String(profile.loginId || uid),

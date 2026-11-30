@@ -3879,7 +3879,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             <div class="result-details">
               <span class="job-id-tag">Job ID: ${escapeHtml(jobId)}</span>
               <h3>${escapeHtml(jobName)}</h3>
-              <div class="result-sender"><i class="fa-solid fa-user-check"></i> Submitted by: ${escapeHtml(sender)}${senderSuccessRate !== null ? `<span class="result-user-success"><span class="result-success-pie" style="--success-angle:${senderSuccessRate}%"></span><span>Success</span><span class="result-success-percent">${senderSuccessRate}%</span></span>` : ""}</div>
+              <div class="result-sender"><i class="fa-solid fa-user-check"></i> ${escapeHtml(sender)}${senderSuccessRate !== null ? `<span class="result-user-success"><span>Success Rate:</span><span class="result-success-pie" style="--success-angle:${senderSuccessRate}%"></span><span class="result-success-percent">${senderSuccessRate}%</span></span>` : ""}</div>
               <div class="answer-container">
                 <span class="correct-answer-label">Correct Answer:</span>
                 <div class="answer-text">${escapeHtml(ansText)}</div>

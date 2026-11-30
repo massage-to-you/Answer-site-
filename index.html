@@ -3331,18 +3331,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           if (topMarqueeText) topMarqueeText.textContent = topTitle;
           if (topMarqueeBox) topMarqueeBox.style.display = data.showTopUsersHeadline === false ? "none" : "block";
 
-          if (data.renewHeadline !== undefined) {
-            const rhlEl = document.getElementById("ui-renew-headline");
-            if (rhlEl) rhlEl.textContent = data.renewHeadline;
-          }
-          const rhlBox = document.getElementById("renew-marquee-box");
-          if (rhlBox) rhlBox.style.display = data.showRenewHeadline === false ? "none" : "block";
-
-          if (data.renewAmount !== undefined) {
-            const amtEl = document.getElementById("ui-renew-amount");
-            if (amtEl) amtEl.value = data.renewAmount;
-          }
-
           const noticePanel = document.getElementById("homeNoticePanel");
           const noticeText = document.getElementById("homeNoticeText");
           if (noticePanel && noticeText) {

@@ -97,7 +97,7 @@
     @keyframes reloadSpin {
       to { transform: rotate(360deg); }
     }
-    .reload-spinner-label { display:none !important;
+    .reload-spinner-label { display:block;
       font-size: 13px;
       font-weight: 600;
       color: #cbd5e1;
@@ -794,7 +794,7 @@
     }
 
     body.menu-open { overflow:hidden !important; }
-    header { position:relative; z-index:2147483000 !important; }
+    header { position:sticky !important; top:0 !important; z-index:2147483000 !important; }
     .drawer-overlay { position:fixed !important; inset:0 !important; z-index:2147483001 !important; }
     .sidebar { position:fixed !important; top:0 !important; bottom:0 !important; z-index:2147483002 !important; isolation:isolate; transform:translate3d(0,0,0); }
     .window-card, .windows-grid, .window-frame-scroll-wrap, iframe.window-frame { position:relative; z-index:0 !important; transform:none; }
@@ -1445,6 +1445,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 /* Keep mobile Home header below the Android status bar */
     @media (max-width: 768px) {
       body { padding-top: max(env(safe-area-inset-top, 0px), 26px); }
+      header { top: max(env(safe-area-inset-top, 0px), 26px) !important; }
     }
 
     </style>
@@ -1455,6 +1456,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
   <!-- index.html - Smooth Reload Loading Indicator -->
   <div id="smoothReloadSpinner" aria-hidden="false">
     <div class="reload-spinner-ring"></div>
+    <div class="reload-spinner-label">Answer Site লোড হচ্ছে...</div>
   </div>
 
   <!-- index.html - Top Header -->

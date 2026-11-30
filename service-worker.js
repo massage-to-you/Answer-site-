@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "answer-site-shell-v2";
+const CACHE_NAME = "answer-site-shell-v3";
 
 const APP_SHELL = [
   "./login.html",

@@ -5,7 +5,7 @@ const { getFirestore } = require("firebase-admin/firestore");
 
 initializeApp();
 
-const ADMIN_UID = "DEBuc9USNcULaH9BY1";
+const ADMIN_UID = "DEBuc9USNcULaH9BY1tXvbRJZYn1";
 const db = getFirestore();
 
 async function deleteMatchingDocuments(collectionName, fields, values, recursive = false) {

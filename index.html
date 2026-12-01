@@ -64,46 +64,6 @@
       display: none !important;
     }
 
-    /* ================= SMOOTH RELOAD SPINNER ================= */
-    #smoothReloadSpinner {
-      visibility: visible;
-      position: fixed;
-      inset: 0;
-      z-index: 99999;
-      background: radial-gradient(circle at center, rgba(13, 19, 36, 0.96) 0%, rgba(6, 9, 19, 0.99) 100%);
-      backdrop-filter: blur(8px);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 14px;
-      opacity: 1;
-      transition: opacity 0.32s ease, visibility 0.32s ease;
-    }
-    #smoothReloadSpinner.fade-out {
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
-    }
-    .reload-spinner-ring {
-      width: 48px;
-      height: 48px;
-      border: 4px solid rgba(56, 189, 248, 0.2);
-      border-top-color: var(--neon-blue);
-      border-right-color: var(--primary-blue);
-      border-radius: 50%;
-      animation: reloadSpin 0.8s linear infinite;
-    }
-    @keyframes reloadSpin {
-      to { transform: rotate(360deg); }
-    }
-    .reload-spinner-label { display:block;
-      font-size: 13px;
-      font-weight: 600;
-      color: #cbd5e1;
-      letter-spacing: 0.4px;
-    }
-
     /* ================= HEADER ================= */
     header {
       position: sticky;
@@ -465,7 +425,7 @@
     }
     #view-home.active{display:flex;flex-direction:column;gap:0}
     #homeInfoPanels{display:contents}
-    #walletStrip{order:1}
+    #walletStrip{order:0}
     #view-home>*{flex-shrink:0}
     .home-section-animated{animation:homeSectionIn .42s cubic-bezier(.2,.7,.2,1) both}
     @keyframes homeSectionIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
@@ -2007,12 +1967,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
   <link rel="icon" href="./app-icon.svg" type="image/svg+xml">
 </head>
 <body>
-  <!-- index.html - Smooth Reload Loading Indicator -->
-  <div id="smoothReloadSpinner" aria-hidden="false">
-    <div class="reload-spinner-ring"></div>
-    <div class="reload-spinner-label">Loading Answer Site...</div>
-  </div>
-
   <!-- index.html - Top Header -->
   <header>
     <button type="button" id="hamburgerBtn" class="menu-btn" aria-label="Open Menu">
@@ -3976,6 +3930,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           if (titleEl) titleEl.textContent = cfg.title;
         }
       });
+      // Keep Balance & Deposit pinned above the Home banner regardless of saved section ordering.
+      const walletStrip = document.getElementById("walletStrip");
+      const homeBanner = document.getElementById("homeImageBanner");
+      if (walletStrip) walletStrip.style.order = "0";
+      if (homeBanner) homeBanner.style.order = "1";
+
       // Keep the original Answer Site home theme; admin appearance presets never alter user Home colors.
     }
 

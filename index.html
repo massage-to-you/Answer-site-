@@ -1982,7 +1982,24 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         padding: 0 !important;
         border: 0 !important;
       }
-      #workupExpandBackdrop.active { background: transparent !important; }
+      /* Backdrop is visual only; it must never intercept Shrink/Reload taps. */
+      #workupExpandBackdrop,
+      #workupExpandBackdrop.active {
+        background: transparent !important;
+        pointer-events: none !important;
+      }
+      .window-card.expanded > .window-header,
+      .window-card.expanded .window-controls,
+      .window-card.expanded .win-action-btn {
+        pointer-events: auto !important;
+        position: relative !important;
+        z-index: 2147483005 !important;
+      }
+      .window-card.expanded > .window-header { margin-bottom: 0 !important; }
+      .window-card.expanded > .window-frame-scroll-wrap {
+        margin-top: 0 !important;
+        padding-top: 0 !important;
+      }
     }
 
 </style>

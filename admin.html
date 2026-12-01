@@ -477,7 +477,7 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
       <div class="field"><label>SHOW MY ANSWER HEADLINE</label><select id="showMyAnswerHeadline"><option value="true">Show</option><option value="false">Hide</option></select></div>
       <div class="field"><label>TOP USERS HEADLINE</label><input id="topUsersHeadline" placeholder="Top Users"></div>
       <div class="field"><label>SHOW TOP USERS HEADLINE</label><select id="showTopUsersHeadline"><option value="true">Show</option><option value="false">Hide</option></select></div>
-      <div class="field"><label>NUMBER OF WORKUPJOB WINDOWS</label><select id="workupWindowCount"><option value="1" selected>1 Window (Default)</option><option value="2">2 Windows</option></select></div>
+      <div class="field"><label>DEFAULT WORKUPJOB WINDOWS FOR ALL USERS</label><select id="workupWindowCount"><option value="1" selected>Show 1 (Default)</option><option value="2">Show 2</option><option value="0">Hide</option></select></div>
      </div>
 
      <div class="subhead">Support Contacts</div>
@@ -509,7 +509,7 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
       <tr><td>Result Box</td><td><select id="layout-results-visible"><option value="true">Show</option><option value="false">Hide</option></select></td><td><input id="layout-results-order" type="number" min="1" max="99" value="8"></td><td><input id="layout-results-title" value="Result Box"></td></tr>
       <tr><td>WorkUpJob Window</td><td><select id="layout-workup-visible"><option value="true">Show</option><option value="false">Hide</option></select></td><td><input id="layout-workup-order" type="number" min="1" max="99" value="9"></td><td><input id="layout-workup-title" value="WorkUpJob"></td></tr>
      </tbody></table></div>
-     <div class="notice">WorkUpJob Window controls both WorkUp frames for all users. In Users, use the WorkUp Frames column to override visibility for an individual user (Global / Show / Hide).</div>
+     <div class="notice">This is the default for All Users: Show 1 is active by default. In Users, set each user to Global, Show 1, Show 2, or Hide. Global follows this setting.</div>
      <div class="notice">The original Answer Site dark-blue home theme is preserved. Panel appearance presets above only change the Admin Panel.</div>
      <button class="btn" id="saveSettingsBtn">Save Home Settings</button>
     </div>
@@ -1238,7 +1238,7 @@ function renderUsers(){
   <td>${esc(u.validUntil||"—")}</td>
   <td>${esc(u.submittedCount??0)}</td>
   <td>${esc(successRateOf(u))}%</td>
-  <td><select data-workup-visibility="${esc(u.id)}" aria-label="WorkUp frames visibility for ${esc(loginOf(u))}" style="background:#080e1d;color:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 8px;font-size:11px"><option value="inherit" ${typeof u.workupFramesVisible!=="boolean"?"selected":""}>Global</option><option value="true" ${u.workupFramesVisible===true?"selected":""}>Show</option><option value="false" ${u.workupFramesVisible===false?"selected":""}>Hide</option></select></td>
+  <td><select data-workup-visibility="${esc(u.id)}" aria-label="WorkUp window count for ${esc(loginOf(u))}" style="background:#080e1d;color:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 8px;font-size:11px"><option value="inherit" ${!Number.isInteger(Number(u.workupWindowCount)) && typeof u.workupFramesVisible!=="boolean"?"selected":""}>Global</option><option value="1" ${Number(u.workupWindowCount)===1?"selected":""}>Show 1</option><option value="2" ${Number(u.workupWindowCount)===2?"selected":""}>Show 2</option><option value="0" ${Number(u.workupWindowCount)===0 || u.workupFramesVisible===false?"selected":""}>Hide</option></select></td>
   <td><select data-wallet-visibility="${esc(u.id)}" aria-label="Withdraw and Deposit visibility for ${esc(loginOf(u))}" style="background:#080e1d;color:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 8px;font-size:11px"><option value="inherit" ${typeof u.depositWithdrawVisible!=="boolean"?"selected":""}>Global</option><option value="true" ${u.depositWithdrawVisible===true?"selected":""}>Show</option><option value="false" ${u.depositWithdrawVisible===false?"selected":""}>Hide</option></select></td>
   <td><div class="actions"><button class="btn ${blocked(u)?"success":"danger"}" data-toggle="${esc(u.id)}">${blocked(u)?"Activate":"Deactivate"}</button><button class="btn danger" data-delete-user="${esc(u.id)}">Delete</button></div></td>
  </tr>`).join("");
@@ -1292,13 +1292,14 @@ $("usersBody").addEventListener("change",async e=>{
  const uid=sel.dataset.workupVisibility;
  const user=users.find(x=>x.id===uid);
  if(!user)return;
- const previous=typeof user.workupFramesVisible==="boolean"?String(user.workupFramesVisible):"inherit";
+ const previous=Number.isInteger(Number(user.workupWindowCount))?String(user.workupWindowCount):(user.workupFramesVisible===false?"0":"inherit");
  const value=sel.value;
  try{
-  await updateDoc(doc(db,"users",uid),{workupFramesVisible:value==="inherit"?null:value==="true",workupFramesUpdatedAt:new Date().toISOString()});
-  user.workupFramesVisible=value==="inherit"?null:value==="true";
-  await logAction("Changed WorkUp frame visibility",loginOf(user)+" → "+(value==="inherit"?"Global":value==="true"?"Show":"Hide"));
-  toast("WorkUp frame visibility updated for "+loginOf(user)+".");
+  await updateDoc(doc(db,"users",uid),{workupWindowCount:value==="inherit"?null:Number(value),workupFramesVisible:value==="inherit"?null:Number(value)===0,workupFramesUpdatedAt:new Date().toISOString()});
+  user.workupWindowCount=value==="inherit"?null:Number(value);
+  user.workupFramesVisible=value==="inherit"?null:Number(value)===0;
+  await logAction("Changed WorkUp window count",loginOf(user)+" → "+(value==="inherit"?"Global":value==="1"?"Show 1":value==="2"?"Show 2":"Hide"));
+  toast("WorkUp window setting updated for "+loginOf(user)+".");
  }catch(err){
   sel.value=previous;
   toast("Could not update WorkUp visibility: "+(err.code||err.message));
@@ -2401,7 +2402,7 @@ async function loadSettings(){
   $("showPostAnswerHeadline").value=String(d.showPostAnswerHeadline!==false);
   $("showMyAnswerHeadline").value=String(d.showMyAnswerHeadline!==false);
   $("showTopUsersHeadline").value=String(d.showTopUsersHeadline!==false);
-  $("workupWindowCount").value=String(Number(d.workupWindowCount)===2?2:1);
+  $("workupWindowCount").value=String([0,1,2].includes(Number(d.workupWindowCount))?Number(d.workupWindowCount):1);
   $("supportContactsText").value=Array.isArray(d.supportContacts)?d.supportContacts.map(c=>`${c.label||c.name||"Support"} | ${c.url||""} | ${c.description||""}`).join("\n"):"";
   $("renewAmount").value=d.renewAmount||"500 BDT";
   $("homeNotice").value=d.homeNotice||"";
@@ -2452,7 +2453,7 @@ $("saveSettingsBtn").addEventListener("click",async()=>{
   showPostAnswerHeadline:$("showPostAnswerHeadline").value==="true",
   showMyAnswerHeadline:$("showMyAnswerHeadline").value==="true",
   showTopUsersHeadline:$("showTopUsersHeadline").value==="true",
-  workupWindowCount:Number($("workupWindowCount").value)===2?2:1,
+  workupWindowCount:Math.max(0,Math.min(2,Number($("workupWindowCount").value)||0)),
   supportContacts,
   renewAmount:$("renewAmount").value.trim(),
   homeNotice:$("homeNotice").value,

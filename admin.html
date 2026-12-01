@@ -675,24 +675,28 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
       <div class="field"><label>SHOW SCROLLING HEADLINE</label><select id="showWalletScrollingHeadline"><option value="true">Show</option><option value="false">Hide</option></select></div>
      </div>
 
-     <div class="notice">Account Renew automatically uses these same numbers and enabled/disabled settings. Disabled methods are hidden from the Renew page.</div>
+     <div class="notice">These logo and visibility settings control the Withdraw / Deposit payment cards only. Renew Account keeps its separate settings.</div>
      <div class="subhead">Specific Mobile Banking Numbers (Admin Receiving &amp; Sending Numbers)</div>
      <div class="form-grid-3">
       <div class="field"><label>BKASH NUMBER</label><input id="walletBkashNumber" placeholder="01XXXXXXXXX"></div>
       <div class="field"><label>BKASH ACCOUNT TYPE</label><select id="walletBkashType"><option value="Personal">Personal</option><option value="Agent">Agent</option><option value="Merchant">Merchant</option></select></div>
       <div class="field"><label>BKASH ENABLED</label><select id="walletBkashEnabled"><option value="true">Enabled</option><option value="false">Disabled</option></select></div>
+      <div class="field"><label>BKASH LOGO IMAGE URL</label><input id="walletBkashLogo" type="url" placeholder="https://..."></div>
 
       <div class="field"><label>NAGAD NUMBER</label><input id="walletNagadNumber" placeholder="01XXXXXXXXX"></div>
       <div class="field"><label>NAGAD ACCOUNT TYPE</label><select id="walletNagadType"><option value="Personal">Personal</option><option value="Agent">Agent</option><option value="Merchant">Merchant</option></select></div>
       <div class="field"><label>NAGAD ENABLED</label><select id="walletNagadEnabled"><option value="true">Enabled</option><option value="false">Disabled</option></select></div>
+      <div class="field"><label>NAGAD LOGO IMAGE URL</label><input id="walletNagadLogo" type="url" placeholder="https://..."></div>
 
       <div class="field"><label>ROCKET NUMBER</label><input id="walletRocketNumber" placeholder="01XXXXXXXXX"></div>
       <div class="field"><label>ROCKET ACCOUNT TYPE</label><select id="walletRocketType"><option value="Personal">Personal</option><option value="Agent">Agent</option><option value="Merchant">Merchant</option></select></div>
       <div class="field"><label>ROCKET ENABLED</label><select id="walletRocketEnabled"><option value="true">Enabled</option><option value="false">Disabled</option></select></div>
+      <div class="field"><label>ROCKET LOGO IMAGE URL</label><input id="walletRocketLogo" type="url" placeholder="https://..."></div>
 
       <div class="field"><label>UPAY NUMBER (OPTIONAL)</label><input id="walletUpayNumber" placeholder="01XXXXXXXXX"></div>
       <div class="field"><label>UPAY ACCOUNT TYPE</label><select id="walletUpayType"><option value="Personal">Personal</option><option value="Agent">Agent</option><option value="Merchant">Merchant</option></select></div>
       <div class="field"><label>UPAY ENABLED</label><select id="walletUpayEnabled"><option value="true">Enabled</option><option value="false">Disabled</option></select></div>
+      <div class="field"><label>UPAY LOGO IMAGE URL</label><input id="walletUpayLogo" type="url" placeholder="https://..."></div>
      </div>
 
      <div class="form-grid">
@@ -1911,15 +1915,19 @@ async function loadWalletGateway(){
   $("walletBkashNumber").value=d.bkash?.number||"";
   $("walletBkashType").value=d.bkash?.type||"Personal";
   $("walletBkashEnabled").value=String(d.bkash?.enabled!==false);
+  $("walletBkashLogo").value=d.bkash?.logo||"";
   $("walletNagadNumber").value=d.nagad?.number||"";
   $("walletNagadType").value=d.nagad?.type||"Personal";
   $("walletNagadEnabled").value=String(d.nagad?.enabled!==false);
+  $("walletNagadLogo").value=d.nagad?.logo||"";
   $("walletRocketNumber").value=d.rocket?.number||"";
   $("walletRocketType").value=d.rocket?.type||"Personal";
   $("walletRocketEnabled").value=String(d.rocket?.enabled!==false);
+  $("walletRocketLogo").value=d.rocket?.logo||"";
   $("walletUpayNumber").value=d.upay?.number||"";
   $("walletUpayType").value=d.upay?.type||"Personal";
   $("walletUpayEnabled").value=String(d.upay?.enabled!==false);
+  $("walletUpayLogo").value=d.upay?.logo||"";
   $("minDepositAmount").value=d.minDeposit??0;
   $("minWithdrawAmount").value=d.minWithdraw??0;
   $("walletInstructionNote").value=d.instructionNote||"";
@@ -1929,10 +1937,10 @@ $("saveWalletGatewayBtn").addEventListener("click",async()=>{
  const payload={
   scrollingHeadline:$("walletScrollingHeadline").value,
   showScrollingHeadline:$("showWalletScrollingHeadline").value==="true",
-  bkash:{number:$("walletBkashNumber").value.trim(),type:$("walletBkashType").value,enabled:$("walletBkashEnabled").value==="true"},
-  nagad:{number:$("walletNagadNumber").value.trim(),type:$("walletNagadType").value,enabled:$("walletNagadEnabled").value==="true"},
-  rocket:{number:$("walletRocketNumber").value.trim(),type:$("walletRocketType").value,enabled:$("walletRocketEnabled").value==="true"},
-  upay:{number:$("walletUpayNumber").value.trim(),type:$("walletUpayType").value,enabled:$("walletUpayEnabled").value==="true"},
+  bkash:{number:$("walletBkashNumber").value.trim(),type:$("walletBkashType").value,enabled:$("walletBkashEnabled").value==="true",logo:$("walletBkashLogo").value.trim()},
+  nagad:{number:$("walletNagadNumber").value.trim(),type:$("walletNagadType").value,enabled:$("walletNagadEnabled").value==="true",logo:$("walletNagadLogo").value.trim()},
+  rocket:{number:$("walletRocketNumber").value.trim(),type:$("walletRocketType").value,enabled:$("walletRocketEnabled").value==="true",logo:$("walletRocketLogo").value.trim()},
+  upay:{number:$("walletUpayNumber").value.trim(),type:$("walletUpayType").value,enabled:$("walletUpayEnabled").value==="true",logo:$("walletUpayLogo").value.trim()},
   minDeposit:Math.max(0,Number($("minDepositAmount").value)||0),
   minWithdraw:Math.max(0,Number($("minWithdrawAmount").value)||0),
   instructionNote:$("walletInstructionNote").value,

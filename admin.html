@@ -383,7 +383,7 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
    <section id="section-notifications" class="section">
     <div class="page-head"><div><h1>Notifications (48h Auto-Delete)</h1><p>Send announcements, view automatic notifications (dislike, 3rd dislike, renew, deposit/withdraw), and manage 48h alerts.</p></div><button class="btn secondary" id="refreshNotificationsBtn">Refresh</button></div>
     <div class="panel">
-     <h3>Send New Notification</h3>
+     <h3>Manual Notification</h3>
      <form id="sendNotificationForm">
       <div class="form-grid">
        <div class="field"><label>TITLE</label><input id="notifTitle" required maxlength="120" placeholder="e.g., System Update or Balance Notice"></div>
@@ -393,6 +393,11 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
       <div class="small" style="margin-bottom:10px;">Expires automatically 48 hours after creation (stored with <code>expiresAt</code> and auto-cleaned).</div>
       <button class="btn" type="submit" id="sendNotifBtn"><i class="fa-solid fa-paper-plane"></i> Send Notification (48h)</button>
      </form>
+    </div>
+    <div class="panel" style="margin-top:12px">
+     <div class="panel-head"><h3>Editable Automatic Notification Templates</h3><button class="btn success" type="button" id="saveNotificationTemplatesBtn">Save Templates</button></div>
+     <p class="small">Placeholders: {jobId}, {dislikeCount}, {dislikerIds}, {amount}, {method}, {trxId}, {validUntil}, {subject}, {reply}. User action and admin action templates are kept separate.</p>
+     <div id="notificationTemplateEditor"><div class="empty">Loading templates...</div></div>
     </div>
     <div class="panel" style="margin-top:12px">
      <div class="panel-head"><h3>Active Notifications (Auto-Deletes After 48 Hours)</h3><span class="tag" id="notifActiveCount">0 ACTIVE</span></div>
@@ -837,11 +842,43 @@ const calcBalanceOf=(u,submittedOverride=null,failOverride=null)=>{
  return Math.max(0,(succ*Number(homeRates.rewardPerSuccess||0))-(fail*Number(homeRates.deductionPerFail||0)));
 };
 
-async function sendAuto48hNotification({title,message,targetUid="all",eventType="auto_alert",meta={}}){
- if(!db || !addDoc || !Timestamp)return;
- const cleanTitle=String(title||"").trim();
- const cleanMsg=String(message||"").trim();
- if(!cleanTitle || !cleanMsg)return;
+const DEFAULT_NOTIFICATION_TEMPLATES = {"answer_dislike":{"title":"Answer Dislike","message":"Your answer for Job ID {jobId} received dislike #{dislikeCount}. Dislikers: {dislikerIds}"},"dislike_submitted":{"title":"Dislike submitted","message":"Your dislike submitted successfully. ({jobId})."},"auto_deposit_renew_approved":{"title":"Account Renewed","message":"Your account renewal of {amount} BDT from Deposit Balance has been automatically approved! Your account is now valid until {validUntil}."},"deposit_approved":{"title":"Deposit Request Approved","message":"Your deposit request of {amount} BDT ({method}) has been approved by Admin. Trx ID: {trxId}"},"deposit_rejected":{"title":"Deposit Request Rejected","message":"Your deposit request of {amount} BDT ({method}) has been rejected by Admin. Trx ID: {trxId}"},"withdraw_approved":{"title":"Withdraw Request Approved","message":"Your withdraw request of {amount} BDT ({method}) has been approved by Admin. Trx ID: {trxId}"},"withdraw_rejected":{"title":"Withdraw Request Rejected","message":"Your withdraw request of {amount} BDT ({method}) has been rejected by Admin. Trx ID: {trxId}"},"renew_approved":{"title":"Renew Account Request Approved","message":"Your account renewal request ({amount}) has been approved! Your account is now valid until {validUntil}."},"renew_rejected":{"title":"Renew Account Request Rejected","message":"Your account renewal request ({amount}) has been rejected by Admin. Please contact support or try again."},"ticket_reply":{"title":"Support Ticket Reply: {subject}","message":"{reply}"}};
+let notificationTemplatesCache = {...DEFAULT_NOTIFICATION_TEMPLATES};
+const NOTIFICATION_TEMPLATE_GROUPS = [
+ {category:"user_action",label:"Auto by User Action",keys:["answer_dislike","dislike_submitted","auto_deposit_renew_approved"]},
+ {category:"admin_action",label:"Auto by Admin Action",keys:["deposit_approved","deposit_rejected","withdraw_approved","withdraw_rejected","renew_approved","renew_rejected","ticket_reply"]}
+];
+function renderNotificationTemplateEditor(){
+ const box=$("notificationTemplateEditor"); if(!box)return;
+ box.innerHTML=NOTIFICATION_TEMPLATE_GROUPS.map(group=>`<div class="panel" style="margin:10px 0"><h3>${esc(group.label)}</h3>${group.keys.map(key=>{
+  const t=notificationTemplatesCache[key]||DEFAULT_NOTIFICATION_TEMPLATES[key];
+  return `<div class="form-grid" style="border-top:1px solid var(--line);padding:10px 0"><div class="field"><label>${esc(key)} — TITLE</label><input data-template-title="${key}" maxlength="120" value="${esc(t.title)}"></div><div class="field"><label>MESSAGE</label><textarea data-template-message="${key}" maxlength="500">${esc(t.message)}</textarea></div></div>`;
+ }).join("")}</div>`).join("");
+}
+async function loadNotificationTemplates(){
+ try{const snap=await getDoc(doc(db,"siteSettings","notificationTemplates"));if(snap.exists())notificationTemplatesCache={...DEFAULT_NOTIFICATION_TEMPLATES,...(snap.data().templates||{})};}
+ catch(e){console.warn("Template settings read failed:",e);toast("Could not load notification templates. Defaults are shown.");}
+ renderNotificationTemplateEditor();
+}
+function applyAdminNotificationTemplate(key,meta,fallbackTitle,fallbackMessage){
+ const t=notificationTemplatesCache[key]||DEFAULT_NOTIFICATION_TEMPLATES[key];if(!t)return {title:fallbackTitle,message:fallbackMessage};
+ const vals={jobId:meta.jobId||"",dislikeCount:meta.dislikeCount||"",dislikerIds:(meta.dislikerLoginIds||[]).join(", "),amount:meta.amount??meta.fee??"",method:meta.method||"",trxId:meta.trxId||"",validUntil:meta.validUntil||"",subject:meta.subject||"",reply:meta.reply||""};
+ const fmt=s=>String(s||"").replace(/\\{([a-zA-Z0-9_]+)\\}/g,(_,k)=>String(vals[k]??""));
+ return {title:fmt(t.title)||fallbackTitle,message:fmt(t.message)||fallbackMessage};
+}
+async function sendAuto48hNotification({title,message,targetUid="all",eventType="auto_alert",meta={},category="admin_action",templateKey=""}){
+ if(!db || !addDoc || !Timestamp)throw new Error("Notification service is unavailable.");
+ if(templateKey){const rendered=applyAdminNotificationTemplate(templateKey,meta,title,message);title=rendered.title;message=rendered.message;}
+ const cleanTitle=String(title||"").trim(),cleanMsg=String(message||"").trim();
+ if(!cleanTitle || !cleanMsg)throw new Error("Notification title/message is empty.");
+ const nowMs=Date.now(),expiresAtDate=new Date(nowMs+FORTY_EIGHT_HOURS_MS);
+ await addDoc(collection(db,"notifications"),{
+  title:cleanTitle,message:cleanMsg,targetUid:String(targetUid||"all"),eventType,category,
+  templateKey:String(templateKey||""),meta,
+  createdAt:Timestamp.fromDate(new Date(nowMs)),expiresAt:Timestamp.fromDate(expiresAtDate),
+  clientCreatedAt:new Date(nowMs).toISOString(),clientExpiresAt:expiresAtDate.toISOString(),createdBy:ADMIN_UID
+ });
+}
  const nowMs=Date.now();
  const expiresAtDate=new Date(nowMs+FORTY_EIGHT_HOURS_MS);
  await addDoc(collection(db,"notifications"),{
@@ -1633,7 +1670,8 @@ $("dwBody").addEventListener("click",async e=>{
     message:`Your ${typeLabel.toLowerCase()} request of ${fmtMoney(amt)} BDT (${reqItem.method||reqItem.paymentMethod||"Wallet"}) has been ${statusLabel.toLowerCase()} by Admin.${reqItem.trxId?` Trx ID: ${reqItem.trxId}.`:""}`,
     targetUid:String(reqItem.uid),
     eventType:`${rType}_${nextStatus}`,
-    meta:{requestId:id,amount:amt,method:reqItem.method||reqItem.paymentMethod||""}
+    category:"admin_action",templateKey:`${rType}_${nextStatus}`,
+    meta:{requestId:id,amount:amt,method:reqItem.method||reqItem.paymentMethod||"",trxId:reqItem.trxId||""}
    });
   }
 
@@ -1719,8 +1757,8 @@ $("saveTicketReplyBtn").addEventListener("click",async()=>{
     title:`Support Ticket Reply: ${ticketObj.subject||"Ticket"}`,
     message:replyText,
     targetUid:String(ticketObj.uid),
-    eventType:"ticket_reply",
-    meta:{ticketId:selectedTicketId}
+    eventType:"ticket_reply",category:"admin_action",templateKey:"ticket_reply",
+    meta:{ticketId:selectedTicketId,subject:ticketObj.subject||"Ticket",reply:replyText}
    });
   }
   await logAction("Updated support ticket",`${selectedTicketId} -> ${nextStatus}`);
@@ -1931,7 +1969,7 @@ $("sendNotificationForm").addEventListener("submit",async e=>{
  if(!title||!message){toast("Title and message are required.");return}
  btn.disabled=true;btn.textContent="Sending...";
  try{
-  await sendAuto48hNotification({title,message,targetUid,eventType:"manual_admin"});
+  await sendAuto48hNotification({title,message,targetUid,eventType:"manual_admin",category:"manual"});
   await logAction("Sent 48h notification",`${title} -> ${targetUid}`);
   e.target.reset();
   toast("Notification sent (auto-deletes after 48 hours).");
@@ -1939,6 +1977,18 @@ $("sendNotificationForm").addEventListener("submit",async e=>{
  finally{btn.disabled=false;btn.innerHTML='<i class="fa-solid fa-paper-plane"></i> Send Notification (48h)';}
 });
 
+$("saveNotificationTemplatesBtn")?.addEventListener("click",async()=>{
+ const btn=$("saveNotificationTemplatesBtn");btn.disabled=true;
+ try{
+  const templates={...DEFAULT_NOTIFICATION_TEMPLATES};
+  document.querySelectorAll("[data-template-title]").forEach(el=>{const k=el.dataset.templateTitle;templates[k]={...(templates[k]||{}),title:el.value.trim()};});
+  document.querySelectorAll("[data-template-message]").forEach(el=>{const k=el.dataset.templateMessage;templates[k]={...(templates[k]||{}),message:el.value.trim()};});
+  for(const [k,v] of Object.entries(templates)){if(!v.title||!v.message||v.title.length>120||v.message.length>500)throw new Error("Invalid title/message in "+k);}
+  await setDoc(doc(db,"siteSettings","notificationTemplates"),{templates,updatedAt:new Date().toISOString(),updatedBy:ADMIN_UID});
+  notificationTemplatesCache=templates;toast("Notification templates saved securely.");await logAction("Updated notification templates","All automatic notification templates");
+ }catch(e){toast("Template save failed: "+(e.code||e.message));}
+ finally{btn.disabled=false;}
+});
 function renderAdminNotifications(){
  const box=$("adminNotificationsList"),cnt=$("notifActiveCount");
  if(!box)return;
@@ -2129,8 +2179,8 @@ $("renewBody").addEventListener("click",async e=>{
      ? `Your account renewal request (${reqObj.amount||""}) has been approved! Your account is now valid until ${nextValidStr || "+30 days"}.`
      : `Your account renewal request (${reqObj.amount||""}) has been rejected by Admin. Please contact support or try again.`,
     targetUid:String(reqObj.uid),
-    eventType:`renew_${status}`,
-    meta:{requestId:id,validUntil:nextValidStr}
+    eventType:`renew_${status}`,category:"admin_action",templateKey:`renew_${status}`,
+    meta:{requestId:id,amount:reqObj.amount||"",validUntil:nextValidStr}
    });
   }
   await logAction("Updated renew request",id+" → "+status);

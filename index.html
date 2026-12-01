@@ -5159,6 +5159,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         transaction.update(jobRef, nextJobData);
         transaction.update(userRef, {
           unsuccessfulJobIds: nextFailedIds,
+          lastUpdatedJobId: String(oldId),
           unsuccessfulAnswers: unsuccessful,
           successfulAnswers: successful,
           successRate: submitted ? Number((successful / submitted * 100).toFixed(2)) : 0,

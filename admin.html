@@ -810,7 +810,7 @@ try{
  setLoginMsg("Firebase init failed: " + (initErr?.code || initErr?.message || String(initErr)), true);
 }
 
-const {collection,getDocs,getDoc,doc,setDoc,updateDoc,deleteDoc,addDoc,increment,onSnapshot,writeBatch,Timestamp} = firestoreMod || {};
+const {collection,getDocs,getDoc,doc,setDoc,updateDoc,deleteDoc,addDoc,increment,onSnapshot,writeBatch,runTransaction,Timestamp} = firestoreMod || {};
 const {signInWithEmailAndPassword,onAuthStateChanged,signOut,getAuth,createUserWithEmailAndPassword,deleteUser} = authMod || {};
 
 let users=[],jobs=[],renewRequests=[],dwRequests=[],supportTickets=[],activity=[],fields=[],archivedJobs=[],notificationsList=[],loginHistory=[],kycNotesList=[];
@@ -1646,37 +1646,41 @@ $("dwBody").addEventListener("click",async e=>{
  const reqItem=dwRequests.find(x=>x.id===id);
  if(!reqItem)return;
  try{
-  const prevStatus=String(reqItem.status||"pending").toLowerCase();
   const rType=String(reqItem.type||reqItem.requestType||"deposit").toLowerCase();
   const amt=Number(reqItem.amount||0);
-
-  if(reqItem.uid && amt>0){
-   const uRef=doc(db,"users",String(reqItem.uid));
-   const uSnap=await getDoc(uRef);
-   if(uSnap.exists()){
-    const uData=uSnap.data()||{};
-    const curDep=Number(uData.depositBalance||0);
-    const curBal=Number(uData.balanceOverride ?? uData.balance ?? calcBalanceOf(uData));
-
-    if(rType==="deposit" && nextStatus==="approved" && prevStatus!=="approved"){
-     await updateDoc(uRef,{
-      depositBalance:Number((curDep+amt).toFixed(2)),
-      updatedAt:new Date().toISOString()
-     });
-    }else if(rType==="withdraw" && nextStatus==="rejected" && prevStatus==="pending"){
-     const refundedBal=Number((curBal+amt).toFixed(2));
-     await updateDoc(uRef,{
-      balance:refundedBal,
-      balanceOverride:refundedBal,
-      withdrawnTotal:Math.max(0,Number((Number(uData.withdrawnTotal||0)-amt).toFixed(2))),
-      updatedAt:new Date().toISOString()
-     });
-    }
-    await loadUsers();
-   }
+  if(!["deposit","withdraw"].includes(rType) || !Number.isFinite(amt) || amt<=0 || !reqItem.uid){
+   throw new Error("Invalid request data.");
   }
-
-  await updateDoc(doc(db,"depositWithdrawRequests",id),{status:nextStatus,reviewedAt:new Date().toISOString(),reviewedBy:ADMIN_UID});
+  const requestRef=doc(db,"depositWithdrawRequests",id);
+  const userRef=doc(db,"users",String(reqItem.uid));
+  await runTransaction(db,async tx=>{
+   const requestSnap=await tx.get(requestRef);
+   if(!requestSnap.exists()) throw new Error("Request no longer exists.");
+   const freshRequest=requestSnap.data()||{};
+   const prevStatus=String(freshRequest.status||"pending").toLowerCase();
+   if(prevStatus!=="pending") throw new Error("This request has already been reviewed.");
+   if(String(freshRequest.uid||"")!==String(reqItem.uid) ||
+      String(freshRequest.type||freshRequest.requestType||"").toLowerCase()!==rType ||
+      Number(freshRequest.amount)!==amt) throw new Error("Request data changed. Refresh and try again.");
+   const userSnap=await tx.get(userRef);
+   if(!userSnap.exists()) throw new Error("User profile not found.");
+   const uData=userSnap.data()||{};
+   const now=new Date().toISOString();
+   if(rType==="deposit" && nextStatus==="approved"){
+    const curDep=Number(uData.depositBalance||0);
+    tx.update(userRef,{depositBalance:Number((curDep+amt).toFixed(2)),updatedAt:now});
+   }else if(rType==="withdraw" && nextStatus==="rejected"){
+    const curBal=Number(uData.balanceOverride ?? uData.balance ?? calcBalanceOf(uData));
+    const refundedBal=Number((curBal+amt).toFixed(2));
+    tx.update(userRef,{
+     balance:refundedBal,
+     balanceOverride:refundedBal,
+     withdrawnTotal:Math.max(0,Number((Number(uData.withdrawnTotal||0)-amt).toFixed(2))),
+     updatedAt:now
+    });
+   }
+   tx.update(requestRef,{status:nextStatus,reviewedAt:now,reviewedBy:ADMIN_UID});
+  });
 
   if(reqItem.uid){
    const typeLabel=rType==="withdraw"?"Withdraw":"Deposit";

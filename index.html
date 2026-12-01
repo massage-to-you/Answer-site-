@@ -2454,7 +2454,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         <form id="withdrawForm" onsubmit="submitWithdrawRequest(event)">
           <div class="form-group">
             <label>Withdraw Method</label>
-            <select id="wdMethod" class="form-control" required>
+            <div id="wdPaymentMethods" class="payment-methods"></div>
+            <select id="wdMethod" class="form-control" style="display:none" required>
               <option value="Bkash">Bkash</option>
               <option value="Nagad">Nagad</option>
               <option value="Rocket">Rocket</option>
@@ -2475,7 +2476,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         <form id="depositForm" style="display:none;" onsubmit="submitDepositRequest(event)">
           <div class="form-group">
             <label>Deposit Method</label>
-            <select id="dpMethod" class="form-control" onchange="updateDepositSendNumber()" required>
+            <div id="dpPaymentMethods" class="payment-methods"></div>
+            <select id="dpMethod" class="form-control" style="display:none" onchange="updateDepositSendNumber()" required>
               <option value="Bkash">Bkash</option>
               <option value="Nagad">Nagad</option>
               <option value="Rocket">Rocket</option>
@@ -3042,9 +3044,45 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         const submit = document.getElementById(submitId);
         if (submit) submit.disabled = !available;
       });
+      renderWalletPaymentMethods();
       updateDepositSendNumber();
       renderRenewPaymentMethods();
     }
+
+    const WALLET_METHOD_LOGOS = {
+      bkash:"https://raw.githubusercontent.com/mdmubarokhosin/Bd-MFS-Logo/refs/heads/main/logos/png/bkash.png",
+      nagad:"https://raw.githubusercontent.com/mdmubarokhosin/Bd-MFS-Logo/refs/heads/main/logos/png/nagad.png",
+      rocket:"https://raw.githubusercontent.com/mdmubarokhosin/Bd-MFS-Logo/refs/heads/main/logos/png/rocket.png",
+      upay:"https://raw.githubusercontent.com/mdmubarokhosin/Bd-MFS-Logo/refs/heads/main/logos/png/upay.png"
+    };
+    const WALLET_METHOD_NAMES = {bkash:"bKash",nagad:"Nagad",rocket:"Rocket",upay:"Upay"};
+    function renderWalletPaymentMethods() {
+      [["wdPaymentMethods","wdMethod"],["dpPaymentMethods","dpMethod"]].forEach(([wrapId,selectId])=>{
+        const wrap=document.getElementById(wrapId),select=document.getElementById(selectId);
+        if(!wrap||!select)return;
+        const available=Array.from(select.options).filter(o=>!o.disabled);
+        if(!available.length){
+          wrap.innerHTML='<div class="form-help">No mobile banking method is currently enabled by Admin.</div>';
+          return;
+        }
+        const selected=String(select.value||"").toLowerCase();
+        wrap.innerHTML=available.map(option=>{
+          const key=String(option.value).toLowerCase(),item=walletGatewayCache[key]||{};
+          const logo=String(item.logo||WALLET_METHOD_LOGOS[key]||"");
+          return '<button type="button" class="pay-pill '+(key===selected?"active":"")+'" data-wallet-method="'+key+'" data-wallet-select="'+selectId+'"><img src="'+escapeHtml(logo)+'" alt="'+escapeHtml(WALLET_METHOD_NAMES[key]||key)+' logo" loading="lazy"><span>'+escapeHtml(WALLET_METHOD_NAMES[key]||key)+' · '+escapeHtml(item.type||"Personal")+'</span></button>';
+        }).join("");
+      });
+    }
+    document.getElementById("wdPaymentMethods")?.addEventListener("click",e=>{
+      const btn=e.target.closest("[data-wallet-method]");if(!btn)return;
+      const select=document.getElementById("wdMethod");if(select)select.value=btn.dataset.walletMethod;
+      renderWalletPaymentMethods();
+    });
+    document.getElementById("dpPaymentMethods")?.addEventListener("click",e=>{
+      const btn=e.target.closest("[data-wallet-method]");if(!btn)return;
+      const select=document.getElementById("dpMethod");if(select)select.value=btn.dataset.walletMethod;
+      updateDepositSendNumber();renderWalletPaymentMethods();
+    });
 
     window.openWalletPage = function(tab = "withdraw") {
       switchWalletTab(tab);

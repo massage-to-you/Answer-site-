@@ -879,21 +879,6 @@ async function sendAuto48hNotification({title,message,targetUid="all",eventType=
   clientCreatedAt:new Date(nowMs).toISOString(),clientExpiresAt:expiresAtDate.toISOString(),createdBy:ADMIN_UID
  });
 }
- const nowMs=Date.now();
- const expiresAtDate=new Date(nowMs+FORTY_EIGHT_HOURS_MS);
- await addDoc(collection(db,"notifications"),{
-  title:cleanTitle,
-  message:cleanMsg,
-  targetUid:String(targetUid||"all"),
-  eventType,
-  meta,
-  createdAt:Timestamp.fromDate(new Date(nowMs)),
-  expiresAt:Timestamp.fromDate(expiresAtDate),
-  clientCreatedAt:new Date(nowMs).toISOString(),
-  clientExpiresAt:expiresAtDate.toISOString(),
-  createdBy:ADMIN_UID
- });
-}
 
 function toast(msg){$("toast").textContent=msg;$("toast").classList.add("show");clearTimeout(window.__admToast);window.__admToast=setTimeout(()=>$("toast").classList.remove("show"),2600)}
 function openModal(id){$(id).classList.add("open")}

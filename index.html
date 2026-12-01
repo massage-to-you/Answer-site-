@@ -2846,7 +2846,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       return notificationTemplatesCache[key] || DEFAULT_NOTIFICATION_TEMPLATES[key] || null;
     }
     function applyNotificationTemplate(template, values) {
-      const replace = (text) => String(text || "").replace(/\\{([a-zA-Z0-9_]+)\\}/g, (_, key) =>
+      const replace = (text) => String(text || "").replace(/\{([a-zA-Z0-9_]+)\}/g, (_, key) =>
         String(values[key] ?? ""));
       return { title: replace(template.title), message: replace(template.message) };
     }

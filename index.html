@@ -1852,6 +1852,105 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         box-shadow: 0 0 8px rgba(0,145,255,.8), 0 0 17px rgba(0,145,255,.45);
       }
     }
+
+    /* FINAL EXPANDED WORKUP LAYOUT:
+       Keep the original WorkUpJob action/header row below the fixed Answer Site header.
+       Start the square neon frame only around the iframe area, beneath that row. */
+    @media (max-width: 768px) {
+      .window-card.expanded {
+        position: fixed !important;
+        top: var(--expanded-top, 100px) !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        width: 100vw !important;
+        height: calc(100dvh - var(--expanded-top, 100px)) !important;
+        max-height: calc(100dvh - var(--expanded-top, 100px)) !important;
+        min-height: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        animation: none !important;
+        overflow: hidden !important;
+        isolation: isolate !important;
+        z-index: 2147482000 !important;
+        box-sizing: border-box !important;
+      }
+      .window-card.expanded::before,
+      .window-card.expanded::after {
+        content: none !important;
+        display: none !important;
+      }
+      /* Keep the existing WorkUpJob header and both controls as one unchanged top row. */
+      .window-card.expanded > .window-header {
+        order: 0 !important;
+        position: relative !important;
+        inset: auto !important;
+        flex: 0 0 auto !important;
+        display: flex !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        z-index: 2147482002 !important;
+      }
+      .window-card.expanded > .window-header .window-controls,
+      .window-card.expanded > .window-header .win-action-btn {
+        display: inline-flex !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        position: relative !important;
+        z-index: 2147482003 !important;
+      }
+      /* The square / quad shining border begins AFTER the WorkUpJob action row. */
+      .window-card.expanded > .window-frame-scroll-wrap {
+        order: 1 !important;
+        position: relative !important;
+        flex: 1 1 0 !important;
+        min-height: 0 !important;
+        height: auto !important;
+        width: 100% !important;
+        margin: 0 !important;
+        border: 2px solid #38bdf8 !important;
+        border-radius: 0 !important;
+        box-sizing: border-box !important;
+        overflow: hidden !important;
+        z-index: 1 !important;
+        animation: expandedIframeQuadGlow 2s ease-in-out infinite !important;
+      }
+      .window-card.expanded > .window-frame-scroll-wrap::before {
+        content: "" !important;
+        position: absolute !important;
+        inset: 0 !important;
+        border: 1px solid rgba(125, 211, 252, .9) !important;
+        border-radius: 0 !important;
+        pointer-events: none !important;
+        z-index: 5 !important;
+      }
+      .window-card.expanded > .window-frame-scroll-wrap > iframe.window-frame {
+        display: block !important;
+        width: 100% !important;
+        height: 100% !important;
+        min-height: 100% !important;
+        border: 0 !important;
+      }
+      .window-card.expanded > .window-note { display: none !important; }
+    }
+    @keyframes expandedIframeQuadGlow {
+      0%, 100% {
+        border-color: #168cff;
+        box-shadow: 0 0 7px rgba(22,140,255,.45), inset 0 0 7px rgba(22,140,255,.12);
+      }
+      50% {
+        border-color: #67d7ff;
+        box-shadow: 0 0 19px rgba(56,189,248,.9), inset 0 0 13px rgba(56,189,248,.2);
+      }
+    }
+
 </style>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./app-icon.svg" type="image/svg+xml">
@@ -4247,8 +4346,17 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const card = document.getElementById(cardId);
       if (!card) return;
       const wasExpanded = card.classList.contains("expanded");
+      // Keep the WorkUpJob title + Expand/Shrink + Reload row below the fixed Answer Site header.
+      const siteHeader = document.querySelector("body > header") || document.querySelector("header");
+      if (!wasExpanded) {
+        const headerBottom = siteHeader ? siteHeader.getBoundingClientRect().bottom : 96;
+        card.style.setProperty("--expanded-top", Math.ceil(headerBottom + 6) + "px");
+      } else {
+        card.style.removeProperty("--expanded-top");
+      }
       document.querySelectorAll(".window-card.expanded").forEach(other => {
         if (other !== card) {
+          other.style.removeProperty("--expanded-top");
           other.classList.remove("expanded");
           const otherBtn = other.querySelector(".window-controls button[id$='ExpandBtn']");
           if (otherBtn) otherBtn.innerHTML = '<i class="fa-solid fa-up-right-and-down-left-from-center"></i> Expand';

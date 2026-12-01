@@ -4630,8 +4630,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           return;
         }
         const jobData = snap.data();
-        const prevDislikes = Math.max(Number(jobData.dislikes || 0), Array.isArray(jobData.dislikeSuggestions) ? jobData.dislikeSuggestions.length : 0);
-        const nextDislikes = prevDislikes + 1;
         const suggestions = Array.isArray(jobData.dislikeSuggestions) ? [...jobData.dislikeSuggestions] : [];
         const reactionRef = doc(db, "jobs", docId, "reactions", currentUser.uid);
         const existingReaction = await getDoc(reactionRef);
@@ -4639,32 +4637,28 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           showToast("You have already disliked this job.");
           return;
         }
+
         const reactionTime = new Date().toISOString();
+        const dislikerLogin = String(currentUserData.loginId || currentUser.email?.split("@")[0] || currentUser.uid);
         suggestions.push({
           uid: currentUser.uid,
-          loginId: currentUserData.loginId || currentUser.uid,
+          loginId: dislikerLogin,
           suggestedAnswer: suggestion,
           createdAt: reactionTime
         });
 
+        const prevDislikes = Math.max(Number(jobData.dislikes || 0), suggestions.length - 1);
+        const nextDislikes = prevDislikes + 1;
         const authorUid = jobData.authorUID && jobData.authorUID !== "Admin" ? String(jobData.authorUID) : "";
-        const authorLogin = String(jobData.authorLoginId || jobData.loginId || "");
-        const displayJobId = jobData.jobId || docId;
-        const displayJobName = jobData.jobName || "Job";
+        const displayJobId = String(jobData.jobId || docId);
+        const authorDislikerIds = suggestions.map(item => String(item.loginId || item.uid || "User")).filter(Boolean);
+        const uniqueDislikerIds = [...new Set(authorDislikerIds)];
+        const notificationTitle = nextDislikes >= 3 ? "Answer hidden after 3 dislikes" : "Your answer received a dislike";
+        const notificationMessage = nextDislikes >= 3
+          ? `Your answer has hidden from result box. Your answer disliked by ${uniqueDislikerIds.join(", ")}.\n(${displayJobId}).`
+          : `Your answer has disliked by ${dislikerLogin}\n(${displayJobId}).`;
 
         if (nextDislikes >= 3) {
-          await setDoc(doc(db, "archivedJobs", docId), {
-            ...jobData,
-            id: docId,
-            dislikes: nextDislikes,
-            dislikeSuggestions: suggestions,
-            archived: true,
-            autoDeleted: true,
-            archivedReason: "3_dislikes",
-            archiveStatus: "archived",
-            archivedAt: new Date().toISOString(),
-            archivedBy: currentUser.uid
-          });
           const batch = writeBatch(db);
           batch.set(reactionRef, {
             uid: currentUser.uid,
@@ -4682,18 +4676,17 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             autoDeleted: true,
             archivedReason: "3_dislikes",
             archiveStatus: "archived",
-            archivedAt: new Date().toISOString(),
+            archivedAt: reactionTime,
             archivedBy: currentUser.uid
           });
           batch.delete(jobRef);
           await batch.commit();
 
           try {
-            await recordUnsuccessfulJobForUser(authorUid, authorLogin, jobData.failureTrackingId || docId);
+            await recordUnsuccessfulJobForUser(authorUid, String(jobData.authorLoginId || jobData.loginId || ""), jobData.failureTrackingId || docId);
           } catch (profileError) {
             console.warn("Unsuccessful count awaits Firestore permission update:", profileError);
           }
-          showToast("3rd dislike archived. If the job remains visible, Firestore Rules must allow the archive/delete operation.");
         } else {
           const batch = writeBatch(db);
           batch.set(reactionRef, {
@@ -4706,15 +4699,36 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           batch.update(jobRef, {
             dislikes: nextDislikes,
             dislikeSuggestions: suggestions,
-            updatedAt: new Date().toISOString()
+            updatedAt: reactionTime
           });
           await batch.commit();
+        }
 
-          showToast(`Dislike #${nextDislikes} recorded and sent to Admin review.`);
+        // Notify the answer owner and the user who submitted the dislike.
+        try {
+          if (authorUid) {
+            await create48hNotification({
+              title: notificationTitle,
+              message: notificationMessage,
+              targetUid: authorUid,
+              eventType: "answer_dislike",
+              meta: { jobId: displayJobId, dislikeCount: nextDislikes, dislikerLoginIds: uniqueDislikerIds }
+            });
+          }
+          await create48hNotification({
+            title: "Dislike submitted",
+            message: `Your dislike submitted successfully.\n(${displayJobId}).`,
+            targetUid: currentUser.uid,
+            eventType: "dislike_submitted",
+            meta: { jobId: displayJobId, dislikeCount: nextDislikes }
+          });
+        } catch (notificationError) {
+          console.warn("Dislike saved, but notification could not be created:", notificationError);
         }
 
         closeDislikeModal();
         await triggerSearch();
+        showToast("Your dislike submitted successfully.");
       } catch (err) {
         showToast("Could not submit dislike: " + (err.message || err));
       } finally {

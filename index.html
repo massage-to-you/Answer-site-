@@ -3069,18 +3069,18 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         wrap.innerHTML=available.map(option=>{
           const key=String(option.value).toLowerCase(),item=walletGatewayCache[key]||{};
           const logo=String(item.logo||WALLET_METHOD_LOGOS[key]||"");
-          return '<button type="button" class="pay-pill '+(key===selected?"active":"")+'" data-wallet-method="'+key+'" data-wallet-select="'+selectId+'"><img src="'+escapeHtml(logo)+'" alt="'+escapeHtml(WALLET_METHOD_NAMES[key]||key)+' logo" loading="lazy"><span>'+escapeHtml(WALLET_METHOD_NAMES[key]||key)+' · '+escapeHtml(item.type||"Personal")+'</span></button>';
+          return '<button type="button" class="pay-pill '+(key===selected?"active":"")+'" data-wallet-method="'+escapeHtml(option.value)+'" data-wallet-select="'+selectId+'"><img src="'+escapeHtml(logo)+'" alt="'+escapeHtml(WALLET_METHOD_NAMES[key]||key)+' logo" loading="lazy"><span>'+escapeHtml(WALLET_METHOD_NAMES[key]||key)+' · '+escapeHtml(item.type||"Personal")+'</span></button>';
         }).join("");
       });
     }
     document.getElementById("wdPaymentMethods")?.addEventListener("click",e=>{
       const btn=e.target.closest("[data-wallet-method]");if(!btn)return;
-      const select=document.getElementById("wdMethod");if(select)select.value=btn.dataset.walletMethod;
+      const select=document.getElementById("wdMethod");if(select){select.value=btn.dataset.walletMethod;select.dispatchEvent(new Event("change",{bubbles:true}));}
       renderWalletPaymentMethods();
     });
     document.getElementById("dpPaymentMethods")?.addEventListener("click",e=>{
       const btn=e.target.closest("[data-wallet-method]");if(!btn)return;
-      const select=document.getElementById("dpMethod");if(select)select.value=btn.dataset.walletMethod;
+      const select=document.getElementById("dpMethod");if(select){select.value=btn.dataset.walletMethod;select.dispatchEvent(new Event("change",{bubbles:true}));}
       updateDepositSendNumber();renderWalletPaymentMethods();
     });
 

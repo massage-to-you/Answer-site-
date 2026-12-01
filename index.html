@@ -1740,6 +1740,19 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       -webkit-backdrop-filter: none !important;
       backdrop-filter: none !important;
     }
+
+    /* Move only the three-line menu control down by about 1 cm. */
+    @media (max-width: 768px) {
+      header button[aria-label*="menu" i],
+      header button[title*="menu" i],
+      header .menu-toggle,
+      header .hamburger,
+      header .hamburger-btn,
+      header #menuBtn,
+      header #menuToggle {
+        transform: translateY(38px) !important;
+      }
+    }
 </style>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./app-icon.svg" type="image/svg+xml">

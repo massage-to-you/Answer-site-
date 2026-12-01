@@ -1915,21 +1915,19 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         height: auto !important;
         width: 100% !important;
         margin: 0 !important;
-        border: 2px solid #38bdf8 !important;
+        padding: 0 !important;
+        border: 0 !important;
         border-radius: 0 !important;
         box-sizing: border-box !important;
         overflow: hidden !important;
         z-index: 1 !important;
-        animation: expandedIframeQuadGlow 2s ease-in-out infinite !important;
+        background: transparent !important;
       }
+      /* The native Android overlay draws the ONLY shining quad border.
+         Do not draw a second CSS border around the same iframe. */
       .window-card.expanded > .window-frame-scroll-wrap::before {
-        content: "" !important;
-        position: absolute !important;
-        inset: 0 !important;
-        border: 1px solid rgba(125, 211, 252, .9) !important;
-        border-radius: 0 !important;
-        pointer-events: none !important;
-        z-index: 5 !important;
+        content: none !important;
+        display: none !important;
       }
       .window-card.expanded > .window-frame-scroll-wrap > iframe.window-frame {
         display: block !important;

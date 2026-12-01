@@ -1730,6 +1730,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       }
       /* Keep Home content fully below the fixed header, including the Android top inset. */
       main { padding-top: 0 !important; }
+      /* Apply the same fixed-header clearance to every in-app page, not only Home. */
+      main > .view-section { padding-top: 148px !important; }
       #view-home { padding-top: 148px !important; }
     }
     /* Keep the expanded-window backdrop dim, but do not blur the whole page. */

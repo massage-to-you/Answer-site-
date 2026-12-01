@@ -4350,7 +4350,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const siteHeader = document.querySelector("body > header") || document.querySelector("header");
       if (!wasExpanded) {
         const headerBottom = siteHeader ? siteHeader.getBoundingClientRect().bottom : 96;
-        card.style.setProperty("--expanded-top", Math.ceil(headerBottom + 6) + "px");
+        card.style.setProperty("--expanded-top", Math.ceil(headerBottom) + "px");
       } else {
         card.style.removeProperty("--expanded-top");
       }

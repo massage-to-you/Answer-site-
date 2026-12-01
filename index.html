@@ -2560,7 +2560,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
     import {
       collection, getDocs, getDoc, doc, setDoc, addDoc, updateDoc, deleteDoc,
-      query, where, limit, serverTimestamp, onSnapshot, increment, Timestamp, writeBatch
+      query, where, limit, serverTimestamp, onSnapshot, increment, Timestamp, writeBatch,
+      runTransaction
     } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
     const HOME_SCROLL_RESTORE_KEY = "answerSiteHomeScrollY";
@@ -4849,42 +4850,55 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const youtubeLink = document.getElementById("post-yt-url").value.trim();
 
       const expectedLen = Math.max(1, Number(formBuilderConfig.jobIdLength) || 5);
+      if (!jobName || !jobIdRaw || !answer) {
+        showToast("Please fill in all required fields.");
+        return;
+      }
       if (jobIdRaw.length > expectedLen) {
         showToast(`Job ID must not exceed ${expectedLen} characters.`);
         return;
       }
-      if (formBuilderConfig.jobIdDigitsOnly && !/^\d+$/.test(jobIdRaw)) {
+      if (formBuilderConfig.jobIdDigitsOnly && !/^\\d+$/.test(jobIdRaw)) {
         showToast("Job ID must contain numbers only.");
         return;
       }
 
       const customData = {};
-      document.querySelectorAll(".admin-custom-field-input").forEach(inp => {
-        const lbl = inp.dataset.fieldLabel || "Custom Field";
-        const fType = inp.dataset.fieldType || "text";
-        const val = inp.value.trim();
-        if (fType === "number" && val && !/^\d+$/.test(val)) {
-          throw new Error(`${lbl} must contain numbers only.`);
-        }
-        if (val) customData[lbl] = val;
-      });
+      try {
+        document.querySelectorAll(".admin-custom-field-input").forEach(inp => {
+          const lbl = inp.dataset.fieldLabel || "Custom Field";
+          const fType = inp.dataset.fieldType || "text";
+          const val = inp.value.trim();
+          if (fType === "number" && val && !/^\\d+$/.test(val)) {
+            throw new Error(`${lbl} must contain numbers only.`);
+          }
+          if (val) customData[lbl] = val;
+        });
+      } catch (validationError) {
+        showToast(validationError.message || String(validationError));
+        return;
+      }
 
       isSubmittingAnswer = true;
       const btn = document.getElementById("postAnswerSubmitBtn");
-      btn.disabled = true;
+      if (btn) btn.disabled = true;
 
       try {
-        const cleanDocId = jobIdRaw.replace(/[\/\\?#%]/g, "_");
+        const cleanDocId = jobIdRaw.replace(/[\\/\\\\?#%]/g, "_");
         const loginId = currentUserData.loginId || currentUser.email?.split("@")[0] || currentUser.uid;
         const uploadedImageUrl = imageUrl || "";
-        if (uploadedImageUrl && uploadedImageUrl.length > 700 * 1024) {
+        if (uploadedImageUrl.length > 700 * 1024) {
           throw new Error("Image is too large for Firestore. Please crop it again and try a smaller image.");
         }
+
+        const userDocRef = doc(db, "users", currentUserDocId || currentUser.uid);
+        const jobRef = doc(db, "jobs", cleanDocId);
+        const settingsRef = doc(db, "siteSettings", "home");
+        const now = new Date().toISOString();
+
         const payload = {
           id: cleanDocId,
           jobId: jobIdRaw,
-          // Give every new submission its own tracking key so reusing a Job ID
-          // cannot inherit an older update/delete failure record.
           failureTrackingId: (window.crypto && typeof window.crypto.randomUUID === "function")
             ? window.crypto.randomUUID()
             : ("submission_" + Date.now() + "_" + Math.random().toString(36).slice(2)),
@@ -4901,59 +4915,101 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           likes: 0,
           dislikes: 0,
           dislikeSuggestions: [],
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString()
+          createdAt: now,
+          updatedAt: now
         };
 
-        await setDoc(doc(db, "jobs", cleanDocId), payload);
+        let committedUserData = null;
 
-        const userDocRef = doc(db, "users", currentUserDocId || currentUser.uid);
-        const nextSubmitted = Number(currentUserData.submittedCount || 0) + 1;
-        const nextUserSnapshot = { ...currentUserData, submittedCount: nextSubmitted };
-        const hasBalanceOverride = currentUserData.balanceOverride !== undefined && currentUserData.balanceOverride !== null && currentUserData.balanceOverride !== "";
-        const nextBalance = hasBalanceOverride
-          ? Math.max(0, computeUserBalance(currentUserData) + Number(siteSettingsCache.rewardPerSuccess || 0))
-          : computeUserBalance(nextUserSnapshot);
-        const nextSuccessful = Math.max(0, nextSubmitted - new Set((Array.isArray(currentUserData.unsuccessfulJobIds) ? currentUserData.unsuccessfulJobIds : []).map(String)).size);
-        currentUserData.submittedCount = nextSubmitted;
-        currentUserData.balance = Number(nextBalance.toFixed(2));
-        if (hasBalanceOverride) currentUserData.balanceOverride = Number(nextBalance.toFixed(2));
-        currentUserData.successfulAnswers = nextSuccessful;
-        currentUserData.successRate = nextSubmitted ? Number((nextSuccessful / nextSubmitted * 100).toFixed(2)) : 0;
-        try {
+        // The job and its reward are committed together. If either write is
+        // rejected, Firestore rolls back both writes.
+        await runTransaction(db, async (transaction) => {
+          const jobSnap = await transaction.get(jobRef);
+          const userSnap = await transaction.get(userDocRef);
+          const settingsSnap = await transaction.get(settingsRef);
+
+          if (jobSnap.exists()) {
+            throw new Error("This Job ID has already been submitted.");
+          }
+          if (!userSnap.exists()) {
+            throw new Error("User profile not found. Please login again.");
+          }
+
+          const freshUser = userSnap.data() || {};
+          const settings = settingsSnap.exists() ? settingsSnap.data() : {};
+          const reward = Math.max(0, Number(settings.rewardPerSuccess || 0));
+          const deduction = Math.max(0, Number(settings.deductionPerFail || 0));
+
+          const nextSubmitted = Math.max(0, Number(freshUser.submittedCount || 0)) + 1;
+          const failedIds = [...new Set(
+            (Array.isArray(freshUser.unsuccessfulJobIds) ? freshUser.unsuccessfulJobIds : []).map(String)
+          )];
+          const failedCount = Math.min(nextSubmitted, failedIds.length);
+          const nextSuccessful = Math.max(0, nextSubmitted - failedCount);
+          const hasBalanceOverride =
+            freshUser.balanceOverride !== undefined &&
+            freshUser.balanceOverride !== null &&
+            freshUser.balanceOverride !== "";
+
+          const currentBalance = hasBalanceOverride
+            ? Math.max(0, Number(freshUser.balanceOverride) || 0)
+            : Math.max(0,
+                (Math.max(0, Number(freshUser.submittedCount || 0) - failedCount) * reward)
+                - (failedCount * deduction)
+              );
+
+          const nextBalance = hasBalanceOverride
+            ? currentBalance + reward
+            : Math.max(0, (nextSuccessful * reward) - (failedCount * deduction));
+          const finalBalance = Number(nextBalance.toFixed(2));
+          const nextSuccessRate = nextSubmitted
+            ? Number((nextSuccessful / nextSubmitted * 100).toFixed(2))
+            : 0;
+
           const userUpdate = {
-            submittedCount: increment(1),
-            balance: Number(nextBalance.toFixed(2)),
+            submittedCount: nextSubmitted,
             successfulAnswers: nextSuccessful,
-            updatedAt: new Date().toISOString()
+            successRate: nextSuccessRate,
+            balance: finalBalance,
+            lastSubmittedJobId: cleanDocId,
+            updatedAt: now
           };
-          if (hasBalanceOverride) userUpdate.balanceOverride = Number(nextBalance.toFixed(2));
-          await updateDoc(userDocRef, userUpdate);
-        } catch (balanceError) {
-          currentUserData.balanceSyncPending = true;
-          console.warn("Answer posted, but user balance sync was blocked:", balanceError);
-        }
-        currentUserData.successfulAnswers = Math.max(0, nextSubmitted - new Set((Array.isArray(currentUserData.unsuccessfulJobIds) ? currentUserData.unsuccessfulJobIds : []).map(String)).size);
-        currentUserData.successRate = nextSubmitted ? Number((currentUserData.successfulAnswers / nextSubmitted * 100).toFixed(2)) : 0;
+          if (hasBalanceOverride) userUpdate.balanceOverride = finalBalance;
+
+          transaction.set(jobRef, payload);
+          transaction.update(userDocRef, userUpdate);
+
+          committedUserData = {
+            ...freshUser,
+            ...userUpdate
+          };
+        });
+
+        currentUserData = { ...currentUserData, ...committedUserData };
+
         await loadAllJobs();
         renderUserWallets();
         renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
 
         e.target.reset();
-        document.getElementById("post-img-url").value = "";
-        const prev = document.getElementById("post-img-preview");
-        if (prev) { prev.src = ""; prev.style.display = "none"; }
+        const imageInput = document.getElementById("post-img-url");
+        if (imageInput) imageInput.value = "";
+        const preview = document.getElementById("post-img-preview");
+        if (preview) {
+          preview.src = "";
+          preview.style.display = "none";
+        }
 
         savePendingJobReloadState(jobIdRaw, jobName);
         showJobReloadPopup(jobIdRaw, jobName);
-        showToast(currentUserData.balanceSyncPending
-          ? "Answer posted. Balance update is blocked by Firestore Rules; Admin must allow the safe user-balance fields."
-          : "Answer posted successfully!");
+        showToast("Answer submitted successfully! Balance updated.");
+
       } catch (err) {
-        showToast("Could not post answer: " + (err.message || err));
+        console.error("Atomic answer submission failed:", err);
+        showToast("Could not submit answer: " + (err.message || err));
       } finally {
         isSubmittingAnswer = false;
-        btn.disabled = false;
+        if (btn) btn.disabled = false;
       }
     };
 

@@ -1767,12 +1767,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       display: none !important;
     }
     .window-card.expanded > .window-header {
-      /* Match the unexpanded .window-header exactly */
+      /* Preserve the original header appearance and keep its controls on one line. */
       display: flex !important;
       flex-direction: row !important;
       justify-content: space-between !important;
       align-items: center !important;
-      flex-wrap: wrap !important;
+      flex-wrap: nowrap !important;
       gap: 8px !important;
       flex: 0 0 auto !important;
       width: auto !important;

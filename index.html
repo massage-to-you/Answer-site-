@@ -3796,11 +3796,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       }
 
       const imgGrp = document.querySelector('[data-post-field="image"]');
+      const imgFileInput = document.getElementById("post-img-file");
       if (imgGrp) {
         const lbl = imgGrp.querySelector("label");
-        if (lbl) lbl.textContent = imageCfg.label;
+        if (lbl) lbl.textContent = imageCfg.label + (imageCfg.visible && imageCfg.required ? " *" : "");
         imgGrp.style.display = imageCfg.visible ? "" : "none";
       }
+      if (imgFileInput) imgFileInput.required = Boolean(imageCfg.visible && imageCfg.required);
 
       const ytEl = document.getElementById("post-yt-url");
       if (ytEl) {
@@ -4848,6 +4850,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const answer = document.getElementById("post-answer-text").value.trim();
       const imageUrl = document.getElementById("post-img-url").value.trim();
       const youtubeLink = document.getElementById("post-yt-url").value.trim();
+      const imageFieldConfig = (Array.isArray(formBuilderConfig.standardFields) ? formBuilderConfig.standardFields : []).find(x => x && x.key === "image");
+      const imageIsRequired = imageFieldConfig ? (imageFieldConfig.visible !== false && imageFieldConfig.required === true) : false;
+      if (imageIsRequired && !imageUrl) {
+        showToast("Image upload is required. Please select an image and press Apply Crop.");
+        return;
+      }
 
       const expectedLen = Math.max(1, Number(formBuilderConfig.jobIdLength) || 5);
       if (!jobName || !jobIdRaw || !answer) {

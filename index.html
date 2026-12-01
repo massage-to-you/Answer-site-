@@ -3906,7 +3906,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         if (key === "workup") {
           const globalCount = Math.max(0, Math.min(2, Number(siteSettingsCache.workupWindowCount ?? 1)));
           let count = globalCount;
-          if (Number.isInteger(Number(currentUserData.workupWindowCount))) {
+          if (typeof currentUserData.workupWindowCount === "number" && Number.isInteger(currentUserData.workupWindowCount)) {
             count = Math.max(0, Math.min(2, Number(currentUserData.workupWindowCount)));
           } else if (currentUserData.workupFramesVisible === false) {
             count = 0;

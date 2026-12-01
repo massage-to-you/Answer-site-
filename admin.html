@@ -1238,7 +1238,7 @@ function renderUsers(){
   <td>${esc(u.validUntil||"—")}</td>
   <td>${esc(u.submittedCount??0)}</td>
   <td>${esc(successRateOf(u))}%</td>
-  <td><select data-workup-visibility="${esc(u.id)}" aria-label="WorkUp window count for ${esc(loginOf(u))}" style="background:#080e1d;color:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 8px;font-size:11px"><option value="inherit" ${!Number.isInteger(Number(u.workupWindowCount)) && typeof u.workupFramesVisible!=="boolean"?"selected":""}>Global</option><option value="1" ${Number(u.workupWindowCount)===1?"selected":""}>Show 1</option><option value="2" ${Number(u.workupWindowCount)===2?"selected":""}>Show 2</option><option value="0" ${Number(u.workupWindowCount)===0 || u.workupFramesVisible===false?"selected":""}>Hide</option></select></td>
+  <td><select data-workup-visibility="${esc(u.id)}" aria-label="WorkUp window count for ${esc(loginOf(u))}" style="background:#080e1d;color:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 8px;font-size:11px"><option value="inherit" ${typeof u.workupWindowCount!=="number" && typeof u.workupFramesVisible!=="boolean"?"selected":""}>Global</option><option value="1" ${u.workupWindowCount===1?"selected":""}>Show 1</option><option value="2" ${u.workupWindowCount===2?"selected":""}>Show 2</option><option value="0" ${u.workupWindowCount===0 || u.workupFramesVisible===false?"selected":""}>Hide</option></select></td>
   <td><select data-wallet-visibility="${esc(u.id)}" aria-label="Withdraw and Deposit visibility for ${esc(loginOf(u))}" style="background:#080e1d;color:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 8px;font-size:11px"><option value="inherit" ${typeof u.depositWithdrawVisible!=="boolean"?"selected":""}>Global</option><option value="true" ${u.depositWithdrawVisible===true?"selected":""}>Show</option><option value="false" ${u.depositWithdrawVisible===false?"selected":""}>Hide</option></select></td>
   <td><div class="actions"><button class="btn ${blocked(u)?"success":"danger"}" data-toggle="${esc(u.id)}">${blocked(u)?"Activate":"Deactivate"}</button><button class="btn danger" data-delete-user="${esc(u.id)}">Delete</button></div></td>
  </tr>`).join("");
@@ -1292,7 +1292,7 @@ $("usersBody").addEventListener("change",async e=>{
  const uid=sel.dataset.workupVisibility;
  const user=users.find(x=>x.id===uid);
  if(!user)return;
- const previous=Number.isInteger(Number(user.workupWindowCount))?String(user.workupWindowCount):(user.workupFramesVisible===false?"0":"inherit");
+ const previous=typeof user.workupWindowCount==="number"?String(user.workupWindowCount):(user.workupFramesVisible===false?"0":"inherit");
  const value=sel.value;
  try{
   await updateDoc(doc(db,"users",uid),{workupWindowCount:value==="inherit"?null:Number(value),workupFramesVisible:value==="inherit"?null:Number(value)===0,workupFramesUpdatedAt:new Date().toISOString()});

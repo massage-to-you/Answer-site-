@@ -1728,6 +1728,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         background: #060913 !important;
         pointer-events: none !important;
       }
+      /* Fixed header is removed from document flow: start Home content exactly at its bottom border. */
+      main { padding-top: 0 !important; }
       #view-home { padding-top: 110px !important; }
     }
     /* Keep the expanded-window backdrop dim, but do not blur the whole page. */

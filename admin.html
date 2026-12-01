@@ -258,7 +258,7 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
     <div class="panel">
      <div class="panel-head"><h3>All Users</h3><button class="btn secondary" id="refreshUsers">Refresh</button></div>
      <div class="toolbar"><input class="search" id="userSearch" placeholder="Search Login ID or name"><select id="userFilter"><option value="all">All Status</option><option value="active">Active</option><option value="blocked">Blocked</option></select></div>
-     <div class="table-wrap"><table><thead><tr><th>LOGIN ID</th><th>NAME</th><th>STATUS</th><th>BALANCE</th><th>DEPOSIT</th><th>VALID UNTIL</th><th>SUBMITTED</th><th>SUCCESS RATE</th><th>WORKUP FRAMES</th><th>WITHDRAW / DEPOSIT</th><th>ACTION</th></tr></thead><tbody id="usersBody"></tbody></table></div><div class="empty" id="usersEmpty">Loading...</div>
+     <div class="actions" style="margin:10px 0;flex-wrap:wrap"><button class="btn danger" id="zeroSelectedBalances">Set Selected Balance to 0</button><button class="btn danger" id="zeroAllBalances">Set ALL Users Balance to 0</button><span class="small">This changes withdrawable balance only; Deposit Balance stays unchanged.</span></div><div class="table-wrap"><table><thead><tr><th><input type="checkbox" id="selectAllUsers" aria-label="Select all visible users"></th><th>LOGIN ID</th><th>NAME</th><th>STATUS</th><th>BALANCE</th><th>DEPOSIT</th><th>VALID UNTIL</th><th>SUBMITTED</th><th>SUCCESS RATE</th><th>WORKUP FRAMES</th><th>WITHDRAW / DEPOSIT</th><th>ACTION</th></tr></thead><tbody id="usersBody"></tbody></table></div><div class="empty" id="usersEmpty">Loading...</div>
     </div>
    </section>
 
@@ -1230,6 +1230,7 @@ function renderUsers(){
  const q=$("userSearch").value.toLowerCase().trim(),f=$("userFilter").value;
  const list=users.filter(u=>(`${loginOf(u)} ${u.name||""}`).toLowerCase().includes(q)&&(f==="all"||(f==="blocked"?blocked(u):!blocked(u))));
  $("usersBody").innerHTML=list.map(u=>`<tr>
+  <td><input type="checkbox" data-select-user="${esc(u.id)}" aria-label="Select ${esc(loginOf(u))}"></td>
   <td><button class="click-link" data-profile="${esc(u.id)}">${esc(loginOf(u))}</button></td>
   <td>${esc(u.name||"—")}</td>
   <td><span class="tag ${blocked(u)?"bad":""}">${blocked(u)?"BLOCKED":"ACTIVE"}</span></td>
@@ -1267,6 +1268,20 @@ $("workHistoryBody").addEventListener("click",e=>{const b=e.target.closest("[dat
 ["workHistorySearch","workHistorySort"].forEach(id=>$(id).addEventListener(id==="workHistorySearch"?"input":"change",renderWorkHistory));
 $("refreshWorkHistory").addEventListener("click",async()=>{await Promise.all([loadUsers(),loadJobs()]);renderWorkHistory()});
 $("usersBody").addEventListener("click",e=>{const p=e.target.closest("[data-profile]"),t=e.target.closest("[data-toggle]"),d=e.target.closest("[data-delete-user]");if(p)openProfile(p.dataset.profile);if(t)toggleUser(t.dataset.toggle);if(d)permanentlyDeleteUser(d.dataset.deleteUser)});
+$("selectAllUsers").addEventListener("change",e=>{$("usersBody").querySelectorAll("[data-select-user]").forEach(cb=>cb.checked=e.target.checked)});
+async function setUsersBalanceZero(targetUsers,actionLabel){
+ const unique=[...new Map(targetUsers.map(u=>[u.id,u])).values()];
+ if(!unique.length){toast("No users selected.");return}
+ if(!await websiteConfirm("Set withdrawable balance to 0 for "+unique.length+" user(s)? Deposit Balance will not change.","Confirm Balance Reset"))return;
+ try{
+  await Promise.all(unique.map(u=>updateDoc(doc(db,"users",u.id),{balance:0,balanceOverride:0,balanceResetAt:new Date().toISOString(),balanceResetBy:ADMIN_UID,updatedAt:new Date().toISOString()})));
+  await logAction("Reset user balance to zero",actionLabel+" | "+unique.length+" user(s)");
+  await loadUsers();
+  toast("Balance set to 0 for "+unique.length+" user(s).");
+ }catch(err){toast("Balance reset failed: "+(err.code||err.message));await loadUsers()}
+}
+$("zeroSelectedBalances").addEventListener("click",()=>{const ids=[...$("usersBody").querySelectorAll("[data-select-user]:checked")].map(x=>x.dataset.selectUser);setUsersBalanceZero(users.filter(u=>ids.includes(u.id)),"Selected users")});
+$("zeroAllBalances").addEventListener("click",()=>setUsersBalanceZero(users,"All users"));
 $("dashUsersBody").addEventListener("click",e=>{const p=e.target.closest("[data-profile]");if(p)openProfile(p.dataset.profile)});
 $("usersBody").addEventListener("change",async e=>{
  const walletSel=e.target.closest("[data-wallet-visibility]");

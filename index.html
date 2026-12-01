@@ -382,6 +382,17 @@
       left: 0;
     }
 
+    /* On mobile, lower the opened menu panel and its dimmed backdrop.
+       The three-line header button stays in its original position. */
+    @media (max-width: 768px) {
+      .drawer-overlay { top: 38px; }
+      .sidebar {
+        top: 38px;
+        height: calc(100vh - 38px);
+        height: calc(100dvh - 38px);
+      }
+    }
+
     .sidebar-header {
       display: flex;
       justify-content: space-between;
@@ -1739,19 +1750,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       background: rgba(3, 7, 18, .34) !important;
       -webkit-backdrop-filter: none !important;
       backdrop-filter: none !important;
-    }
-
-    /* Move only the three-line menu control down by about 1 cm. */
-    @media (max-width: 768px) {
-      header button[aria-label*="menu" i],
-      header button[title*="menu" i],
-      header .menu-toggle,
-      header .hamburger,
-      header .hamburger-btn,
-      header #menuBtn,
-      header #menuToggle {
-        transform: translateY(38px) !important;
-      }
     }
 </style>
   <link rel="manifest" href="./manifest.json">

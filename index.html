@@ -5062,6 +5062,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       document.getElementById("edit-answer-old-id").value = item.id;
       document.getElementById("edit-answer-name").value = item.jobName || "";
       document.getElementById("edit-answer-id").value = item.jobId || item.id || "";
+      document.getElementById("edit-answer-id").readOnly = true;
       document.getElementById("edit-answer-text").value = item.answer || "";
       document.getElementById("edit-answer-image").value = item.image || item.imageUrl || "";
       document.getElementById("edit-answer-youtube").value = item.youtubeLink || "";

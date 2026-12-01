@@ -3903,13 +3903,19 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         if (!el) return;
         const cfg = sections[key] || {};
         let visible = cfg.visible !== false;
-        if (key === "workup" && typeof currentUserData.workupFramesVisible === "boolean") visible = currentUserData.workupFramesVisible;
         if (key === "workup") {
-          const count = Math.max(1, Math.min(2, Number(siteSettingsCache.workupWindowCount || 1)));
+          const globalCount = Math.max(0, Math.min(2, Number(siteSettingsCache.workupWindowCount ?? 1)));
+          let count = globalCount;
+          if (Number.isInteger(Number(currentUserData.workupWindowCount))) {
+            count = Math.max(0, Math.min(2, Number(currentUserData.workupWindowCount)));
+          } else if (currentUserData.workupFramesVisible === false) {
+            count = 0;
+          }
           const second = document.getElementById("sec-window-2");
-          if (second) second.style.display = count >= 2 ? "" : "none";
           const first = document.getElementById("sec-window-1");
-          if (first) first.style.display = "";
+          if (first) first.style.display = count >= 1 ? "" : "none";
+          if (second) second.style.display = count >= 2 ? "" : "none";
+          visible = visible && count >= 1;
         }
         const menuVisibility = siteSettingsCache.menuVisibility || {};
         if (key === "wallet") {
@@ -3937,11 +3943,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           if (titleEl) titleEl.textContent = cfg.title;
         }
       });
-      // Keep Balance & Deposit pinned above the Home banner regardless of saved section ordering.
+      // Fixed header → banner → scrolling headline. Wallet remains directly below the header.
       const walletStrip = document.getElementById("walletStrip");
       const homeBanner = document.getElementById("homeImageBanner");
+      const homeHeadline = document.getElementById("sec-headline");
       if (walletStrip) walletStrip.style.order = "0";
       if (homeBanner) homeBanner.style.order = "1";
+      if (homeHeadline) homeHeadline.style.order = "2";
 
       // Keep the original Answer Site home theme; admin appearance presets never alter user Home colors.
     }

@@ -863,7 +863,7 @@ async function loadNotificationTemplates(){
 function applyAdminNotificationTemplate(key,meta,fallbackTitle,fallbackMessage){
  const t=notificationTemplatesCache[key]||DEFAULT_NOTIFICATION_TEMPLATES[key];if(!t)return {title:fallbackTitle,message:fallbackMessage};
  const vals={jobId:meta.jobId||"",dislikeCount:meta.dislikeCount||"",dislikerIds:(meta.dislikerLoginIds||[]).join(", "),amount:meta.amount??meta.fee??"",method:meta.method||"",trxId:meta.trxId||"",validUntil:meta.validUntil||"",subject:meta.subject||"",reply:meta.reply||""};
- const fmt=s=>String(s||"").replace(/\\{([a-zA-Z0-9_]+)\\}/g,(_,k)=>String(vals[k]??""));
+ const fmt=s=>String(s||"").replace(/\{([a-zA-Z0-9_]+)\}/g,(_,k)=>String(vals[k]??""));
  return {title:fmt(t.title)||fallbackTitle,message:fmt(t.message)||fallbackMessage};
 }
 async function sendAuto48hNotification({title,message,targetUid="all",eventType="auto_alert",meta={},category="admin_action",templateKey=""}){

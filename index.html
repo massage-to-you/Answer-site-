@@ -3943,13 +3943,16 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           if (titleEl) titleEl.textContent = cfg.title;
         }
       });
-      // Fixed header → banner → scrolling headline. Wallet remains directly below the header.
+      // Physically place the banner between the fixed header and scrolling headline.
+      // Keep Balance & Deposit below the headline; CSS order alone does not work in normal block layout.
+      const homeView = document.getElementById("view-home");
       const walletStrip = document.getElementById("walletStrip");
       const homeBanner = document.getElementById("homeImageBanner");
       const homeHeadline = document.getElementById("sec-headline");
-      if (walletStrip) walletStrip.style.order = "0";
-      if (homeBanner) homeBanner.style.order = "1";
-      if (homeHeadline) homeHeadline.style.order = "2";
+      if (homeView && walletStrip && homeBanner && homeHeadline) {
+        homeView.insertBefore(homeBanner, walletStrip);
+        homeView.insertBefore(walletStrip, homeHeadline.nextSibling);
+      }
 
       // Keep the original Answer Site home theme; admin appearance presets never alter user Home colors.
     }

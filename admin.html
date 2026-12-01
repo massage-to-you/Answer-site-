@@ -1443,7 +1443,7 @@ async function permanentlyDeleteUser(id){
  try{
   const functionsMod=await import("https://www.gstatic.com/firebasejs/13.4.0/firebase-functions.js");
   const callable=functionsMod.httpsCallable(functionsMod.getFunctions(app,"asia-south1"),"adminDeleteUser");
-  await callable({uid:String(user.uid||user.id)});
+  await callable({uid:String(user.id)});
   await logAction("Permanently deleted user",label+" ("+id+")");
   if(selectedUserId===id){selectedUserId=null;closeModal("profileModal");}
   await loadUsers();toast("User "+label+" permanently deleted.");

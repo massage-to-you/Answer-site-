@@ -1949,6 +1949,42 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       }
     }
 
+
+    /* Final alignment: keep WorkUp controls and native iframe viewport contiguous. */
+    @media (max-width: 768px) {
+      .window-card.expanded { gap: 0 !important; padding: 0 !important; }
+      .window-card.expanded > .window-header {
+        margin: 0 !important;
+        border-radius: 0 !important;
+        background: #071326 !important;
+        box-shadow: none !important;
+        min-height: 54px !important;
+        box-sizing: border-box !important;
+      }
+      .window-card.expanded > .window-frame-scroll-wrap {
+        display: block !important;
+        flex: 1 1 0 !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        line-height: 0 !important;
+        box-sizing: border-box !important;
+      }
+      .window-card.expanded > .window-frame-scroll-wrap > iframe.window-frame {
+        display: block !important;
+        position: absolute !important;
+        inset: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+      }
+      #workupExpandBackdrop.active { background: transparent !important; }
+    }
+
 </style>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./app-icon.svg" type="image/svg+xml">
@@ -4363,15 +4399,18 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const isExpanded = !wasExpanded;
       card.classList.toggle("expanded", isExpanded);
       syncExpandedWindowLock();
-      // Re-measure the iframe after the expand/shrink layout has been applied.
+      // Re-measure after fixed-card flex layout has completed. Android must
+      // receive the final iframe rectangle, not the pre-expand rectangle.
       const refreshNativeFrame = () => {
         if (typeof window.__answerNativeWorkUpUpdate === "function") window.__answerNativeWorkUpUpdate();
       };
       requestAnimationFrame(() => {
         refreshNativeFrame();
-        setTimeout(refreshNativeFrame, 120);
-        setTimeout(refreshNativeFrame, 320);
+        requestAnimationFrame(refreshNativeFrame);
       });
+      setTimeout(refreshNativeFrame, 80);
+      setTimeout(refreshNativeFrame, 220);
+      setTimeout(refreshNativeFrame, 450);
       if (btnEl) {
         btnEl.innerHTML = isExpanded
           ? '<i class="fa-solid fa-down-left-and-up-right-to-center"></i> Shrink'

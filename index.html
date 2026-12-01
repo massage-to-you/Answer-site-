@@ -1706,7 +1706,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       html, body { overflow-anchor: none !important; }
       header {
         position: fixed !important;
-        top: 0 !important;
+        top: 38px !important; /* about 1 cm below the Android status bar */
         left: 0 !important;
         right: 0 !important;
         width: 100% !important;
@@ -1717,7 +1717,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         backdrop-filter: none !important;
         z-index: 2147483000 !important;
       }
-      #view-home { padding-top: 72px !important; }
+      #view-home { padding-top: 110px !important; }
     }
     /* Keep the expanded-window backdrop dim, but do not blur the whole page. */
     #workupExpandBackdrop {

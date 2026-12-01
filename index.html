@@ -4858,7 +4858,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         showToast(`Job ID must not exceed ${expectedLen} characters.`);
         return;
       }
-      if (formBuilderConfig.jobIdDigitsOnly && !/^\\d+$/.test(jobIdRaw)) {
+      if (formBuilderConfig.jobIdDigitsOnly && !/^\d+$/.test(jobIdRaw)) {
         showToast("Job ID must contain numbers only.");
         return;
       }

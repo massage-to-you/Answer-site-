@@ -2831,7 +2831,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
     restorePendingJobReloadState();
 
-    async function create48hNotification({ title, message, targetUid = "all", eventType = "auto", meta = {} }) {
+    async function create48hNotification({ title, message, targetUid = "all", eventType = "auto", meta = {}, notificationId = "" }) {
       const cleanTitle = String(title || "").trim();
       const cleanMsg = String(message || "").trim();
       if (!cleanTitle || !cleanMsg) throw new Error("Notification title or message is empty.");
@@ -2850,7 +2850,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         clientExpiresAt: expiresDate.toISOString(),
         createdBy: currentUser?.uid || "system"
       };
-      const saved = await addDoc(collection(db, "notifications"), notification);
+      const savedId = notificationId ? String(notificationId) : "";
+      if (savedId) {
+        await setDoc(doc(db, "notifications", savedId), notification);
+      }
+      const saved = { id: savedId || (await addDoc(collection(db, "notifications"), notification)).id };
       const visibleNotification = { id: saved.id, ...notification };
       activeNotifications = [visibleNotification, ...activeNotifications.filter(n => n.id !== saved.id)];
       renderNotificationsUI();
@@ -3347,7 +3351,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     }
 
     function startNotificationsListener() {
-      onSnapshot(collection(db, "notifications"), snap => {
+      if (!currentUser?.uid) return;
+      const notificationQuery = currentUser.uid === ADMIN_UID
+        ? collection(db, "notifications")
+        : query(collection(db, "notifications"), where("targetUid", "in", [currentUser.uid, "all"]));
+      onSnapshot(notificationQuery, snap => {
         const now = Date.now();
         const kept = [];
         snap.docs.forEach(d => {
@@ -4704,15 +4712,23 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           await batch.commit();
         }
 
-        // Notify the answer owner and the user who submitted the dislike.
+        // Use deterministic IDs so Firestore Rules can prevent duplicate or forged dislike notifications.
         try {
+          const safeJobKey = encodeURIComponent(docId);
           if (authorUid) {
             await create48hNotification({
               title: notificationTitle,
               message: notificationMessage,
               targetUid: authorUid,
               eventType: "answer_dislike",
-              meta: { jobId: displayJobId, dislikeCount: nextDislikes, dislikerLoginIds: uniqueDislikerIds }
+              meta: {
+                jobId: displayJobId,
+                jobDocId: docId,
+                dislikeCount: nextDislikes,
+                dislikerUid: currentUser.uid,
+                dislikerLoginIds: uniqueDislikerIds
+              },
+              notificationId: `dislike_owner_${safeJobKey}_${currentUser.uid}_${nextDislikes}`
             });
           }
           await create48hNotification({
@@ -4720,10 +4736,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             message: `Your dislike submitted successfully.\n(${displayJobId}).`,
             targetUid: currentUser.uid,
             eventType: "dislike_submitted",
-            meta: { jobId: displayJobId, dislikeCount: nextDislikes }
+            meta: { jobId: displayJobId, jobDocId: docId, dislikeCount: nextDislikes, dislikerUid: currentUser.uid },
+            notificationId: `dislike_self_${safeJobKey}_${currentUser.uid}_${nextDislikes}`
           });
         } catch (notificationError) {
-          console.warn("Dislike saved, but notification could not be created:", notificationError);
+          console.error("Dislike saved, but notification could not be created:", notificationError);
+          showToast("Dislike saved, but notification failed: " + (notificationError.code || notificationError.message || notificationError));
         }
 
         closeDislikeModal();

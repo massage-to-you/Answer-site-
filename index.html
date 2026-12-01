@@ -5136,13 +5136,23 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           freshUser.balanceOverride !== null &&
           freshUser.balanceOverride !== "";
 
-        const previousBalance = hasBalanceOverride
-          ? Math.max(0, Number(freshUser.balanceOverride) || 0)
-          : Math.max(0, (Math.max(0, submitted - existingIds.length) * reward) - (existingIds.length * deduction));
+        // Use the latest saved wallet balance as the source of truth.
+        // This respects Admin balance changes whether or not an override exists.
+        const rawCurrentBalance =
+          freshUser.balance !== undefined &&
+          freshUser.balance !== null &&
+          freshUser.balance !== ""
+            ? Number(freshUser.balance)
+            : Number(freshUser.balanceOverride ?? 0);
 
-        const nextBalance = hasBalanceOverride
-          ? Math.max(0, previousBalance - (isNewFailure ? deduction : 0))
-          : Math.max(0, (successful * reward) - (unsuccessful * deduction));
+        const previousBalance = Number.isFinite(rawCurrentBalance)
+          ? Math.max(0, rawCurrentBalance)
+          : 0;
+
+        const nextBalance = Math.max(
+          0,
+          previousBalance - (isNewFailure ? deduction : 0)
+        );
 
         const nextJobData = {
           jobName: updates.jobName,

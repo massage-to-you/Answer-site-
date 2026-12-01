@@ -5186,7 +5186,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         document.getElementById("cropModal").classList.add("open");
         if (cropperInstance) cropperInstance.destroy();
         if (window.Cropper) {
-          cropperInstance = new window.Cropper(cropImg, { aspectRatio: 16 / 9, viewMode: 1 });
+          cropperInstance = new window.Cropper(cropImg, { aspectRatio: 16 / 9, viewMode: 1, dragMode: "move", cropBoxMovable: false, cropBoxResizable: false, zoomable: true, zoomOnWheel: true, zoomOnTouch: true, autoCropArea: 0.82, background: false, guides: false, center: true, highlight: true, rotatable: false, toggleDragModeOnDblclick: false });
         }
       };
       reader.readAsDataURL(file);

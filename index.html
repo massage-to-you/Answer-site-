@@ -4714,7 +4714,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
         // Use deterministic IDs so Firestore Rules can prevent duplicate or forged dislike notifications.
         try {
-          const safeJobKey = encodeURIComponent(docId);
+          const safeJobKey = docId;
           if (authorUid) {
             await create48hNotification({
               title: notificationTitle,
@@ -4728,7 +4728,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
                 dislikerUid: currentUser.uid,
                 dislikerLoginIds: uniqueDislikerIds
               },
-              notificationId: `dislike_owner_${safeJobKey}_${currentUser.uid}_${nextDislikes}`
+              notificationId: `dislike_owner_${safeJobKey}_${currentUser.uid}`
             });
           }
           await create48hNotification({
@@ -4737,7 +4737,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             targetUid: currentUser.uid,
             eventType: "dislike_submitted",
             meta: { jobId: displayJobId, jobDocId: docId, dislikeCount: nextDislikes, dislikerUid: currentUser.uid },
-            notificationId: `dislike_self_${safeJobKey}_${currentUser.uid}_${nextDislikes}`
+            notificationId: `dislike_self_${safeJobKey}_${currentUser.uid}`
           });
         } catch (notificationError) {
           console.error("Dislike saved, but notification could not be created:", notificationError);

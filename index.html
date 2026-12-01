@@ -4228,6 +4228,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     onSnapshot(doc(db, "siteSettings", "renewAccount"), snap => {
       renewAccountSettingsCache = { ...renewAccountSettingsCache, ...(snap.exists()?snap.data():{}), methods:snap.exists()?(snap.data().methods||{}):{} };
       applyRenewAccountSettings();
+      // Refresh the three-line menu after Admin's Renew Account settings arrive.
+      applyMenuAndWalletVisibility();
     });
 
     onAuthStateChanged(auth, async (user) => {

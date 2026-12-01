@@ -5075,67 +5075,116 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     window.closeEditAnswerModal = closeEditAnswerModal;
 
     async function updateFirestoreJob(oldId, updates) {
-      if (!currentUser) return;
-      const currentItem = allJobsCache.find(a => String(a.id) === String(oldId));
-      if (!currentItem) return;
-      const currentUserId = String(currentUserData.loginId || currentUser.email?.split("@")[0] || "").trim();
-      if (currentItem.authorUID && currentItem.authorUID !== currentUser.uid && currentItem.authorUID !== currentUserId) {
-        showToast("You can only update your own submitted answers.");
-        return;
-      }
-      const nextId = String(updates.id || oldId).trim();
-      if (!nextId) return;
-      const cleanNextDocId = nextId.replace(/[\/\\?#%]/g, "_");
-      const nextEditCount = Number(currentItem.editCount || 0) + 1;
+      if (!currentUser) throw new Error("Please login again.");
 
-      if (cleanNextDocId !== oldId) {
-        const targetSnap = await getDoc(doc(db, "jobs", cleanNextDocId));
-        if (targetSnap.exists()) {
-          showToast(`Job ID "${nextId}" already exists.`);
-          return;
+      const currentItem = allJobsCache.find(a => String(a.id) === String(oldId));
+      if (!currentItem) throw new Error("This answer could not be found. Refresh and try again.");
+
+      if (String(currentItem.authorUID || "") !== String(currentUser.uid)) {
+        throw new Error("You can only update your own submitted answers.");
+      }
+
+      const nextId = String(updates.id || oldId).trim();
+      if (!nextId) throw new Error("Job ID is required.");
+
+      const cleanNextDocId = nextId.replace(/[\\/\\\\?#%]/g, "_");
+      // Keep the Firestore document ID stable so the update cannot create a
+      // duplicate job or bypass existing reaction records.
+      if (cleanNextDocId !== String(oldId)) {
+        throw new Error("Job ID cannot be changed while updating an answer. Keep the original Job ID.");
+      }
+
+      const jobRef = doc(db, "jobs", String(oldId));
+      const userRef = doc(db, "users", currentUserDocId || currentUser.uid);
+      const settingsRef = doc(db, "siteSettings", "home");
+      const now = new Date().toISOString();
+      let committedUserData = null;
+      let committedJobData = null;
+
+      // Save the answer and mark its owner unsuccessful in one transaction.
+      // If either write is rejected, neither change is committed.
+      await runTransaction(db, async (transaction) => {
+        const jobSnap = await transaction.get(jobRef);
+        const userSnap = await transaction.get(userRef);
+        const settingsSnap = await transaction.get(settingsRef);
+
+        if (!jobSnap.exists()) throw new Error("This job no longer exists. Refresh your answers.");
+        if (!userSnap.exists()) throw new Error("User profile not found. Please login again.");
+
+        const liveJob = jobSnap.data() || {};
+        if (String(liveJob.authorUID || "") !== String(currentUser.uid)) {
+          throw new Error("You can only update your own submitted answers.");
         }
-        const newPayload = {
-          ...currentItem,
-          ...updates,
-          id: cleanNextDocId,
-          jobId: nextId,
-          failureTrackingId: currentItem.failureTrackingId || String(oldId),
-          image: updates.image || "",
-          imageUrl: updates.image || "",
-          edited: true,
-          editCount: nextEditCount,
-          authorUID: currentItem.authorUID || currentUser.uid,
-          authorLoginId: currentItem.authorLoginId || currentUserId || currentUser.uid,
-          updatedAt: new Date().toISOString()
-        };
-        await setDoc(doc(db, "jobs", cleanNextDocId), newPayload);
-        await deleteDoc(doc(db, "jobs", oldId));
-        allJobsCache = allJobsCache.filter(a => String(a.id) !== String(oldId));
-        allJobsCache.unshift(newPayload);
-      } else {
-        await updateDoc(doc(db, "jobs", oldId), {
+
+        const freshUser = userSnap.data() || {};
+        const settings = settingsSnap.exists() ? settingsSnap.data() : {};
+        const failureId = String(liveJob.failureTrackingId || oldId);
+        const existingIds = [...new Set(
+          (Array.isArray(freshUser.unsuccessfulJobIds) ? freshUser.unsuccessfulJobIds : []).map(String)
+        )];
+        const isNewFailure = !existingIds.includes(failureId);
+        const nextFailedIds = isNewFailure ? [...existingIds, failureId] : existingIds;
+
+        const submitted = Math.max(0, Number(freshUser.submittedCount || 0));
+        const unsuccessful = Math.min(submitted, nextFailedIds.length);
+        const successful = Math.max(0, submitted - unsuccessful);
+        const reward = Math.max(0, Number(settings.rewardPerSuccess || 0));
+        const deduction = Math.max(0, Number(settings.deductionPerFail || 0));
+        const hasBalanceOverride =
+          freshUser.balanceOverride !== undefined &&
+          freshUser.balanceOverride !== null &&
+          freshUser.balanceOverride !== "";
+
+        const previousBalance = hasBalanceOverride
+          ? Math.max(0, Number(freshUser.balanceOverride) || 0)
+          : Math.max(0, (Math.max(0, submitted - existingIds.length) * reward) - (existingIds.length * deduction));
+
+        const nextBalance = hasBalanceOverride
+          ? Math.max(0, previousBalance - (isNewFailure ? deduction : 0))
+          : Math.max(0, (successful * reward) - (unsuccessful * deduction));
+
+        const nextJobData = {
           jobName: updates.jobName,
           answer: updates.answer,
           image: updates.image || "",
           imageUrl: updates.image || "",
           youtubeLink: updates.youtubeLink || "",
           edited: true,
-          editCount: nextEditCount,
-          updatedAt: new Date().toISOString()
-        });
-        allJobsCache = allJobsCache.map(a =>
-          String(a.id) === String(oldId)
-            ? { ...a, ...updates, image: updates.image || "", imageUrl: updates.image || "", edited: true, editCount: nextEditCount }
-            : a
-        );
-      }
+          editCount: Number(liveJob.editCount || 0) + 1,
+          failureTrackingId: failureId,
+          updatedAt: now
+        };
 
-      await recordUnsuccessfulJobForUser(
-        currentItem.authorUID || currentUser.uid,
-        currentItem.authorLoginId || currentUserData.loginId,
-        String(currentItem.failureTrackingId || oldId)
+        transaction.update(jobRef, nextJobData);
+        transaction.update(userRef, {
+          unsuccessfulJobIds: nextFailedIds,
+          unsuccessfulAnswers: unsuccessful,
+          successfulAnswers: successful,
+          successRate: submitted ? Number((successful / submitted * 100).toFixed(2)) : 0,
+          balance: Number(nextBalance.toFixed(2)),
+          ...(hasBalanceOverride ? { balanceOverride: Number(nextBalance.toFixed(2)) } : {}),
+          updatedAt: now
+        });
+
+        committedUserData = {
+          ...freshUser,
+          unsuccessfulJobIds: nextFailedIds,
+          unsuccessfulAnswers: unsuccessful,
+          successfulAnswers: successful,
+          successRate: submitted ? Number((successful / submitted * 100).toFixed(2)) : 0,
+          balance: Number(nextBalance.toFixed(2)),
+          ...(hasBalanceOverride ? { balanceOverride: Number(nextBalance.toFixed(2)) } : {})
+        };
+        committedJobData = { ...liveJob, ...nextJobData };
+      });
+
+      currentUserData = { ...currentUserData, ...committedUserData };
+      allJobsCache = allJobsCache.map(item =>
+        String(item.id) === String(oldId) ? { ...item, ...committedJobData } : item
       );
-      showToast("Answer updated & recorded in unsuccessful jobs!");
+      renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
+      renderUserWallets();
+      showToast("Answer updated successfully. Unsuccessful count and balance deduction applied.");
     }
 
     window.saveEditedAnswer = async function(event) {

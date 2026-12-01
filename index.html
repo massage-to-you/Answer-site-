@@ -2831,7 +2831,42 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
     restorePendingJobReloadState();
 
-    async function create48hNotification({ title, message, targetUid = "all", eventType = "auto", meta = {}, notificationId = "" }) {
+    const DEFAULT_NOTIFICATION_TEMPLATES = {"answer_dislike":{"title":"Answer Dislike","message":"Your answer for Job ID {jobId} received dislike #{dislikeCount}. Dislikers: {dislikerIds}"},"dislike_submitted":{"title":"Dislike submitted","message":"Your dislike submitted successfully. ({jobId})."},"auto_deposit_renew_approved":{"title":"Account Renewed","message":"Your account renewal of {amount} BDT from Deposit Balance has been automatically approved! Your account is now valid until {validUntil}."},"deposit_approved":{"title":"Deposit Request Approved","message":"Your deposit request of {amount} BDT ({method}) has been approved by Admin. Trx ID: {trxId}"},"deposit_rejected":{"title":"Deposit Request Rejected","message":"Your deposit request of {amount} BDT ({method}) has been rejected by Admin. Trx ID: {trxId}"},"withdraw_approved":{"title":"Withdraw Request Approved","message":"Your withdraw request of {amount} BDT ({method}) has been approved by Admin. Trx ID: {trxId}"},"withdraw_rejected":{"title":"Withdraw Request Rejected","message":"Your withdraw request of {amount} BDT ({method}) has been rejected by Admin. Trx ID: {trxId}"},"renew_approved":{"title":"Renew Account Request Approved","message":"Your account renewal request ({amount}) has been approved! Your account is now valid until {validUntil}."},"renew_rejected":{"title":"Renew Account Request Rejected","message":"Your account renewal request ({amount}) has been rejected by Admin. Please contact support or try again."},"ticket_reply":{"title":"Support Ticket Reply: {subject}","message":"{reply}"}};
+    let notificationTemplatesCache = null;
+    async function getNotificationTemplate(key) {
+      if (!notificationTemplatesCache) {
+        try {
+          const snap = await getDoc(doc(db, "siteSettings", "notificationTemplates"));
+          notificationTemplatesCache = snap.exists() ? (snap.data().templates || {}) : {};
+        } catch (err) {
+          console.warn("Notification templates unavailable; using defaults:", err);
+          notificationTemplatesCache = {};
+        }
+      }
+      return notificationTemplatesCache[key] || DEFAULT_NOTIFICATION_TEMPLATES[key] || null;
+    }
+    function applyNotificationTemplate(template, values) {
+      const replace = (text) => String(text || "").replace(/\\{([a-zA-Z0-9_]+)\\}/g, (_, key) =>
+        String(values[key] ?? ""));
+      return { title: replace(template.title), message: replace(template.message) };
+    }
+
+    async function create48hNotification({ title, message, targetUid = "all", eventType = "auto", meta = {}, notificationId = "", category = "user_action", templateKey = "" }) {
+      if (templateKey) {
+        const tpl = await getNotificationTemplate(templateKey);
+        if (tpl) {
+          const values = {
+            jobId: meta.jobId || "", dislikeCount: meta.dislikeCount || "",
+            dislikerIds: Array.isArray(meta.dislikerLoginIds) ? meta.dislikerLoginIds.join(", ") : "",
+            amount: meta.fee ?? meta.amount ?? "", method: meta.method || "",
+            trxId: meta.trxId || "", validUntil: meta.validUntil || "",
+            subject: meta.subject || "", reply: meta.reply || ""
+          };
+          const rendered = applyNotificationTemplate(tpl, values);
+          title = rendered.title || title;
+          message = rendered.message || message;
+        }
+      }
       const cleanTitle = String(title || "").trim();
       const cleanMsg = String(message || "").trim();
       if (!cleanTitle || !cleanMsg) throw new Error("Notification title or message is empty.");
@@ -2843,6 +2878,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         message: cleanMsg,
         targetUid: String(targetUid || "all"),
         eventType,
+        category,
+        templateKey: String(templateKey || ""),
         meta,
         createdAt: Timestamp.fromDate(createdDate),
         expiresAt: Timestamp.fromDate(expiresDate),
@@ -3270,7 +3307,9 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             message: `Your account renewal of ${fmtMoney(fee)} BDT from Deposit Balance has been automatically approved! Your account is now valid until ${nextValidStr}.`,
             targetUid: currentUser.uid,
             eventType: "auto_deposit_renew_approved",
-            meta: { fee, validUntil: nextValidStr }
+            category: "user_action",
+            templateKey: "auto_deposit_renew_approved",
+            meta: { fee, amount: fee, validUntil: nextValidStr }
           });
           renderNotificationsUI();
         } catch (notifErr) {
@@ -4721,6 +4760,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
               message: notificationMessage,
               targetUid: authorUid,
               eventType: "answer_dislike",
+              category: "user_action",
+              templateKey: "answer_dislike",
               meta: {
                 jobId: displayJobId,
                 jobDocId: docId,
@@ -4736,6 +4777,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             message: `Your dislike submitted successfully.\n(${displayJobId}).`,
             targetUid: currentUser.uid,
             eventType: "dislike_submitted",
+            category: "user_action",
+            templateKey: "dislike_submitted",
             meta: { jobId: displayJobId, jobDocId: docId, dislikeCount: nextDislikes, dislikerUid: currentUser.uid },
             notificationId: `dislike_self_${safeJobKey}_${currentUser.uid}`
           });

@@ -31,6 +31,108 @@ service cloud.firestore {
         /databases/$(database)/documents/siteSettings/home;
     }
 
+    function answerUpdateEventPath(eventId) {
+      return /databases/$(database)/documents/answerUpdateEvents/$(eventId);
+    }
+
+    function validAnswerUpdateUserUpdate(userId) {
+      let eventId = request.resource.data.lastAnswerUpdateEventId;
+      let eventPath = answerUpdateEventPath(eventId);
+      let event = getAfter(eventPath).data;
+      let settings = exists(settingsPath()) ? get(settingsPath()).data : {};
+      let deduction = settings.get("deductionPerFail", 0);
+      let oldBalance = resource.data.get("balance",
+        resource.data.get("balanceOverride", 0));
+      return isSignedIn() &&
+        request.auth.uid == userId &&
+        eventId is string &&
+        eventId.size() > 0 &&
+        existsAfter(eventPath) &&
+        !exists(eventPath) &&
+        event.uid == userId &&
+        event.eventId == eventId &&
+        event.deductedAmount == deduction &&
+        event.jobDocId is string &&
+        event.unsuccessfulNumber ==
+          resource.data.get("unsuccessfulAnswers", 0) + 1 &&
+        deduction is number &&
+        deduction >= 0 &&
+        oldBalance is number &&
+        oldBalance >= deduction &&
+        request.resource.data.balance == oldBalance - deduction &&
+        request.resource.data.unsuccessfulAnswers ==
+          resource.data.get("unsuccessfulAnswers", 0) + 1 &&
+        request.resource.data.successfulAnswers ==
+          (resource.data.get("submittedCount", 0) -
+            request.resource.data.unsuccessfulAnswers > 0
+            ? resource.data.get("submittedCount", 0) -
+              request.resource.data.unsuccessfulAnswers
+            : 0) &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly([
+            "unsuccessfulAnswers", "successfulAnswers", "successRate",
+            "balance", "balanceOverride", "lastAnswerUpdateEventId",
+            "updatedAt"
+          ]) &&
+        (
+          !resource.data.keys().hasAny(["balanceOverride"]) ||
+          request.resource.data.balanceOverride == request.resource.data.balance
+        ) &&
+        existsAfter(/databases/$(database)/documents/jobs/$(event.jobDocId)) &&
+        getAfter(/databases/$(database)/documents/jobs/$(event.jobDocId)).data.lastUpdateEventId == eventId;
+    }
+
+    function validAnswerUpdateJob(jobId) {
+      let eventId = request.resource.data.lastUpdateEventId;
+      let eventPath = answerUpdateEventPath(eventId);
+      let event = getAfter(eventPath).data;
+      let userPathRef = userPath(request.auth.uid);
+      return isSignedIn() &&
+        resource.data.authorUID == request.auth.uid &&
+        resource.data.archived != true &&
+        resource.data.visible != false &&
+        eventId is string &&
+        eventId.size() > 0 &&
+        existsAfter(eventPath) &&
+        !exists(eventPath) &&
+        event.uid == request.auth.uid &&
+        event.jobDocId == jobId &&
+        event.eventId == eventId &&
+        request.resource.data.editCount ==
+          resource.data.get("editCount", 0) + 1 &&
+        request.resource.data.edited == true &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(["answer", "edited", "editCount", "lastUpdateEventId", "updatedAt"]) &&
+        existsAfter(userPathRef) &&
+        getAfter(userPathRef).data.lastAnswerUpdateEventId == eventId;
+    }
+
+    function validAnswerUpdateEventCreate(eventId) {
+      let data = request.resource.data;
+      let jobPath = /databases/$(database)/documents/jobs/$(data.jobDocId);
+      let userPathRef = userPath(request.auth.uid);
+      return isSignedIn() &&
+        data.keys().hasOnly([
+          "eventId", "uid", "jobDocId", "jobId",
+          "deductedAmount", "unsuccessfulNumber", "createdAt"
+        ]) &&
+        data.keys().hasAll([
+          "eventId", "uid", "jobDocId", "deductedAmount",
+          "unsuccessfulNumber", "createdAt"
+        ]) &&
+        data.eventId == eventId &&
+        data.uid == request.auth.uid &&
+        data.jobDocId is string &&
+        data.deductedAmount is number &&
+        data.unsuccessfulNumber is number &&
+        exists(jobPath) &&
+        get(jobPath).data.authorUID == request.auth.uid &&
+        existsAfter(jobPath) &&
+        getAfter(jobPath).data.lastUpdateEventId == eventId &&
+        existsAfter(userPathRef) &&
+        getAfter(userPathRef).data.lastAnswerUpdateEventId == eventId;
+    }
+
     // IMAGE MANDATORY SECURITY
     function isJobImageRequired() {
       let p =
@@ -411,7 +513,9 @@ service cloud.firestore {
         isSignedIn() &&
         request.auth.uid == userId &&
         (
-          changed.hasAny(["lastArchivedJobId"]) ? (
+          changed.hasAny(["lastAnswerUpdateEventId"])
+              ? validAnswerUpdateUserUpdate(userId)
+            : changed.hasAny(["lastArchivedJobId"]) ? (
                   changed.hasOnly([
                     "submittedCount", "deletedCount",
                     "successfulAnswers", "unsuccessfulAnswers",
@@ -492,6 +596,7 @@ match /users/{userId} {
       allow create: if isAdmin() ||
         validPaidSubmissionJobCreate(jobId);
 
+      allow update: if isAdmin() || validAnswerUpdateJob(jobId);
 
       allow delete: if isAdmin() || (
         isSignedIn() &&
@@ -536,6 +641,14 @@ match /users/{userId} {
       allow read: if isAdmin();
       allow create: if isAdmin() ||
         validArchiveCreate(jobId);
+      allow update, delete: if isAdmin();
+    }
+
+    // ANSWER UPDATE EVENTS: each successful update is recorded once.
+    match /answerUpdateEvents/{eventId} {
+      allow read: if isAdmin() ||
+        (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if validAnswerUpdateEventCreate(eventId);
       allow update, delete: if isAdmin();
     }
 

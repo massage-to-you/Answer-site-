@@ -5196,6 +5196,34 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           ...(hasOverride ? { balanceOverride: Number(nextBalance.toFixed(2)) } : {}),
           updatedAt: now
         };
+        editDiagnostic.planned = {
+          jobDocumentId: String(oldId),
+          requestedNewJobId: nextId,
+          jobAuthorUID: liveJob.authorUID ?? null,
+          jobEdited: jobUpdate.edited,
+          oldEditCount: liveJob.editCount ?? 0,
+          newEditCount: jobUpdate.editCount,
+          oldJobEventId: liveJob.lastUpdateEventId ?? null,
+          newJobEventId: jobUpdate.lastUpdateEventId,
+          oldFailureTrackingId: liveJob.failureTrackingId ?? null,
+          selectedFailureId: failureId,
+          oldUnsuccessfulJobIds: ids.slice(0, Math.max(0, ids.length - 1)),
+          newUnsuccessfulJobIds: ids,
+          lastUpdatedJobId: userUpdate.lastUpdatedJobId,
+          oldUserEventId: freshUser.lastAnswerUpdateEventId ?? null,
+          newUserEventId: userUpdate.lastAnswerUpdateEventId,
+          submittedCount: submitted,
+          oldUnsuccessfulAnswers: Number(freshUser.unsuccessfulAnswers || 0),
+          newUnsuccessfulAnswers: unsuccessful,
+          newSuccessfulAnswers: successful,
+          newSuccessRate: userUpdate.successRate,
+          deduction: deduction,
+          oldBalance: raw,
+          newBalance: userUpdate.balance,
+          newBalanceOverride: userUpdate.balanceOverride ?? null,
+          changedUserFields: Object.keys(userUpdate),
+          changedJobFields: Object.keys(jobUpdate)
+        };
         transaction.update(jobRef, jobUpdate);
         transaction.update(userRef, userUpdate);
         committedJobData = { ...liveJob, ...jobUpdate };

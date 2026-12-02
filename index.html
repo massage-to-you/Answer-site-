@@ -5228,19 +5228,19 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         };
         if (!Number.isFinite(deduction) || deduction < 0) throw new Error("Invalid Admin deduction setting.");
         const submitted = Math.max(0, Number(freshUser.submittedCount || 0));
-        const unsuccessful = Math.max(0, Number(freshUser.unsuccessfulAnswers || 0)) + 1;
-        const successful = Math.max(0, submitted - unsuccessful);
-        const raw = Number(freshUser.balance !== undefined && freshUser.balance !== null && freshUser.balance !== "" ? freshUser.balance : (freshUser.balanceOverride ?? 0));
-        const nextBalance = Math.max(0, (Number.isFinite(raw) ? raw : 0) - deduction);
         const ids = Array.isArray(freshUser.unsuccessfulJobIds)
           ? [...freshUser.unsuccessfulJobIds]
           : [];
-        // Keep client failure ID selection identical to Firestore Rules:
-        // only a non-empty string tracking ID is accepted; otherwise use the job document ID.
+        // Count and deduct only once per original job, even if its owner edits it again.
         const failureId = (typeof liveJob.failureTrackingId === "string" && liveJob.failureTrackingId.length > 0)
           ? liveJob.failureTrackingId
           : String(oldId);
-        if (!ids.some(value => String(value) === failureId)) ids.push(failureId);
+        const alreadyFailed = ids.some(value => String(value) === failureId);
+        if (!alreadyFailed) ids.push(failureId);
+        const unsuccessful = Math.max(0, Number(freshUser.unsuccessfulAnswers || 0)) + (alreadyFailed ? 0 : 1);
+        const successful = Math.max(0, submitted - unsuccessful);
+        const raw = Number(freshUser.balance !== undefined && freshUser.balance !== null && freshUser.balance !== "" ? freshUser.balance : (freshUser.balanceOverride ?? 0));
+        const nextBalance = Math.max(0, (Number.isFinite(raw) ? raw : 0) - (alreadyFailed ? 0 : deduction));
         const hasOverride = freshUser.balanceOverride !== undefined && freshUser.balanceOverride !== null && freshUser.balanceOverride !== "";
         const jobUpdate = {
           id: nextId, jobId: nextId, jobName: updates.jobName, answer: updates.answer,
@@ -5388,7 +5388,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
         renderUserWallets();
         if (document.getElementById("searchInput").value.trim()) triggerSearch();
-        showToast("Job updated successfully. Unsuccessful count and balance updated.");
+        showToast("Job updated successfully.");
       } catch (err) {
         console.error("Answer update failed:", err);
         showToast("Answer update failed: " + (err?.code || err?.message || String(err)));

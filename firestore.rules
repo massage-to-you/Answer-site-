@@ -572,11 +572,17 @@ match /users/{userId} {
       resource.data.get("withdrawnTotal", 0)
   )
 
-  // Atomic job submission and reward
-  || validPaidSubmissionUserUpdate(userId)
+  // Atomic job submission and reward (fast field gate)
+  || (
+    request.resource.data.diff(resource.data)
+      .affectedKeys().hasAny(["submittedCount", "lastSubmittedJobId"]) &&
+    validPaidSubmissionUserUpdate(userId)
+  )
 
   // Archive-related statistics and balance deduction
   || (
+    request.resource.data.diff(resource.data)
+      .affectedKeys().hasAny(["lastArchivedJobId", "deletedCount"]) &&
     isSignedIn() &&
     request.auth.uid == userId &&
     request.resource.data.diff(resource.data)
@@ -616,11 +622,19 @@ match /users/{userId} {
     )
   )
 
-  // User answer update + one deduction for every edit
-  || validAnswerEditUserUpdate(userId)
+  // User answer update + one deduction for every edit (fast field gate)
+  || (
+    request.resource.data.diff(resource.data)
+      .affectedKeys().hasAny(["lastUpdatedJobId", "lastAnswerUpdateEventId"]) &&
+    validAnswerEditUserUpdate(userId)
+  )
 
-  // Deposit balance renewal
-  || validDepositRenewalUserUpdate(userId);
+  // Deposit balance renewal (fast field gate)
+  || (
+    request.resource.data.diff(resource.data)
+      .affectedKeys().hasAny(["depositBalance", "validUntil"]) &&
+    validDepositRenewalUserUpdate(userId)
+  );
 }
 
     // JOBS
@@ -631,8 +645,23 @@ match /users/{userId} {
         validPaidSubmissionJobCreate(jobId);
 
       allow update: if isAdmin() ||
-        validAnswerEditJobUpdate(jobId) ||
-        validReactionJobUpdate(jobId);
+        (
+          request.resource.data.diff(resource.data)
+            .affectedKeys().hasAny([
+              "answer", "edited", "editCount",
+              "lastUpdateEventId", "image", "imageUrl",
+              "youtubeLink", "jobName"
+            ]) &&
+          validAnswerEditJobUpdate(jobId)
+        ) ||
+        (
+          request.resource.data.diff(resource.data)
+            .affectedKeys().hasAny([
+              "likes", "dislikes", "dislikedBy",
+              "dislikeSuggestions"
+            ]) &&
+          validReactionJobUpdate(jobId)
+        );
 
       allow delete: if isAdmin() || (
         isSignedIn() &&

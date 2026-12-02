@@ -624,7 +624,7 @@ service cloud.firestore {
               ? validPaidSubmissionUserUpdate(userId)
             : changed.hasAny(["lastFailureTrackingRepairJobDocId"])
               ? validFailureTrackingRepairUserUpdate(userId)
-            : changed.hasAny(["lastUpdatedJobId"])
+            : changed.hasAny(["lastUpdatedJobId", "lastAnswerUpdateEventId"])
               ? validAnswerEditUserUpdate(userId)
             : changed.hasAny(["withdrawnTotal"])
               ? (

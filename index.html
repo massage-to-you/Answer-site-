@@ -5046,7 +5046,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const title=escapeHtml(label)+(required?" *":"");
       if(type==="textarea")return '<div class="form-group"><label for="'+id+'">'+title+'</label><textarea id="'+id+'" class="form-control answer-update-input" data-key="'+escapeHtml(key)+'" rows="4" '+max+' '+req+' >'+safe+'</textarea></div>';
       if(type==="image")return '<div class="form-group"><label>'+title+'</label><input type="file" id="answer-update-image-file" class="form-control" accept="image/*" onchange="previewAndCropImage(event)"><input type="hidden" id="answer-update-image-url" class="answer-update-input" data-key="image" value="'+safe+'"><img id="answer-update-image-preview" src="'+safe+'" style="display:'+(safe?"block":"none")+'" class="image-preview" alt="16:9 preview"><div class="form-help">Select image and apply the 16:9 crop.</div></div>';
-      const inputType=type==="url"?"url":"text";
+      if(type==="number")return '<div class="form-group"><label for="'+id+'">'+title+'</label><input id="'+id+'" type="text" inputmode="numeric" class="form-control answer-update-input" data-key="'+escapeHtml(key)+'" data-type="number" value="'+safe+'" '+max+' '+req+'></div>';
+      const inputType=(type==="url"||type==="image")?"url":"text";
       return '<div class="form-group"><label for="'+id+'">'+title+'</label><input id="'+id+'" type="'+inputType+'" class="form-control answer-update-input" data-key="'+escapeHtml(key)+'" value="'+safe+'" '+max+' '+req+'></div>';
     }
     window.openAnswerUpdateModal=async function(jobDocId){
@@ -5066,7 +5067,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       add("image","Upload Image (16:9)","image",job.imageUrl||job.image||"");
       add("youtubeLink","YouTube link (optional)","url",job.youtubeLink||"");
       const custom=job.customFields&&typeof job.customFields==="object"?job.customFields:{};
-      (Array.isArray(formBuilderConfig.fields)?formBuilderConfig.fields:[]).filter(x=>x&&x.visible!==false).forEach((f,i)=>{const label=String(f.label||("Field "+(i+1)));const type=f.type==="textarea"?"textarea":f.type==="url"?"url":"text";fields.push(buildAnswerUpdateField("custom:"+label,label,type,custom[label]||"",f.required===true,f.maxLength));});
+      (Array.isArray(formBuilderConfig.fields)?formBuilderConfig.fields:[]).filter(x=>x&&x.visible!==false).forEach((f,i)=>{const label=String(f.label||("Field "+(i+1)));const type=["textarea","url","number","image"].includes(String(f.type))?String(f.type):"text";fields.push(buildAnswerUpdateField("custom:"+label,label,type,custom[label]||"",f.required===true,f.maxLength));});
       document.getElementById("answerUpdateFields").innerHTML=fields.join("");
       const amount=Math.max(0,Number(siteSettingsCache.deductionPerFail||0));
       document.getElementById("answerUpdateDeductionInfo").textContent="প্রতিটি সফল Update-এ ১টি Unsuccessful Count যোগ হবে এবং "+fmtMoney(amount)+" BDT কাটা হবে।";
@@ -5219,7 +5220,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     window.cancelCrop = function() {
       document.getElementById("cropModal").classList.remove("open");
       if (cropperInstance) { cropperInstance.destroy(); cropperInstance = null; }
-      const fi = document.getElementById("post-img-file");
+      const fi = document.getElementById(activeCropTarget === "update" ? "answer-update-image-file" : "post-img-file");
       if (fi) fi.value = "";
     };
 

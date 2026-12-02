@@ -99,35 +99,19 @@ service cloud.firestore {
     // JOB SUBMISSION: VERIFY REWARD
     function validSubmissionBalance(old, newData, settings) {
       let reward = settings.get("rewardPerSuccess", 0);
-      let deduction = settings.get("deductionPerFail", 0);
-
       let failedIds = old.get("unsuccessfulJobIds", []);
-      let nextSubmitted = old.get("submittedCount", 0) + 1;
-
-      let failedCount =
-        failedIds.size() > nextSubmitted
-          ? nextSubmitted
-          : failedIds.size();
-      let nextSuccessful = nextSubmitted - failedCount;
-      // A null balanceOverride is not an active override.
-      // Match the client logic: only a real numeric value enables override mode.
+      let oldBalance = old.get(
+        "balance", old.get("balanceOverride", 0)
+      );
       let hasOverride =
         old.get("balanceOverride", null) is number;
-      let finalBalance = hasOverride
-        ? old.get("balanceOverride", 0) + reward
-        : (
-            nextSuccessful * reward -
-            failedCount * deduction > 0
-              ? nextSuccessful * reward -
-                failedCount * deduction
-              : 0
-          );
+      let finalBalance = oldBalance + reward;
 
       return reward is number &&
-        deduction is number &&
         reward >= 0 &&
-        deduction >= 0 &&
         failedIds is list &&
+        oldBalance is number &&
+        oldBalance >= 0 &&
         (!hasOverride ||
           old.get("balanceOverride", 0) is number) &&
         newData.balance is number &&
@@ -136,10 +120,8 @@ service cloud.firestore {
         (
           (hasOverride &&
             newData.balanceOverride is number &&
-            newData.balanceOverride >= finalBalance -
-              0.01 &&
-            newData.balanceOverride <= finalBalance +
-              0.01) ||
+            newData.balanceOverride >= finalBalance - 0.01 &&
+            newData.balanceOverride <= finalBalance + 0.01) ||
           (!hasOverride &&
             newData.get("balanceOverride", null) ==
               old.get("balanceOverride", null))

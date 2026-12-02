@@ -2903,16 +2903,16 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
     function computeUserBalance(uData) {
       if (!uData) return 0;
+      const saved = Number(uData.balance);
+      if (uData.balance !== undefined && uData.balance !== null && uData.balance !== "" && Number.isFinite(saved)) return Math.max(0, saved);
       if (uData.balanceOverride !== undefined && uData.balanceOverride !== null && uData.balanceOverride !== "") {
         const ov = Number(uData.balanceOverride);
         if (Number.isFinite(ov)) return Math.max(0, ov);
       }
       const submitted = Math.max(0, Number(uData.submittedCount || 0));
-      const fail = Math.min(submitted, Math.max(0, new Set((Array.isArray(uData.unsuccessfulJobIds) ? uData.unsuccessfulJobIds : []).map(String)).size));
+      const fail = Math.max(new Set((Array.isArray(uData.unsuccessfulJobIds) ? uData.unsuccessfulJobIds : []).map(String)).size, Math.max(0, Number(uData.unsuccessfulAnswers || 0)));
       const successful = Math.max(0, submitted - fail);
-      const reward = Number(siteSettingsCache.rewardPerSuccess || 0);
-      const deduct = Number(siteSettingsCache.deductionPerFail || 0);
-      return Math.max(0, (successful * reward) - (fail * deduct));
+      return Math.max(0, successful * Number(siteSettingsCache.rewardPerSuccess || 0) - fail * Number(siteSettingsCache.deductionPerFail || 0));
     }
 
     function renderUserWallets() {
@@ -3655,7 +3655,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         const liveJob = jobsList.find(j => String(j.failureTrackingId || j.id || "") === failureId);
         return !liveJob || liveJob.edited === true || Number(liveJob.editCount || 0) > 0;
       });
-      const unsuccessful = Math.min(submitted, Math.max(confirmedFailedIds.length, Number(uData?.unsuccessfulAnswers || 0) && !Array.isArray(uData?.unsuccessfulJobIds) ? Number(uData.unsuccessfulAnswers) : 0));
+      const unsuccessful = Math.max(confirmedFailedIds.length, Math.max(0, Number(uData?.unsuccessfulAnswers || 0)));
       const successful = Math.max(0, submitted - unsuccessful);
       const rate = submitted > 0 ? Math.round((successful / submitted) * 100) : 0;
       return { submitted, unsuccessful, successful, rate };
@@ -5077,127 +5077,66 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
     async function updateFirestoreJob(oldId, updates) {
       if (!currentUser) throw new Error("Please login again.");
-
       const currentItem = allJobsCache.find(a => String(a.id) === String(oldId));
       if (!currentItem) throw new Error("This answer could not be found. Refresh and try again.");
-
-      if (String(currentItem.authorUID || "") !== String(currentUser.uid)) {
-        throw new Error("You can only update your own submitted answers.");
-      }
-
+      if (String(currentItem.authorUID || "") !== String(currentUser.uid)) throw new Error("You can only update your own submitted answers.");
       const nextId = String(updates.id || oldId).trim();
       if (!nextId) throw new Error("Job ID is required.");
-
-      const cleanNextDocId = nextId.replace(/[\\/\\\\?#%]/g, "_");
-      // Keep the Firestore document ID stable so the update cannot create a
-      // duplicate job or bypass existing reaction records.
-      if (cleanNextDocId !== String(oldId)) {
-        throw new Error("Job ID cannot be changed while updating an answer. Keep the original Job ID.");
-      }
-
       const jobRef = doc(db, "jobs", String(oldId));
       const userRef = doc(db, "users", currentUserDocId || currentUser.uid);
       const settingsRef = doc(db, "siteSettings", "home");
       const now = new Date().toISOString();
-      let committedUserData = null;
-      let committedJobData = null;
+      const updateEventId = (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : ("edit_" + Date.now() + "_" + Math.random().toString(36).slice(2));
+      let committedUserData = null, committedJobData = null;
 
-      // Save the answer and mark its owner unsuccessful in one transaction.
-      // If either write is rejected, neither change is committed.
       await runTransaction(db, async (transaction) => {
         const jobSnap = await transaction.get(jobRef);
         const userSnap = await transaction.get(userRef);
         const settingsSnap = await transaction.get(settingsRef);
-
         if (!jobSnap.exists()) throw new Error("This job no longer exists. Refresh your answers.");
         if (!userSnap.exists()) throw new Error("User profile not found. Please login again.");
-
         const liveJob = jobSnap.data() || {};
-        if (String(liveJob.authorUID || "") !== String(currentUser.uid)) {
-          throw new Error("You can only update your own submitted answers.");
-        }
-
+        if (String(liveJob.authorUID || "") !== String(currentUser.uid)) throw new Error("You can only update your own submitted answers.");
         const freshUser = userSnap.data() || {};
         const settings = settingsSnap.exists() ? settingsSnap.data() : {};
-        const failureId = String(liveJob.failureTrackingId || oldId);
-        const existingIds = [...new Set(
-          (Array.isArray(freshUser.unsuccessfulJobIds) ? freshUser.unsuccessfulJobIds : []).map(String)
-        )];
-        const isNewFailure = !existingIds.includes(failureId);
-        const nextFailedIds = isNewFailure ? [...existingIds, failureId] : existingIds;
-
+        const deduction = Number(settings.deductionPerFail || 0);
+        if (!Number.isFinite(deduction) || deduction < 0) throw new Error("Invalid Admin deduction setting.");
         const submitted = Math.max(0, Number(freshUser.submittedCount || 0));
-        const unsuccessful = Math.min(submitted, nextFailedIds.length);
+        const unsuccessful = Math.max(0, Number(freshUser.unsuccessfulAnswers || 0)) + 1;
         const successful = Math.max(0, submitted - unsuccessful);
-        const reward = Math.max(0, Number(settings.rewardPerSuccess || 0));
-        const deduction = Math.max(0, Number(settings.deductionPerFail || 0));
-        const hasBalanceOverride =
-          freshUser.balanceOverride !== undefined &&
-          freshUser.balanceOverride !== null &&
-          freshUser.balanceOverride !== "";
-
-        // Use the latest saved wallet balance as the source of truth.
-        // This respects Admin balance changes whether or not an override exists.
-        const rawCurrentBalance =
-          freshUser.balance !== undefined &&
-          freshUser.balance !== null &&
-          freshUser.balance !== ""
-            ? Number(freshUser.balance)
-            : Number(freshUser.balanceOverride ?? 0);
-
-        const previousBalance = Number.isFinite(rawCurrentBalance)
-          ? Math.max(0, rawCurrentBalance)
-          : 0;
-
-        const nextBalance = Math.max(
-          0,
-          previousBalance - (isNewFailure ? deduction : 0)
-        );
-
-        const nextJobData = {
-          jobName: updates.jobName,
-          answer: updates.answer,
-          image: updates.image || "",
-          imageUrl: updates.image || "",
-          youtubeLink: updates.youtubeLink || "",
-          edited: true,
-          editCount: Number(liveJob.editCount || 0) + 1,
-          failureTrackingId: failureId,
-          updatedAt: now
+        const raw = Number(freshUser.balance !== undefined && freshUser.balance !== null && freshUser.balance !== "" ? freshUser.balance : (freshUser.balanceOverride ?? 0));
+        const nextBalance = Math.max(0, (Number.isFinite(raw) ? raw : 0) - deduction);
+        const ids = [...new Set((Array.isArray(freshUser.unsuccessfulJobIds) ? freshUser.unsuccessfulJobIds : []).map(String))];
+        const failureId = String(liveJob.failureTrackingId || oldId);
+        if (!ids.includes(failureId)) ids.push(failureId);
+        const hasOverride = freshUser.balanceOverride !== undefined && freshUser.balanceOverride !== null && freshUser.balanceOverride !== "";
+        const jobUpdate = {
+          id: nextId, jobId: nextId, jobName: updates.jobName, answer: updates.answer,
+          image: updates.image || "", imageUrl: updates.image || "", youtubeLink: updates.youtubeLink || "",
+          edited: true, editCount: Number(liveJob.editCount || 0) + 1,
+          failureTrackingId: failureId, lastUpdateEventId: updateEventId, updatedAt: now
         };
-
-        transaction.update(jobRef, nextJobData);
-        transaction.update(userRef, {
-          unsuccessfulJobIds: nextFailedIds,
-          lastUpdatedJobId: String(oldId),
-          unsuccessfulAnswers: unsuccessful,
+        const userUpdate = {
+          unsuccessfulJobIds: ids, lastUpdatedJobId: String(oldId),
+          lastAnswerUpdateEventId: updateEventId, unsuccessfulAnswers: unsuccessful,
           successfulAnswers: successful,
           successRate: submitted ? Number((successful / submitted * 100).toFixed(2)) : 0,
           balance: Number(nextBalance.toFixed(2)),
-          ...(hasBalanceOverride ? { balanceOverride: Number(nextBalance.toFixed(2)) } : {}),
+          ...(hasOverride ? { balanceOverride: Number(nextBalance.toFixed(2)) } : {}),
           updatedAt: now
-        });
-
-        committedUserData = {
-          ...freshUser,
-          unsuccessfulJobIds: nextFailedIds,
-          unsuccessfulAnswers: unsuccessful,
-          successfulAnswers: successful,
-          successRate: submitted ? Number((successful / submitted * 100).toFixed(2)) : 0,
-          balance: Number(nextBalance.toFixed(2)),
-          ...(hasBalanceOverride ? { balanceOverride: Number(nextBalance.toFixed(2)) } : {})
         };
-        committedJobData = { ...liveJob, ...nextJobData };
+        transaction.update(jobRef, jobUpdate);
+        transaction.update(userRef, userUpdate);
+        committedJobData = { ...liveJob, ...jobUpdate };
+        committedUserData = { ...freshUser, ...userUpdate };
       });
-
       currentUserData = { ...currentUserData, ...committedUserData };
-      allJobsCache = allJobsCache.map(item =>
-        String(item.id) === String(oldId) ? { ...item, ...committedJobData } : item
-      );
+      allJobsCache = allJobsCache.map(item => String(item.id) === String(oldId) ? { ...item, ...committedJobData } : item);
       renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
       renderUserWallets();
-      showToast("Answer updated successfully. Unsuccessful count and balance deduction applied.");
+      showToast("Answer updated. Unsuccessful count increased and balance deducted.");
     }
+    window.updateFirestoreJob = updateFirestoreJob;
 
     window.saveEditedAnswer = async function(event) {
       event.preventDefault();

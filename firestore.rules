@@ -401,40 +401,52 @@ service cloud.firestore {
     // MY ANSWER EDIT: validate the user's paired profile/statistics update.
     function validAnswerEditUserUpdate(userId) {
       let jobId = request.resource.data.lastUpdatedJobId;
-      let jPath = /databases/$(database)/documents/jobs/$(jobId);
-      let job = getAfter(jPath).data;
-      let settings = exists(settingsPath())
-        ? get(settingsPath()).data
-        : {};
-      let deduction = settings.get("deductionPerFail", 0);
-      let rawBalance = resource.data.get("balance", null);
-      let rawOverride = resource.data.get("balanceOverride", null);
-      let oldBalance = rawBalance is number
-        ? rawBalance
-        : (rawOverride is number ? rawOverride : 0);
+      let job = getAfter(
+        /databases/$(database)/documents/jobs/$(jobId)
+      ).data;
+      let deduction = exists(settingsPath())
+        ? get(settingsPath()).data.get("deductionPerFail", 0)
+        : 0;
+      let oldBalance =
+        resource.data.get("balance", null) is number
+          ? resource.data.get("balance", 0)
+          : (resource.data.get("balanceOverride", null) is number
+              ? resource.data.get("balanceOverride", 0)
+              : 0);
       let oldIds = resource.data.get("unsuccessfulJobIds", []);
       let failureId =
         job.get("failureTrackingId", "") is string &&
         job.get("failureTrackingId", "") != ""
           ? job.get("failureTrackingId", "")
           : jobId;
-      let alreadyFailed = oldIds is list && oldIds.hasAny([failureId]);
-      let oldUnsuccessful = resource.data.get("unsuccessfulAnswers", 0);
-      let unsuccessful = (oldUnsuccessful is number ? oldUnsuccessful : 0) + (alreadyFailed ? 0 : 1);
-      let submittedRaw = resource.data.get("submittedCount", 0);
-      let submitted = submittedRaw is number ? submittedRaw : 0;
-      let expectedBalance = alreadyFailed ? oldBalance : (oldBalance > deduction ? oldBalance - deduction : 0);
+      let alreadyFailed =
+        oldIds is list && oldIds.hasAny([failureId]);
+      let unsuccessful =
+        (resource.data.get("unsuccessfulAnswers", 0) is number
+          ? resource.data.get("unsuccessfulAnswers", 0) : 0) +
+        (alreadyFailed ? 0 : 1);
+      let submitted =
+        resource.data.get("submittedCount", 0) is number
+          ? resource.data.get("submittedCount", 0) : 0;
+      let expectedBalance = alreadyFailed
+        ? oldBalance
+        : (oldBalance > deduction ? oldBalance - deduction : 0);
 
       return isSignedIn() &&
         request.auth.uid == userId &&
         jobId is string &&
         jobId.size() > 0 &&
-        existsAfter(jPath) &&
+        existsAfter(
+          /databases/$(database)/documents/jobs/$(jobId)
+        ) &&
         job.authorUID == request.auth.uid &&
         job.edited == true &&
         job.lastUpdateEventId is string &&
         job.lastUpdateEventId.size() > 0 &&
-        job.editCount == get(jPath).data.get("editCount", 0) + 1 &&
+        job.editCount ==
+          get(
+            /databases/$(database)/documents/jobs/$(jobId)
+          ).data.get("editCount", 0) + 1 &&
         request.resource.data.lastAnswerUpdateEventId ==
           job.lastUpdateEventId &&
         request.resource.data.diff(resource.data)
@@ -467,17 +479,19 @@ service cloud.firestore {
         request.resource.data.balance >= expectedBalance - 0.01 &&
         request.resource.data.balance <= expectedBalance + 0.01 &&
         request.resource.data.unsuccessfulJobIds is list &&
-        request.resource.data.unsuccessfulJobIds.size() == oldIds.size() + (alreadyFailed ? 0 : 1) &&
+        request.resource.data.unsuccessfulJobIds.size() ==
+          oldIds.size() + (alreadyFailed ? 0 : 1) &&
         request.resource.data.unsuccessfulJobIds.hasAll(oldIds) &&
         request.resource.data.unsuccessfulJobIds.hasAny([failureId]) &&
         (
-          rawOverride is number
+          resource.data.get("balanceOverride", null) is number
           ? (
               request.resource.data.balanceOverride is number &&
               request.resource.data.balanceOverride >= expectedBalance - 0.01 &&
               request.resource.data.balanceOverride <= expectedBalance + 0.01
             )
-          : request.resource.data.get("balanceOverride", null) == rawOverride
+          : request.resource.data.get("balanceOverride", null) ==
+              resource.data.get("balanceOverride", null)
         );
     }
 

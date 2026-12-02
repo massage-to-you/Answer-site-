@@ -411,7 +411,7 @@ service cloud.firestore {
         isSignedIn() &&
         request.auth.uid == userId &&
         (
-              ? (
+          changed.hasAny(["lastArchivedJobId"]) ? (
                   changed.hasOnly([
                     "submittedCount", "deletedCount",
                     "successfulAnswers", "unsuccessfulAnswers",

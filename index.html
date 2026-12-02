@@ -5196,7 +5196,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     };
 
     let cropperInstance = null;
+    let activeCropTarget = "post";
     window.previewAndCropImage = function(event) {
+      activeCropTarget = event?.target?.id === "answer-update-image-file" ? "update" : "post";
+      const cropModal=document.getElementById("cropModal");
+      if(cropModal) cropModal.style.zIndex=activeCropTarget==="update"?"100001":"10000";
       const file = event.target.files?.[0];
       if (!file) return;
       const reader = new FileReader();
@@ -5242,10 +5246,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         }
       }
       if (dataUrl) {
-        document.getElementById("post-img-url").value = dataUrl;
-        const prev = document.getElementById("post-img-preview");
-        prev.src = dataUrl;
-        prev.style.display = "block";
+        const target = document.getElementById(activeCropTarget === "update" ? "answer-update-image-url" : "post-img-url");
+        const prev = document.getElementById(activeCropTarget === "update" ? "answer-update-image-preview" : "post-img-preview");
+        if (target) target.value = dataUrl;
+        if (prev) { prev.src = dataUrl; prev.style.display = "block"; }
       }
       document.getElementById("cropModal").classList.remove("open");
       if (cropperInstance) { cropperInstance.destroy(); cropperInstance = null; }

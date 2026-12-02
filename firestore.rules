@@ -549,37 +549,82 @@ service cloud.firestore {
 
     // Route user updates through exactly one validation branch.
     // This avoids evaluating every expensive branch for each profile write.
+    // Verify the paired profile update after a job is permanently auto-archived.
+    function validAutoArchiveUserUpdate(userId) {
+      let archiveId = request.resource.data.lastArchivedJobId;
+      let aPath = archivePath(archiveId);
+      let archived = existsAfter(aPath) ? getAfter(aPath).data : {};
+      let settings = exists(settingsPath()) ? get(settingsPath()).data : {};
+      let deduction = settings.get("deductionPerFail", 0);
+      let oldIds = resource.data.get("unsuccessfulJobIds", []);
+      let newIds = request.resource.data.get("unsuccessfulJobIds", []);
+      let failureId =
+        archived.get("failureTrackingId", "") is string &&
+        archived.get("failureTrackingId", "") != ""
+          ? archived.get("failureTrackingId", "")
+          : archiveId;
+      let submitted = resource.data.get("submittedCount", 0);
+      let nextUnsuccessful = resource.data.get("unsuccessfulAnswers", 0) + 1;
+      let nextSuccessful =
+        submitted > nextUnsuccessful ? submitted - nextUnsuccessful : 0;
+      let oldBalance = resource.data.get(
+        "balance", resource.data.get("balanceOverride", 0)
+      );
+      let expectedBalance =
+        oldBalance > deduction ? oldBalance - deduction : 0;
+
+      return isSignedIn() &&
+        request.auth.uid == userId &&
+        archiveId is string &&
+        archiveId.size() > 0 &&
+        existsAfter(aPath) &&
+        archived.authorUID == request.auth.uid &&
+        archived.dislikes == 3 &&
+        archived.get("archiveStatus", "") == "archived" &&
+        oldIds is list &&
+        newIds is list &&
+        newIds.size() == oldIds.size() + 1 &&
+        newIds.hasAll(oldIds) &&
+        newIds.hasAny([failureId]) &&
+        submitted is number &&
+        nextUnsuccessful is number &&
+        request.resource.data.unsuccessfulAnswers == nextUnsuccessful &&
+        request.resource.data.successfulAnswers == nextSuccessful &&
+        request.resource.data.successRate is number &&
+        request.resource.data.successRate >=
+          (submitted > 0 ? nextSuccessful / submitted * 100 - 0.01 : 0) &&
+        request.resource.data.successRate <=
+          (submitted > 0 ? nextSuccessful / submitted * 100 + 0.01 : 0) &&
+        deduction is number &&
+        deduction >= 0 &&
+        oldBalance is number &&
+        request.resource.data.balance is number &&
+        request.resource.data.balance >= expectedBalance - 0.01 &&
+        request.resource.data.balance <= expectedBalance + 0.01 &&
+        (
+          resource.data.get("balanceOverride", null) is number
+          ? request.resource.data.get("balanceOverride", null) is number &&
+            request.resource.data.balanceOverride >= expectedBalance - 0.01 &&
+            request.resource.data.balanceOverride <= expectedBalance + 0.01
+          : request.resource.data.get("balanceOverride", null) ==
+              resource.data.get("balanceOverride", null)
+        ) &&
+        request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly([
+            "unsuccessfulAnswers", "unsuccessfulJobIds",
+            "successfulAnswers", "successRate", "balance",
+            "balanceOverride", "updatedAt", "lastArchivedJobId"
+          ]);
+    }
+
     function validUserUpdate(userId) {
       let changed = request.resource.data.diff(resource.data).affectedKeys();
       return isAdmin() || (
         isSignedIn() &&
         request.auth.uid == userId &&
         (
-          changed.hasAny(["lastArchivedJobId"]) ? (
-                  changed.hasOnly([
-                    "submittedCount", "deletedCount",
-                    "successfulAnswers", "unsuccessfulAnswers",
-                    "unsuccessfulJobIds", "successRate",
-                    "lastArchivedJobId", "balance",
-                    "balanceOverride", "updatedAt"
-                  ]) &&
-                  request.resource.data.get("unsuccessfulAnswers", 0) >=
-                    resource.data.get("unsuccessfulAnswers", 0) &&
-                  request.resource.data.lastArchivedJobId is string &&
-                  existsAfter(archivePath(request.resource.data.lastArchivedJobId)) &&
-                  getAfter(archivePath(request.resource.data.lastArchivedJobId)).data.authorUID == userId &&
-                  getAfter(archivePath(request.resource.data.lastArchivedJobId)).data.dislikes == 3 &&
-                  request.resource.data.balance is number &&
-                  request.resource.data.balance >= 0 &&
-                  request.resource.data.balance <= resource.data.get("balance", 0) &&
-                  (
-                    !request.resource.data.keys().hasAny(["balanceOverride"]) ||
-                    (
-                      request.resource.data.balanceOverride is number &&
-                      request.resource.data.balanceOverride == request.resource.data.balance
-                    )
-                  )
-                )
+          changed.hasAny(["lastArchivedJobId"])
+              ? validAutoArchiveUserUpdate(userId)
             : changed.hasAny(["lastSubmittedJobId"])
               ? validPaidSubmissionUserUpdate(userId)
             : changed.hasAny(["lastFailureTrackingRepairJobDocId"])

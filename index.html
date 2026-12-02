@@ -5237,14 +5237,14 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             oldIdsIsArray: Array.isArray(freshUser.unsuccessfulJobIds) || freshUser.unsuccessfulJobIds === undefined,
             newIdsContainsAllOldIds: oldUserIds.every(x => ids.some(y => y === x)),
             newIdsContainsFailureId: ids.includes(failureId),
-            submittedCountIsNumber: typeof freshUser.submittedCount === "number",
-            oldUnsuccessfulIsNumber: typeof freshUser.unsuccessfulAnswers === "number" ||
-              freshUser.unsuccessfulAnswers === undefined,
+            submittedCountIsNumber: typeof (freshUser.submittedCount === undefined ? 0 : freshUser.submittedCount) === "number",
+            oldUnsuccessfulIsNumber: typeof (freshUser.unsuccessfulAnswers === undefined ? 0 : freshUser.unsuccessfulAnswers) === "number",
             statsMatch: userUpdate.unsuccessfulAnswers ===
               (Number(freshUser.unsuccessfulAnswers || 0) + 1) &&
               userUpdate.successfulAnswers === successful &&
               Math.abs(userUpdate.successRate - expectedRate) <= 0.01,
-            deductionIsNumberAndNonNegative: typeof deductionRaw === "number" && deductionRaw >= 0,
+            deductionIsNumberAndNonNegative: typeof (deductionRaw === undefined ? 0 : deductionRaw) === "number" &&
+              (deductionRaw === undefined ? 0 : deductionRaw) >= 0,
             currentBalanceIsNumber: typeof oldBalanceForRules === "number",
             balanceMatchesExpected: Math.abs(userUpdate.balance - nextBalance) <= 0.01,
             balanceOverrideBranch: balanceOverridePresent

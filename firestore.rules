@@ -489,6 +489,40 @@ service cloud.firestore {
         );
     }
 
+    // Restore one missing failure ID from an already-updated job owned by the user.
+    function validFailureTrackingRepairUserUpdate(userId) {
+      let jobDocId = request.resource.data.lastFailureTrackingRepairJobDocId;
+      let jPath = /databases/$(database)/documents/jobs/$(jobDocId);
+      let job = get(jPath).data;
+      let failureId =
+        job.get("failureTrackingId", "") is string &&
+        job.get("failureTrackingId", "") != ""
+          ? job.get("failureTrackingId", "")
+          : jobDocId;
+
+      return isSignedIn() &&
+        request.auth.uid == userId &&
+        jobDocId is string &&
+        jobDocId.size() > 0 &&
+        exists(jPath) &&
+        job.authorUID == request.auth.uid &&
+        (job.get("edited", false) == true ||
+          job.get("editCount", 0) > 0) &&
+        resource.data.get("unsuccessfulJobIds", []) is list &&
+        request.resource.data.unsuccessfulJobIds is list &&
+        request.resource.data.unsuccessfulJobIds.size() ==
+          resource.data.get("unsuccessfulJobIds", []).size() + 1 &&
+        request.resource.data.unsuccessfulJobIds.hasAll(
+          resource.data.get("unsuccessfulJobIds", [])
+        ) &&
+        request.resource.data.unsuccessfulJobIds.hasAny([failureId]) &&
+        request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly([
+            "unsuccessfulJobIds",
+            "lastFailureTrackingRepairJobDocId"
+          ]);
+    }
+
     // MY ANSWER EDIT: permit only the owner's paired, validated answer edit.
     function validAnswerEditJobUpdate(jobId) {
       let uPath = userPath(request.auth.uid);
@@ -548,6 +582,8 @@ service cloud.firestore {
                 )
             : changed.hasAny(["lastSubmittedJobId"])
               ? validPaidSubmissionUserUpdate(userId)
+            : changed.hasAny(["lastFailureTrackingRepairJobDocId"])
+              ? validFailureTrackingRepairUserUpdate(userId)
             : changed.hasAny(["lastUpdatedJobId"])
               ? validAnswerEditUserUpdate(userId)
             : changed.hasAny(["withdrawnTotal"])

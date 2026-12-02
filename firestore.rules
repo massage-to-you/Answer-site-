@@ -183,26 +183,29 @@ service cloud.firestore {
         getAfter(jPath).data.get("dislikes", 0) == 0;
     }
 
-    // ANSWER UPDATE: EACH EDIT IS A NEW UNSUCCESSFUL EVENT
-    function answerEditExpectedBalance(old, settings) {
-      let deduction = settings.get("deductionPerFail", 0);
-      let currentBalance = old.get("balance",
-        old.get("balanceOverride", 0));
-      let result = currentBalance - deduction;
-      return result > 0 ? result : 0;
-    }
+    // ANSWER UPDATE: mirrors index.html updateFirestoreJob()
+    // Every successful edit creates one new unsuccessful event and one deduction.
+    // unsuccessfulJobIds stores unique failure IDs; it is not the per-edit counter.
 
     function validAnswerEditStats(old, n) {
       let submitted = old.get("submittedCount", 0);
-      let nextUnsuccessful = old.get("unsuccessfulAnswers", 0) + 1;
-      let expectedSuccessful = submitted > nextUnsuccessful
-        ? submitted - nextUnsuccessful : 0;
+      let previousUnsuccessful = old.get("unsuccessfulAnswers", 0);
+      let nextUnsuccessful = previousUnsuccessful + 1;
+      let expectedSuccessful =
+        submitted > nextUnsuccessful
+          ? submitted - nextUnsuccessful
+          : 0;
       let expectedRate = submitted > 0
-        ? expectedSuccessful / submitted * 100 : 0;
+        ? expectedSuccessful / submitted * 100
+        : 0;
 
       return submitted is number &&
-        old.get("unsuccessfulAnswers", 0) is number &&
+        submitted >= 0 &&
+        previousUnsuccessful is number &&
+        previousUnsuccessful >= 0 &&
+        n.unsuccessfulAnswers is number &&
         n.unsuccessfulAnswers == nextUnsuccessful &&
+        n.successfulAnswers is number &&
         n.successfulAnswers == expectedSuccessful &&
         n.successRate is number &&
         n.successRate >= expectedRate - 0.01 &&
@@ -210,45 +213,58 @@ service cloud.firestore {
     }
 
     function validAnswerEditBalance(old, n, settings) {
-      let deduction = settings.get("deductionPerFail", 0);
-      let currentBalance = old.get("balance",
-        old.get("balanceOverride", 0));
+      let rawDeduction = settings.get("deductionPerFail", 0);
+      let deduction = rawDeduction is number
+        ? rawDeduction
+        : ((rawDeduction == null || rawDeduction == "") ? 0 : -1);
+      let rawBalance = old.get("balance", null);
+      let currentBalance = rawBalance is number
+        ? rawBalance
+        : ((rawBalance == null || rawBalance == "")
+            ? old.get("balanceOverride", 0)
+            : -1);
       let result = currentBalance - deduction;
       let expectedBalance = result > 0 ? result : 0;
+      let hasOverride =
+        old.keys().hasAny(["balanceOverride"]) &&
+        old.get("balanceOverride", "") != "";
 
       return deduction is number &&
         deduction >= 0 &&
         currentBalance is number &&
+        currentBalance >= 0 &&
         n.balance is number &&
         n.balance >= expectedBalance - 0.01 &&
         n.balance <= expectedBalance + 0.01 &&
         (
-          (old.keys().hasAny(["balanceOverride"]) &&
-            old.get("balanceOverride", "") != "" &&
+          (hasOverride &&
             old.get("balanceOverride") is number &&
             n.balanceOverride is number &&
             n.balanceOverride >= expectedBalance - 0.01 &&
             n.balanceOverride <= expectedBalance + 0.01)
           ||
-          ((!old.keys().hasAny(["balanceOverride"]) ||
-            old.get("balanceOverride", "") == "") &&
+          (!hasOverride &&
             n.get("balanceOverride", null) ==
               old.get("balanceOverride", null))
         );
     }
 
     function validAnswerEditJobLink(jobId, eventId, oldIds, newIds) {
-      let p = /databases/$(database)/documents/jobs/$(jobId);
+      let p =
+        /databases/$(database)/documents/jobs/$(jobId);
       let before = get(p).data;
       let after = getAfter(p).data;
       let rawFailureId = after.get("failureTrackingId", "");
-      let failureId = rawFailureId is string && rawFailureId.size() > 0
-        ? rawFailureId : jobId;
+      let failureId =
+        rawFailureId is string && rawFailureId.size() > 0
+          ? rawFailureId
+          : jobId;
 
       return before.authorUID == request.auth.uid &&
         after.authorUID == request.auth.uid &&
         after.edited == true &&
-        after.get("editCount", 0) == before.get("editCount", 0) + 1 &&
+        after.get("editCount", 0) ==
+          before.get("editCount", 0) + 1 &&
         after.get("lastUpdateEventId", "") == eventId &&
         newIds.hasAll(oldIds) &&
         newIds.hasAny([failureId]) &&
@@ -259,8 +275,11 @@ service cloud.firestore {
       let old = resource.data;
       let n = request.resource.data;
       let jobId = n.get("lastUpdatedJobId", "");
-      let settings = exists(settingsPath()) ? get(settingsPath()).data : {};
       let eventId = n.get("lastAnswerUpdateEventId", "");
+      let settingsExists = exists(settingsPath());
+      let settings = settingsExists
+        ? get(settingsPath()).data
+        : {};
       let oldIds = old.get("unsuccessfulJobIds", []);
       let newIds = n.get("unsuccessfulJobIds", []);
 
@@ -269,35 +288,70 @@ service cloud.firestore {
         jobId is string && jobId.size() > 0 &&
         eventId is string && eventId.size() > 0 &&
         eventId != old.get("lastAnswerUpdateEventId", "") &&
-        oldIds is list && newIds is list &&
+        oldIds is list &&
+        newIds is list &&
         validAnswerEditJobLink(jobId, eventId, oldIds, newIds) &&
         n.diff(old).affectedKeys().hasOnly([
-          "unsuccessfulJobIds", "lastUpdatedJobId",
-          "lastAnswerUpdateEventId", "unsuccessfulAnswers",
-          "successfulAnswers", "successRate", "balance",
-          "balanceOverride", "updatedAt"
+          "unsuccessfulJobIds",
+          "lastUpdatedJobId",
+          "lastAnswerUpdateEventId",
+          "unsuccessfulAnswers",
+          "successfulAnswers",
+          "successRate",
+          "balance",
+          "balanceOverride",
+          "updatedAt"
         ]) &&
         n.lastUpdatedJobId == jobId &&
+        n.updatedAt is string &&
+        n.unsuccessfulJobIds is list &&
         validAnswerEditStats(old, n) &&
         validAnswerEditBalance(old, n, settings);
     }
 
     function validAnswerEditJobUpdate(jobId) {
+      let userAfterPath = userPath(request.auth.uid);
+      let userAfter = getAfter(userAfterPath).data;
+      let eventId =
+        request.resource.data.get("lastUpdateEventId", "");
+
       return isSignedIn() &&
         resource.data.authorUID == request.auth.uid &&
         request.resource.data.authorUID == request.auth.uid &&
         request.resource.data.edited == true &&
+        resource.data.get("editCount", 0) is number &&
         request.resource.data.get("editCount", 0) ==
           resource.data.get("editCount", 0) + 1 &&
-        request.resource.data.get("lastUpdateEventId", "") is string &&
-        request.resource.data.get("lastUpdateEventId", "") !=
-          resource.data.get("lastUpdateEventId", "") &&
+        eventId is string &&
+        eventId.size() > 0 &&
+        eventId != resource.data.get("lastUpdateEventId", "") &&
+        request.resource.data.get("id", null) is string &&
+        request.resource.data.get("jobId", null) is string &&
+        request.resource.data.get("jobName", null) is string &&
+        request.resource.data.get("answer", null) is string &&
+        request.resource.data.get("image", null) is string &&
+        request.resource.data.get("imageUrl", null) is string &&
+        request.resource.data.get("youtubeLink", null) is string &&
+        request.resource.data.get("failureTrackingId", null) is string &&
+        request.resource.data.get("updatedAt", null) is string &&
         request.resource.data.diff(resource.data)
           .affectedKeys().hasOnly([
-            "id", "jobId", "jobName", "answer", "image",
-            "imageUrl", "youtubeLink", "edited", "editCount",
-            "failureTrackingId", "lastUpdateEventId", "updatedAt"
-          ]);
+            "id",
+            "jobId",
+            "jobName",
+            "answer",
+            "image",
+            "imageUrl",
+            "youtubeLink",
+            "edited",
+            "editCount",
+            "failureTrackingId",
+            "lastUpdateEventId",
+            "updatedAt"
+          ]) &&
+        existsAfter(userAfterPath) &&
+        userAfter.get("lastUpdatedJobId", "") == jobId &&
+        userAfter.get("lastAnswerUpdateEventId", "") == eventId;
     }
 
     // AUTO DEPOSIT RENEWAL: VERIFY USER UPDATE

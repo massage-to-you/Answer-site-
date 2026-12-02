@@ -416,7 +416,6 @@ service cloud.firestore {
       let oldBalance = resource.data.get(
         "balance", resource.data.get("balanceOverride", 0)
       );
-      let submitted = resource.data.get("submittedCount", 0);
       let oldIds = resource.data.get("unsuccessfulJobIds", []);
       let failureId =
         job.get("failureTrackingId", "") is string &&
@@ -446,28 +445,28 @@ service cloud.firestore {
             "successfulAnswers", "successRate", "balance",
             "balanceOverride", "updatedAt"
           ]) &&
-        submitted is number &&
+        resource.data.get("submittedCount", 0) is number &&
         unsuccessful is number &&
         request.resource.data.unsuccessfulAnswers == unsuccessful &&
         request.resource.data.successfulAnswers ==
           (submitted > unsuccessful ? submitted - unsuccessful : 0) &&
         request.resource.data.successRate is number &&
         request.resource.data.successRate >=
-          (submitted > 0
-            ? ((submitted - unsuccessful > 0
-                ? submitted - unsuccessful : 0) / submitted * 100) - 0.01
+          (resource.data.get("submittedCount", 0) > 0
+            ? ((resource.data.get("submittedCount", 0) - unsuccessful > 0
+                ? resource.data.get("submittedCount", 0) - unsuccessful : 0) / resource.data.get("submittedCount", 0) * 100) - 0.01
             : 0) &&
         request.resource.data.successRate <=
-          (submitted > 0
-            ? ((submitted - unsuccessful > 0
-                ? submitted - unsuccessful : 0) / submitted * 100) + 0.01
+          (resource.data.get("submittedCount", 0) > 0
+            ? ((resource.data.get("submittedCount", 0) - unsuccessful > 0
+                ? resource.data.get("submittedCount", 0) - unsuccessful : 0) / resource.data.get("submittedCount", 0) * 100) + 0.01
             : 0) &&
         deduction is number &&
         deduction >= 0 &&
         oldBalance is number &&
         request.resource.data.balance is number &&
-        request.resource.data.balance >= expectedBalance - 0.01 &&
-        request.resource.data.balance <= expectedBalance + 0.01 &&
+        request.resource.data.balance >= (oldBalance > deduction ? oldBalance - deduction : 0) - 0.01 &&
+        request.resource.data.balance <= (oldBalance > deduction ? oldBalance - deduction : 0) + 0.01 &&
         oldIds is list &&
         request.resource.data.unsuccessfulJobIds is list &&
         request.resource.data.unsuccessfulJobIds.size() == oldIds.size() + (alreadyFailed ? 0 : 1) &&
@@ -554,8 +553,7 @@ service cloud.firestore {
       let archiveId = request.resource.data.lastArchivedJobId;
       let aPath = archivePath(archiveId);
       let archived = existsAfter(aPath) ? getAfter(aPath).data : {};
-      let settings = exists(settingsPath()) ? get(settingsPath()).data : {};
-      let deduction = settings.get("deductionPerFail", 0);
+      let deduction = exists(settingsPath()) ? get(settingsPath()).data.get("deductionPerFail", 0) : 0;
       let oldIds = resource.data.get("unsuccessfulJobIds", []);
       let newIds = request.resource.data.get("unsuccessfulJobIds", []);
       let failureId =
@@ -563,16 +561,13 @@ service cloud.firestore {
         archived.get("failureTrackingId", "") != ""
           ? archived.get("failureTrackingId", "")
           : archiveId;
-      let submitted = resource.data.get("submittedCount", 0);
       let nextUnsuccessful = resource.data.get("unsuccessfulAnswers", 0) + 1;
       let nextSuccessful =
-        submitted > nextUnsuccessful ? submitted - nextUnsuccessful : 0;
+        resource.data.get("submittedCount", 0) > nextUnsuccessful
+          ? resource.data.get("submittedCount", 0) - nextUnsuccessful : 0;
       let oldBalance = resource.data.get(
         "balance", resource.data.get("balanceOverride", 0)
       );
-      let expectedBalance =
-        oldBalance > deduction ? oldBalance - deduction : 0;
-
       return isSignedIn() &&
         request.auth.uid == userId &&
         archiveId is string &&
@@ -586,15 +581,15 @@ service cloud.firestore {
         newIds.size() == oldIds.size() + 1 &&
         newIds.hasAll(oldIds) &&
         newIds.hasAny([failureId]) &&
-        submitted is number &&
+        resource.data.get("submittedCount", 0) is number &&
         nextUnsuccessful is number &&
         request.resource.data.unsuccessfulAnswers == nextUnsuccessful &&
         request.resource.data.successfulAnswers == nextSuccessful &&
         request.resource.data.successRate is number &&
         request.resource.data.successRate >=
-          (submitted > 0 ? nextSuccessful / submitted * 100 - 0.01 : 0) &&
+          (resource.data.get("submittedCount", 0) > 0 ? nextSuccessful / resource.data.get("submittedCount", 0) * 100 - 0.01 : 0) &&
         request.resource.data.successRate <=
-          (submitted > 0 ? nextSuccessful / submitted * 100 + 0.01 : 0) &&
+          (resource.data.get("submittedCount", 0) > 0 ? nextSuccessful / resource.data.get("submittedCount", 0) * 100 + 0.01 : 0) &&
         deduction is number &&
         deduction >= 0 &&
         oldBalance is number &&

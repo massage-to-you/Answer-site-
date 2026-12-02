@@ -109,9 +109,10 @@ service cloud.firestore {
           ? nextSubmitted
           : failedIds.size();
       let nextSuccessful = nextSubmitted - failedCount;
+      // A null balanceOverride is not an active override.
+      // Match the client logic: only a real numeric value enables override mode.
       let hasOverride =
-        old.keys().hasAny(["balanceOverride"]) &&
-        old.get("balanceOverride", "") != "";
+        old.get("balanceOverride", null) is number;
       let finalBalance = hasOverride
         ? old.get("balanceOverride", 0) + reward
         : (

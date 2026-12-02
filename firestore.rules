@@ -205,7 +205,8 @@ service cloud.firestore {
       let nextUnsuccessful = old.get("unsuccessfulAnswers", 0) + 1;
 
       return isSignedIn() &&
-        request.auth.uid == userId &&
+        (request.auth.uid == userId ||
+          old.get("uid", "") == request.auth.uid) &&
         jobId is string && jobId.size() > 0 &&
         eventId is string && eventId.size() > 0 &&
         eventId != old.get("lastAnswerUpdateEventId", "") &&
@@ -265,8 +266,6 @@ service cloud.firestore {
     }
 
     function validAnswerEditJobUpdate(jobId) {
-      let uPath = userPath(request.auth.uid);
-      let u = getAfter(uPath).data;
       return isSignedIn() &&
         resource.data.authorUID == request.auth.uid &&
         request.resource.data.authorUID == request.auth.uid &&
@@ -276,12 +275,6 @@ service cloud.firestore {
         request.resource.data.get("lastUpdateEventId", "") is string &&
         request.resource.data.get("lastUpdateEventId", "") !=
           resource.data.get("lastUpdateEventId", "") &&
-        existsAfter(uPath) &&
-        u.get("lastUpdatedJobId", "") == jobId &&
-        u.get("lastAnswerUpdateEventId", "") ==
-          request.resource.data.get("lastUpdateEventId", "") &&
-        u.get("unsuccessfulAnswers", 0) ==
-          get(uPath).data.get("unsuccessfulAnswers", 0) + 1 &&
         request.resource.data.diff(resource.data)
           .affectedKeys().hasOnly([
             "id", "jobId", "jobName", "answer", "image",

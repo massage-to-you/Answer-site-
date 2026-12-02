@@ -5267,8 +5267,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             newIdsContainsFailureId: ids.includes(failureId),
             submittedCountIsNumber: typeof (freshUser.submittedCount === undefined ? 0 : freshUser.submittedCount) === "number",
             oldUnsuccessfulIsNumber: typeof (freshUser.unsuccessfulAnswers === undefined ? 0 : freshUser.unsuccessfulAnswers) === "number",
+            failureIdAlreadyTracked: oldUserIds.some(value => String(value) === failureId) === alreadyFailed,
+            expectedUnsuccessfulMatches: userUpdate.unsuccessfulAnswers ===
+              (Number(freshUser.unsuccessfulAnswers || 0) + (alreadyFailed ? 0 : 1)),
             statsMatch: userUpdate.unsuccessfulAnswers ===
-              (Number(freshUser.unsuccessfulAnswers || 0) + 1) &&
+              (Number(freshUser.unsuccessfulAnswers || 0) + (alreadyFailed ? 0 : 1)) &&
               userUpdate.successfulAnswers === successful &&
               Math.abs(userUpdate.successRate - expectedRate) <= 0.01,
             deductionIsNumberAndNonNegative: typeof (deductionRaw === undefined ? 0 : deductionRaw) === "number" &&

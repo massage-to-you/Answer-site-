@@ -5324,7 +5324,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (!didUpdate) return false;
       } catch (error) {
         console.error("Answer edit diagnostic:", editDiagnostic, error);
-        throw new Error((error?.code ? error.code + " - " : "") + (error?.message || String(error)) + " | Diagnostic: " + JSON.stringify(editDiagnostic));
+        throw new Error((error?.code ? error.code + " - " : "") + (error?.message || String(error)));
       }
       currentUserData = { ...currentUserData, ...committedUserData };
       allJobsCache = allJobsCache.map(item => String(item.docId || item.id) === String(oldId) ? { ...item, ...committedJobData, id: String(oldId), docId: String(oldId) } : item);

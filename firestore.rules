@@ -239,20 +239,17 @@ service cloud.firestore {
 
     function validAnswerEditJobLink(jobId, eventId, oldIds, newIds) {
       let p = /databases/$(database)/documents/jobs/$(jobId);
-      let rawFailureId = existsAfter(p)
-        ? getAfter(p).data.get("failureTrackingId", "")
-        : "";
-      let failureId = rawFailureId is string &&
-        rawFailureId.size() > 0 ? rawFailureId : jobId;
+      let before = get(p).data;
+      let after = getAfter(p).data;
+      let rawFailureId = after.get("failureTrackingId", "");
+      let failureId = rawFailureId is string && rawFailureId.size() > 0
+        ? rawFailureId : jobId;
 
-      return exists(p) && existsAfter(p) &&
-        get(p).data.authorUID == request.auth.uid &&
-        getAfter(p).data.authorUID == request.auth.uid &&
-        getAfter(p).data.edited == true &&
-        getAfter(p).data.get("editCount", 0) ==
-          get(p).data.get("editCount", 0) + 1 &&
-        getAfter(p).data.get("lastUpdateEventId", "") == eventId &&
-        failureId is string && failureId.size() > 0 &&
+      return before.authorUID == request.auth.uid &&
+        after.authorUID == request.auth.uid &&
+        after.edited == true &&
+        after.get("editCount", 0) == before.get("editCount", 0) + 1 &&
+        after.get("lastUpdateEventId", "") == eventId &&
         newIds.hasAll(oldIds) &&
         newIds.hasAny([failureId]) &&
         newIds.size() >= oldIds.size();

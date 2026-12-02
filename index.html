@@ -5196,6 +5196,70 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           ...(hasOverride ? { balanceOverride: Number(nextBalance.toFixed(2)) } : {}),
           updatedAt: now
         };
+        // Client-side mirror of the current Rules predicates. This is diagnostic only;
+        // Firestore remains the authority and this does not bypass or weaken Rules.
+        const oldUserIds = Array.isArray(freshUser.unsuccessfulJobIds) ? freshUser.unsuccessfulJobIds : [];
+        const oldEditCount = Number(liveJob.editCount || 0);
+        const oldJobEvent = liveJob.lastUpdateEventId ?? "";
+        const oldUserEvent = freshUser.lastAnswerUpdateEventId ?? "";
+        const expectedRate = submitted > 0 ? successful / submitted * 100 : 0;
+        const oldBalanceForRules = freshUser.balance !== undefined
+          ? freshUser.balance
+          : (freshUser.balanceOverride ?? 0);
+        const balanceOverridePresent = Object.prototype.hasOwnProperty.call(freshUser, "balanceOverride") &&
+          freshUser.balanceOverride !== "";
+        const jobChangedKeys = Object.keys(jobUpdate).filter(k =>
+          JSON.stringify(liveJob[k] ?? null) !== JSON.stringify(jobUpdate[k] ?? null));
+        const userChangedKeys = Object.keys(userUpdate).filter(k =>
+          JSON.stringify(freshUser[k] ?? null) !== JSON.stringify(userUpdate[k] ?? null));
+        editDiagnostic.rulePreflight = {
+          note: "Client-side mirror only; cannot identify the server's rejected write with certainty.",
+          jobWrite: {
+            authorMatches: liveJob.authorUID === currentUser.uid,
+            authorUIDPreserved: jobUpdate.authorUID === undefined,
+            editedIsTrue: jobUpdate.edited === true,
+            editCountIncrementsByOne: jobUpdate.editCount === oldEditCount + 1,
+            eventIdIsNewNonEmptyString: typeof jobUpdate.lastUpdateEventId === "string" &&
+              jobUpdate.lastUpdateEventId.length > 0 && jobUpdate.lastUpdateEventId !== oldJobEvent,
+            changedKeys: jobChangedKeys,
+            allowedKeysOnly: jobChangedKeys.every(k => [
+              "id", "jobId", "jobName", "answer", "image", "imageUrl",
+              "youtubeLink", "edited", "editCount", "failureTrackingId",
+              "lastUpdateEventId", "updatedAt"
+            ].includes(k))
+          },
+          userWrite: {
+            authUidMatchesDocumentId: currentUser.uid === (currentUserDocId || currentUser.uid),
+            eventIdIsNewNonEmptyString: typeof userUpdate.lastAnswerUpdateEventId === "string" &&
+              userUpdate.lastAnswerUpdateEventId.length > 0 &&
+              userUpdate.lastAnswerUpdateEventId !== oldUserEvent,
+            lastUpdatedJobIdMatches: userUpdate.lastUpdatedJobId === String(oldId),
+            oldIdsIsArray: Array.isArray(freshUser.unsuccessfulJobIds) || freshUser.unsuccessfulJobIds === undefined,
+            newIdsContainsAllOldIds: oldUserIds.every(x => ids.some(y => y === x)),
+            newIdsContainsFailureId: ids.includes(failureId),
+            submittedCountIsNumber: typeof freshUser.submittedCount === "number",
+            oldUnsuccessfulIsNumber: typeof freshUser.unsuccessfulAnswers === "number" ||
+              freshUser.unsuccessfulAnswers === undefined,
+            statsMatch: userUpdate.unsuccessfulAnswers ===
+              (Number(freshUser.unsuccessfulAnswers || 0) + 1) &&
+              userUpdate.successfulAnswers === successful &&
+              Math.abs(userUpdate.successRate - expectedRate) <= 0.01,
+            deductionIsNumberAndNonNegative: typeof deductionRaw === "number" && deductionRaw >= 0,
+            currentBalanceIsNumber: typeof oldBalanceForRules === "number",
+            balanceMatchesExpected: Math.abs(userUpdate.balance - nextBalance) <= 0.01,
+            balanceOverrideBranch: balanceOverridePresent
+              ? (typeof freshUser.balanceOverride === "number" &&
+                typeof userUpdate.balanceOverride === "number" &&
+                Math.abs(userUpdate.balanceOverride - nextBalance) <= 0.01)
+              : userUpdate.balanceOverride === undefined,
+            changedKeys: userChangedKeys,
+            allowedKeysOnly: userChangedKeys.every(k => [
+              "unsuccessfulJobIds", "lastUpdatedJobId", "lastAnswerUpdateEventId",
+              "unsuccessfulAnswers", "successfulAnswers", "successRate",
+              "balance", "balanceOverride", "updatedAt"
+            ].includes(k))
+          }
+        };
         editDiagnostic.planned = {
           jobDocumentId: String(oldId),
           requestedNewJobId: nextId,

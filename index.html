@@ -5088,8 +5088,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const now = new Date().toISOString();
       const updateEventId = (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : ("edit_" + Date.now() + "_" + Math.random().toString(36).slice(2));
       let committedUserData = null, committedJobData = null;
+      let editDiagnostic = { jobPath: jobRef.path, userPath: userRef.path, settingsPath: settingsRef.path, stage: "starting" };
 
+      try {
       await runTransaction(db, async (transaction) => {
+        editDiagnostic.stage = "reading documents";
         const jobSnap = await transaction.get(jobRef);
         const userSnap = await transaction.get(userRef);
         const settingsSnap = await transaction.get(settingsRef);
@@ -5099,7 +5102,26 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         if (String(liveJob.authorUID || "") !== String(currentUser.uid)) throw new Error("You can only update your own submitted answers.");
         const freshUser = userSnap.data() || {};
         const settings = settingsSnap.exists() ? settingsSnap.data() : {};
-        const deduction = Number(settings.deductionPerFail || 0);
+        const deductionRaw = settings.deductionPerFail;
+        const deduction = Number(deductionRaw || 0);
+        const balanceRaw = freshUser.balance !== undefined && freshUser.balance !== null && freshUser.balance !== "" ? freshUser.balance : (freshUser.balanceOverride ?? 0);
+        editDiagnostic = {
+          jobPath: jobRef.path, userPath: userRef.path, settingsPath: settingsRef.path,
+          stage: "validating and committing", authUid: currentUser.uid,
+          profileUid: freshUser.uid || null,
+          balanceType: freshUser.balance === null ? "null" : typeof freshUser.balance,
+          balanceValue: freshUser.balance ?? null,
+          balanceOverrideType: freshUser.balanceOverride === null ? "null" : typeof freshUser.balanceOverride,
+          balanceOverrideValue: freshUser.balanceOverride ?? null,
+          submittedCountType: typeof freshUser.submittedCount,
+          unsuccessfulAnswersType: typeof freshUser.unsuccessfulAnswers,
+          deductionPerFailType: deductionRaw === null ? "null" : typeof deductionRaw,
+          deductionPerFailValue: deductionRaw ?? null,
+          jobAuthorMatches: String(liveJob.authorUID || "") === String(currentUser.uid),
+          jobEditCountType: typeof liveJob.editCount,
+          unsuccessfulJobIdsType: Array.isArray(freshUser.unsuccessfulJobIds) ? "array" : typeof freshUser.unsuccessfulJobIds,
+          calculatedBalance: Math.max(0, (Number.isFinite(Number(balanceRaw)) ? Number(balanceRaw) : 0) - deduction)
+        };
         if (!Number.isFinite(deduction) || deduction < 0) throw new Error("Invalid Admin deduction setting.");
         const submitted = Math.max(0, Number(freshUser.submittedCount || 0));
         const unsuccessful = Math.max(0, Number(freshUser.unsuccessfulAnswers || 0)) + 1;
@@ -5130,6 +5152,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         committedJobData = { ...liveJob, ...jobUpdate };
         committedUserData = { ...freshUser, ...userUpdate };
       });
+      } catch (error) {
+        console.error("Answer edit diagnostic:", editDiagnostic, error);
+        throw new Error((error?.code ? error.code + " - " : "") + (error?.message || String(error)) + " | Diagnostic: " + JSON.stringify(editDiagnostic));
+      }
       currentUserData = { ...currentUserData, ...committedUserData };
       allJobsCache = allJobsCache.map(item => String(item.docId || item.id) === String(oldId) ? { ...item, ...committedJobData, id: String(oldId), docId: String(oldId) } : item);
       renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));

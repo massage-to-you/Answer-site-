@@ -5161,9 +5161,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         const successful = Math.max(0, submitted - unsuccessful);
         const raw = Number(freshUser.balance !== undefined && freshUser.balance !== null && freshUser.balance !== "" ? freshUser.balance : (freshUser.balanceOverride ?? 0));
         const nextBalance = Math.max(0, (Number.isFinite(raw) ? raw : 0) - deduction);
-        const ids = [...new Set((Array.isArray(freshUser.unsuccessfulJobIds) ? freshUser.unsuccessfulJobIds : []).map(String))];
+        const ids = Array.isArray(freshUser.unsuccessfulJobIds)
+          ? [...freshUser.unsuccessfulJobIds]
+          : [];
         const failureId = String(liveJob.failureTrackingId || oldId);
-        if (!ids.includes(failureId)) ids.push(failureId);
+        if (!ids.some(value => String(value) === failureId)) ids.push(failureId);
         const hasOverride = freshUser.balanceOverride !== undefined && freshUser.balanceOverride !== null && freshUser.balanceOverride !== "";
         const jobUpdate = {
           id: nextId, jobId: nextId, jobName: updates.jobName, answer: updates.answer,

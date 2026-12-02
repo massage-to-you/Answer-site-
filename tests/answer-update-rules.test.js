@@ -25,6 +25,7 @@ async function seed(jobId, edited = false) {
     await setDoc(doc(db, "jobs/" + jobId), {
       id: jobId, jobId, jobName: "Fixture",
       answer: edited ? "Updated answer" : "Old answer", authorUID: uid,
+      image: "", imageUrl: "", youtubeLink: "",
       failureTrackingId: failureId,
       ...(edited ? { edited: true, editCount: 1, lastUpdateEventId: eventId, updatedAt: stamp } : {})
     });
@@ -52,7 +53,9 @@ async function atomicUpdate() {
     await tx.get(userRef);
     await tx.get(doc(db, "siteSettings/home"));
     tx.update(jobRef, {
-      answer: "Updated answer", edited: true, editCount: 1,
+      id: "atomic", jobId: "atomic", jobName: "Fixture",
+      answer: "Updated answer", image: "", imageUrl: "", youtubeLink: "",
+      edited: true, editCount: 1, failureTrackingId: failureId,
       lastUpdateEventId: eventId, updatedAt: stamp
     });
     tx.update(userRef, {

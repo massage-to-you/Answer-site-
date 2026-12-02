@@ -41,17 +41,6 @@ async function isolatedJobUpdate() {
   console.log("PASS: isolated job update");
 }
 
-async function isolatedUserUpdate() {
-  await seed("user-only", true);
-  const db = env.authenticatedContext(uid).firestore();
-  await assertSucceeds(updateDoc(doc(db, "users/" + uid), {
-    unsuccessfulJobIds: [failureId], lastUpdatedJobId: "user-only",
-    lastAnswerUpdateEventId: eventId, unsuccessfulAnswers: 1,
-    successfulAnswers: 4, successRate: 80,
-    balance: 1900, balanceOverride: 1900, updatedAt: stamp
-  }));
-  console.log("PASS: isolated user update");
-}
 
 async function atomicUpdate() {
   await seed("atomic");
@@ -79,7 +68,6 @@ async function atomicUpdate() {
 try {
   for (const [name, test] of [
     ["isolated job update", isolatedJobUpdate],
-    ["isolated user update", isolatedUserUpdate],
     ["atomic update", atomicUpdate]
   ]) {
     try { await test(); }

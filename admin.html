@@ -1830,6 +1830,16 @@ async function loadSessionControl(){
   $("sessionFlagsBox").textContent="Could not load session control: "+(e.code||e.message);
  }
 }
+async function saveUserLogoutFlag(uid, flag, ts){
+ const ref=doc(db,"siteSettings","sessionControl");
+ try{
+  await firestoreMod.updateDoc(ref,{[`userLogouts.${uid}`]:flag,updatedAt:ts});
+ }catch(err){
+  if(err?.code!=="not-found")throw err;
+  const allFlags={...(sessionState.userLogouts||{}),[uid]:flag};
+  await firestoreMod.setDoc(ref,{userLogouts:allFlags,updatedAt:ts},{merge:true});
+ }
+}
 function renderSessionControl(){
  const gAt=sessionState.globalLogoutAt;
  const uMap=sessionState.userLogouts||{};
@@ -1856,7 +1866,7 @@ $("forceLogoutSelectedBtn").addEventListener("click",async()=>{
   const reason=$("logoutSingleReason").value.trim()||"Forced logout by administrator";
   try{
    const ts=new Date().toISOString();
-   await firestoreMod.updateDoc(doc(db,"siteSettings","sessionControl"),{[`userLogouts.${uid}`]:{forceLogoutAt:ts,reason},updatedAt:ts});
+   await saveUserLogoutFlag(uid,{forceLogoutAt:ts,reason},ts);
    await logAction("Force logged out user",`${loginOf(target)} / ${uid} (${reason})`);
    await loadSessionControl();toast("Force logout signal sent for "+loginOf(target)+".");
   }catch(e){toast("Failed: "+(e.code||e.message))}
@@ -1868,7 +1878,7 @@ $("forceLogoutSelectedBtn").addEventListener("click",async()=>{
   const uid=String(target?.uid||target?.id||"").trim();
   if(!target||!uid){toast("No matching user found. Check the exact Login ID.");return;}
   try{
-   await firestoreMod.updateDoc(doc(db,"siteSettings","sessionControl"),{[`userLogouts.${uid}`]:{forceLogoutAt:"",reason:""},updatedAt:new Date().toISOString()});
+   await saveUserLogoutFlag(uid,{forceLogoutAt:"",reason:""},new Date().toISOString());
    await logAction("Cleared user logout flag",loginOf(target));
    await loadSessionControl();toast("User logout flag cleared.");
   }catch(e){toast("Failed: "+(e.code||e.message))}

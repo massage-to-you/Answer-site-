@@ -183,136 +183,112 @@ service cloud.firestore {
         getAfter(jPath).data.get("dislikes", 0) == 0;
     }
 
-    // ANSWER UPDATE: CALCULATE EXPECTED BALANCE
-function answerEditExpectedBalance(old, newIds, submitted, settings, isNew) {
-  let deduction = settings.get("deductionPerFail", 0);
+    // ANSWER UPDATE: EACH EDIT IS A NEW UNSUCCESSFUL EVENT
+    function answerEditExpectedBalance(old, settings) {
+      let deduction = settings.get("deductionPerFail", 0);
+      let currentBalance = old.get("balance",
+        old.get("balanceOverride", 0));
+      let result = currentBalance - deduction;
+      return result > 0 ? result : 0;
+    }
 
-  // Saved balance is authoritative, including admin changes.
-  let currentBalance = old.get(
-    "balance",
-    old.get("balanceOverride", 0)
-  );
-
-  let rawBalance = currentBalance -
-    (isNew ? deduction : 0);
-
-  return rawBalance > 0 ? rawBalance : 0;
-}
-
-    // ANSWER UPDATE: VERIFY USER AND JOB TRANSACTION TOGETHER
     function validAnswerEditUserUpdate(userId) {
       let old = resource.data;
       let n = request.resource.data;
       let jobId = n.get("lastUpdatedJobId", "");
-      let p =
-        /databases/$(database)/documents/jobs/$(jobId);
+      let p = /databases/$(database)/documents/jobs/$(jobId);
       let oldIds = old.get("unsuccessfulJobIds", []);
       let newIds = n.get("unsuccessfulJobIds", []);
-
-      let failureId = existsAfter(p)
-        ? getAfter(p).data.get("failureTrackingId",
-            jobId)
-        : "";
-
-      let isNew = !oldIds.hasAny([failureId]);
-      let submitted = old.get("submittedCount", 0);
-
       let settings = exists(settingsPath())
-        ? get(settingsPath()).data
-        : {};
+        ? get(settingsPath()).data : {};
+      let eventId = n.get("lastAnswerUpdateEventId", "");
+      let oldBalance = old.get("balance",
+        old.get("balanceOverride", 0));
+      let expected = answerEditExpectedBalance(old, settings);
+      let submitted = old.get("submittedCount", 0);
+      let nextUnsuccessful = old.get("unsuccessfulAnswers", 0) + 1;
+      let nextSuccessful = submitted > nextUnsuccessful
+        ? submitted - nextUnsuccessful : 0;
+      let failureId = existsAfter(p)
+        ? getAfter(p).data.get("failureTrackingId", jobId)
+        : "";
 
       return isSignedIn() &&
         request.auth.uid == userId &&
-        jobId is string &&
-        jobId.size() > 0 &&
-        oldIds is list &&
-        newIds is list &&
-        old.get("balance", old.get("balanceOverride", 0)) is number &&
-        exists(p) &&
-        existsAfter(p) &&
+        jobId is string && jobId.size() > 0 &&
+        eventId is string && eventId.size() > 0 &&
+        eventId != old.get("lastAnswerUpdateEventId", "") &&
+        oldIds is list && newIds is list &&
+        oldBalance is number &&
+        exists(p) && existsAfter(p) &&
         get(p).data.authorUID == request.auth.uid &&
         getAfter(p).data.authorUID == request.auth.uid &&
         getAfter(p).data.edited == true &&
         getAfter(p).data.get("editCount", 0) ==
           get(p).data.get("editCount", 0) + 1 &&
-        getAfter(p).data.get("failureTrackingId", jobId)
-          == failureId &&
+        getAfter(p).data.get("lastUpdateEventId", "") == eventId &&
         newIds.hasAll(oldIds) &&
         newIds.hasAny([failureId]) &&
-        newIds.size() == oldIds.size() + (isNew ? 1 : 0)
-        &&
+        newIds.size() ==
+          oldIds.size() + (oldIds.hasAny([failureId]) ? 0 : 1) &&
         n.diff(old).affectedKeys().hasOnly([
-          "unsuccessfulJobIds",
-          "lastUpdatedJobId",
-          "unsuccessfulAnswers",
-          "successfulAnswers",
-          "successRate",
-          "balance",
-          "balanceOverride",
-          "updatedAt"
+          "unsuccessfulJobIds", "lastUpdatedJobId",
+          "lastAnswerUpdateEventId", "unsuccessfulAnswers",
+          "successfulAnswers", "successRate", "balance",
+          "balanceOverride", "updatedAt"
         ]) &&
         n.lastUpdatedJobId == jobId &&
-        n.unsuccessfulAnswers ==
-          (newIds.size() > submitted ? submitted :
-          newIds.size()) &&
-        n.successfulAnswers ==
-          (submitted -
-            (newIds.size() > submitted ? submitted :
-            newIds.size())) &&
-        n.successRate >= (
-          submitted > 0
-            ? (
-                (submitted -
-                  (newIds.size() > submitted ? submitted
-                  : newIds.size()))
-                / submitted * 100
-              ) - 0.01
-            : 0
-        ) &&
-        n.successRate <= (
-          submitted > 0
-            ? (
-                (submitted -
-                  (newIds.size() > submitted ? submitted
-                  : newIds.size()))
-                / submitted * 100
-              ) + 0.01
-            : 0
-        ) &&
-        settings.get("rewardPerSuccess", 0) is number &&
+        n.unsuccessfulAnswers == nextUnsuccessful &&
+        n.successfulAnswers == nextSuccessful &&
+        n.successRate >= (submitted > 0
+          ? nextSuccessful / submitted * 100 - 0.01 : 0) &&
+        n.successRate <= (submitted > 0
+          ? nextSuccessful / submitted * 100 + 0.01 : 0) &&
         settings.get("deductionPerFail", 0) is number &&
-        settings.get("rewardPerSuccess", 0) >= 0 &&
         settings.get("deductionPerFail", 0) >= 0 &&
         n.balance is number &&
-        n.balance >= answerEditExpectedBalance(
-          old, newIds, submitted, settings, isNew
-        ) - 0.01 &&
-        n.balance <= answerEditExpectedBalance(
-          old, newIds, submitted, settings, isNew
-        ) + 0.01 &&
+        n.balance >= expected - 0.01 &&
+        n.balance <= expected + 0.01 &&
         (
-          (
-            old.keys().hasAny(["balanceOverride"]) &&
+          (old.keys().hasAny(["balanceOverride"]) &&
             old.get("balanceOverride", "") != "" &&
             n.balanceOverride is number &&
-            n.balanceOverride >=
-              answerEditExpectedBalance(
-                old, newIds, submitted, settings, isNew
-              ) - 0.01 &&
-            n.balanceOverride <=
-              answerEditExpectedBalance(
-                old, newIds, submitted, settings, isNew
-              ) + 0.01
-          ) ||
-          (
-            (!old.keys().hasAny(["balanceOverride"]) ||
-              old.get("balanceOverride", "") == "")
-            &&
+            n.balanceOverride >= expected - 0.01 &&
+            n.balanceOverride <= expected + 0.01)
+          ||
+          ((!old.keys().hasAny(["balanceOverride"]) ||
+            old.get("balanceOverride", "") == "") &&
             n.get("balanceOverride", null) ==
-              old.get("balanceOverride", null)
-          )
+              old.get("balanceOverride", null))
         );
     }
+
+    function validAnswerEditJobUpdate(jobId) {
+      let uPath = userPath(request.auth.uid);
+      let u = getAfter(uPath).data;
+      return isSignedIn() &&
+        resource.data.authorUID == request.auth.uid &&
+        request.resource.data.authorUID == request.auth.uid &&
+        request.resource.data.edited == true &&
+        request.resource.data.get("editCount", 0) ==
+          resource.data.get("editCount", 0) + 1 &&
+        request.resource.data.get("lastUpdateEventId", "") is string &&
+        request.resource.data.get("lastUpdateEventId", "") !=
+          resource.data.get("lastUpdateEventId", "") &&
+        existsAfter(uPath) &&
+        u.get("lastUpdatedJobId", "") == jobId &&
+        u.get("lastAnswerUpdateEventId", "") ==
+          request.resource.data.get("lastUpdateEventId", "") &&
+        u.get("unsuccessfulAnswers", 0) ==
+          get(uPath).data.get("unsuccessfulAnswers", 0) + 1 &&
+        request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly([
+            "id", "jobId", "jobName", "answer", "image",
+            "imageUrl", "youtubeLink", "edited", "editCount",
+            "failureTrackingId", "lastUpdateEventId", "updatedAt"
+          ]);
+    }
+
     // AUTO DEPOSIT RENEWAL: VERIFY USER UPDATE
     function validDepositRenewalUserUpdate(userId) {
       let p =
@@ -626,7 +602,7 @@ match /users/{userId} {
     )
   )
 
-  // User answer update + one-time deduction
+  // User answer update + one deduction for every edit
   || validAnswerEditUserUpdate(userId)
 
   // Deposit balance renewal
@@ -640,19 +616,9 @@ match /users/{userId} {
       allow create: if isAdmin() ||
         validPaidSubmissionJobCreate(jobId);
 
-      allow update: if isAdmin() || (
-        isSignedIn() &&
-        resource.data.authorUID == request.auth.uid &&
-        request.resource.data.authorUID ==
-          request.auth.uid &&
-        request.resource.data.get("likes", 0) ==
-          resource.data.get("likes", 0) &&
-        request.resource.data.get("dislikes", 0) ==
-          resource.data.get("dislikes", 0) &&
-        request.resource.data.get("dislikeSuggestions",
-          []) ==
-          resource.data.get("dislikeSuggestions", [])
-      ) || validReactionJobUpdate(jobId);
+      allow update: if isAdmin() ||
+        validAnswerEditJobUpdate(jobId) ||
+        validReactionJobUpdate(jobId);
 
       allow delete: if isAdmin() || (
         isSignedIn() &&

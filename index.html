@@ -4381,6 +4381,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       renderUserWallets();
       updateAdminHeaderButtonVisibility();
       await loadAllJobs();
+      await repairMissingFailureTrackingIds();
       renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
       await loadMyRenewHistory();
       await loadMySupportTickets();
@@ -4576,6 +4577,46 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       catch (_) { frame.setAttribute("src", frame.getAttribute("src") || "https://workupjob.com"); }
       showToast("Window reloaded.");
     };
+
+    // Restore missing failure IDs from this user's previously updated jobs.
+    // This is a data-only repair; it does not change any page layout or styling.
+    async function repairMissingFailureTrackingIds() {
+      if (!currentUser || !currentUserDocId) return;
+      const userRef = doc(db, "users", currentUserDocId);
+      try {
+        const ownedJobs = await getDocs(query(
+          collection(db, "jobs"),
+          where("authorUID", "==", currentUser.uid)
+        ));
+        for (const jobDoc of ownedJobs.docs) {
+          const job = jobDoc.data() || {};
+          if (job.edited !== true && Number(job.editCount || 0) <= 0) continue;
+          const failureId = (
+            typeof job.failureTrackingId === "string" &&
+            job.failureTrackingId.trim()
+          ) ? job.failureTrackingId.trim() : jobDoc.id;
+
+          const freshUserSnap = await getDoc(userRef);
+          if (!freshUserSnap.exists()) break;
+          const freshUser = freshUserSnap.data() || {};
+          const existingIds = Array.isArray(freshUser.unsuccessfulJobIds)
+            ? freshUser.unsuccessfulJobIds.map(String)
+            : [];
+          if (existingIds.includes(failureId)) continue;
+
+          await updateDoc(userRef, {
+            unsuccessfulJobIds: [...existingIds, failureId],
+            lastFailureTrackingRepairJobDocId: jobDoc.id
+          });
+        }
+        const repairedUserSnap = await getDoc(userRef);
+        if (repairedUserSnap.exists()) {
+          currentUserData = { ...currentUserData, ...repairedUserSnap.data() };
+        }
+      } catch (error) {
+        console.warn("Could not repair missing failure tracking IDs:", error);
+      }
+    }
 
     async function loadAllJobs() {
       try {

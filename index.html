@@ -5294,7 +5294,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 (() => {
   let recoveryShown = false;
   const revealRecovery = (detail) => {
-    if (recoveryShown || !document.body || document.body.style.visibility !== "hidden") return;
+    if (recoveryShown || !document.body || getComputedStyle(document.body).visibility !== "hidden") return;
     recoveryShown = true;
     document.body.style.visibility = "visible";
 

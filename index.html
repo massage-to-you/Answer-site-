@@ -2249,19 +2249,18 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     </section>
 
 
-    <div id="answerUpdateModal" class="modal-overlay" style="display:none;position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.78);align-items:center;justify-content:center;padding:18px;">
-      <div class="panel-card" style="width:min(100%,520px);max-height:85vh;overflow:auto;">
-        <div class="panel-header"><h3>Update My Answer</h3><button type="button" class="secondary-btn" onclick="closeAnswerUpdateModal()">Close</button></div>
-        <p id="answerUpdateJobLabel" class="form-help"></p>
+    <div id="answerUpdateModal" class="modal-overlay" style="display:none;position:fixed;inset:0;z-index:99999;background:rgba(2,6,23,.88);backdrop-filter:blur(7px);align-items:center;justify-content:center;padding:14px;">
+      <div class="panel-card" style="width:min(100%,620px);max-height:90vh;overflow-y:auto;border:1px solid var(--neon-blue);box-shadow:0 0 24px rgba(56,189,248,.18),0 24px 70px #000b;padding:18px;">
+        <div class="panel-header" style="position:sticky;top:-18px;z-index:2;background:var(--bg-card);padding:12px 0;">
+          <h3 style="color:var(--neon-blue);margin:0;"><i class="fa-solid fa-pen-to-square"></i> Update Answer</h3>
+          <button type="button" class="back-home-btn" onclick="closeAnswerUpdateModal()"><i class="fa-solid fa-xmark"></i></button>
+        </div>
         <p id="answerUpdateDeductionInfo" class="form-help"></p>
-        <form id="answerUpdateForm" onsubmit="submitAnswerUpdate(event)">
-          <input type="hidden" id="answerUpdateJobDocId">
-          <div class="form-group"><label for="answerUpdateText">Updated Answer</label><textarea id="answerUpdateText" rows="7" required maxlength="20000" style="width:100%;"></textarea></div>
-          <button type="submit" class="primary-btn" id="answerUpdateSubmitBtn">Update Answer</button>
+        <form id="answerUpdateForm" onsubmit="submitAnswerUpdate(event)"><input type="hidden" id="answerUpdateJobDocId"><div id="answerUpdateFields"></div>
+          <button type="submit" class="primary-btn" id="answerUpdateSubmitBtn"><i class="fa-solid fa-floppy-disk"></i> Update Answer</button>
         </form>
       </div>
     </div>
-
     <!-- ================= TOP USERS VIEW ================= -->
     <section id="view-top-users" class="view-section">
       <div class="section-marquee" id="top-users-marquee"><span id="top-users-marquee-text">Top Users</span></div>
@@ -5021,35 +5020,22 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
     /* ================= MY ANSWER SECTION (MATCHED TO INDEX.HTML.TXT) ================= */
     function renderMyAnswers() {
-      const list = document.getElementById("myAnswerList");
-      if (!list || !currentUser) return;
-      const currentUserId = String(currentUserData.loginId || currentUser.email?.split("@")[0] || "").trim();
-      const currentAuthUid = String(currentUser.uid || "").trim();
-      const mine = allJobsCache.filter(item => {
-        if (item.visible === false) return false;
-        const author = String(item.authorUID || "").trim();
-        const loginAuthor = String(item.authorLoginId || "").trim();
-        return (currentAuthUid && author === currentAuthUid) ||
-               (currentUserId && (author === currentUserId || loginAuthor === currentUserId));
-      });
-      if (!mine.length) {
-        list.innerHTML = `<p style="color:var(--text-muted); font-size:14px;">You have not posted any answers yet.</p>`;
-        return;
-      }
-      list.innerHTML = mine.map(item => `
-        <div class="my-ans-item">
-          <div class="my-ans-info">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:nowrap;">
-              <strong style="color:#fff;min-width:0;overflow-wrap:anywhere;">${escapeHtml(item.jobName)}</strong>
-            </div>
-            <div style="font-size:12px; color:var(--neon-blue);">Job ID: ${escapeHtml(item.jobId || item.id)} · Update count: ${Math.max(0, Number(item.editCount || 0))}</div>
-            <div style="font-size:12px; color:var(--success); font-weight:700; margin-top:4px; white-space:pre-wrap;">${escapeHtml(item.answer)}</div>
-            <button type="button" class="secondary-btn" style="margin-top:10px;" onclick="openAnswerUpdateModal('${escapeHtml(item.id)}')">Update Answer</button>
-          </div>
-        </div>
-      `).join("");
+      const list=document.getElementById("myAnswerList");
+      if(!list||!currentUser)return;
+      const login=String(currentUserData.loginId||currentUser.email?.split("@")[0]||"").trim();
+      const uid=String(currentUser.uid||"").trim();
+      const mine=allJobsCache.filter(item=>item.visible!==false&&((uid&&String(item.authorUID||"").trim()===uid)||(login&&(String(item.authorUID||"").trim()===login||String(item.authorLoginId||"").trim()===login))));
+      if(!mine.length){list.innerHTML='<p style="color:var(--text-muted);font-size:14px;">You have not posted any answers yet.</p>';return;}
+      list.innerHTML=mine.map(item=>{
+        const id=escapeHtml(item.id||item.docId||"");
+        return '<div class="my-ans-item"><div class="my-ans-info" style="width:100%;min-width:0;">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:nowrap;width:100%;">' +
+          '<strong style="color:#fff;min-width:0;flex:1;overflow-wrap:anywhere;">'+escapeHtml(item.jobName||"") + '</strong>' +
+          '<button type="button" class="update-btn" style="flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;" onclick="openAnswerUpdateModal(\''+id+\'\')"><i class="fa-solid fa-pen-to-square"></i> Update</button></div>' +
+          '<div style="font-size:12px;color:var(--neon-blue);">Job ID: '+escapeHtml(item.jobId||item.id||"") + ' · Update count: '+Math.max(0,Number(item.editCount||0))+'</div>' +
+          '<div style="font-size:12px;color:var(--success);font-weight:700;margin-top:4px;white-space:pre-wrap;">'+escapeHtml(item.answer||"")+'</div></div></div>';
+      }).join("");
     }
-
     let answerUpdateBusy = false;
     window.openAnswerUpdateModal = async function(jobDocId) {
       if (!currentUser) return;

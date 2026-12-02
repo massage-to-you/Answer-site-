@@ -5147,7 +5147,17 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           balanceOverrideType: freshUser.balanceOverride === null ? "null" : typeof freshUser.balanceOverride,
           balanceOverrideValue: freshUser.balanceOverride ?? null,
           submittedCountType: typeof freshUser.submittedCount,
+          submittedCountValue: freshUser.submittedCount ?? null,
           unsuccessfulAnswersType: typeof freshUser.unsuccessfulAnswers,
+          unsuccessfulAnswersValue: freshUser.unsuccessfulAnswers ?? null,
+          successfulAnswersValue: freshUser.successfulAnswers ?? null,
+          successRateValue: freshUser.successRate ?? null,
+          unsuccessfulJobIdsCount: Array.isArray(freshUser.unsuccessfulJobIds) ? freshUser.unsuccessfulJobIds.length : null,
+          unsuccessfulJobIdsValues: Array.isArray(freshUser.unsuccessfulJobIds) ? freshUser.unsuccessfulJobIds : null,
+          failureTrackingId: liveJob.failureTrackingId ?? null,
+          jobLastUpdateEventId: liveJob.lastUpdateEventId ?? null,
+          userLastAnswerUpdateEventId: freshUser.lastAnswerUpdateEventId ?? null,
+          settingsExists: settingsSnap.exists(),
           deductionPerFailType: deductionRaw === null ? "null" : typeof deductionRaw,
           deductionPerFailValue: deductionRaw ?? null,
           jobAuthorMatches: String(liveJob.authorUID || "") === String(currentUser.uid),
@@ -5164,7 +5174,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         const ids = Array.isArray(freshUser.unsuccessfulJobIds)
           ? [...freshUser.unsuccessfulJobIds]
           : [];
-        const failureId = String(liveJob.failureTrackingId || oldId);
+        // Keep client failure ID selection identical to Firestore Rules:
+        // only a non-empty string tracking ID is accepted; otherwise use the job document ID.
+        const failureId = (typeof liveJob.failureTrackingId === "string" && liveJob.failureTrackingId.length > 0)
+          ? liveJob.failureTrackingId
+          : String(oldId);
         if (!ids.some(value => String(value) === failureId)) ids.push(failureId);
         const hasOverride = freshUser.balanceOverride !== undefined && freshUser.balanceOverride !== null && freshUser.balanceOverride !== "";
         const jobUpdate = {

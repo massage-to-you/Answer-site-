@@ -1962,7 +1962,145 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       }
     }
 
-</style>
+
+    
+    /* ================= LOGIN-MATCHED HOME VISUAL THEME =================
+       Visual-only layer: preserves existing markup, section order, dimensions,
+       navigation, Firebase logic, and WorkUp expanded-window behavior. */
+    :root {
+      --bg-dark: #060913;
+      --bg-card: #0d1324;
+      --bg-card-hover: #131c36;
+      --primary-blue: #2563eb;
+      --neon-blue: #38bdf8;
+      --blue-glow: rgba(37, 99, 235, .35);
+      --border-color: rgba(56, 189, 248, .2);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+    body {
+      background:
+        radial-gradient(circle at 15% 8%, rgba(37,99,235,.20), transparent 35%),
+        radial-gradient(circle at 90% 90%, rgba(56,189,248,.12), transparent 38%),
+        #060913;
+      -webkit-font-smoothing: antialiased;
+    }
+    header {
+      background: rgba(6,9,19,.88);
+      border-bottom: 1px solid rgba(56,189,248,.2);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+    .menu-btn, .notif-bell-btn, .header-reload-btn, .back-home-btn {
+      background: rgba(56,189,248,.10);
+      border: 1px solid rgba(56,189,248,.22);
+      color: #38bdf8;
+      border-radius: 11px;
+      transition: background .22s ease, border-color .22s ease, filter .22s ease;
+    }
+    .menu-btn:hover, .notif-bell-btn:hover, .header-reload-btn:hover, .back-home-btn:hover {
+      background: #2563eb;
+      border-color: #38bdf8;
+      color: #fff;
+      box-shadow: 0 0 18px rgba(37,99,235,.28);
+    }
+    .site-logo {
+      font-weight: 800;
+      letter-spacing: .5px;
+      background: linear-gradient(90deg,#fff,#38bdf8);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .panel-card, .wallet-box, .window-card, .result-card, .notif-card-item,
+    .challenge-card, .crop-dialog, .faq-item, .success-panel, .wd-mini-card {
+      background: linear-gradient(155deg, rgba(19,28,54,.98), rgba(13,19,36,.98));
+      border: 1px solid rgba(56,189,248,.22);
+      box-shadow: 0 14px 38px rgba(0,0,0,.25);
+    }
+    .panel-card {
+      border-radius: 20px;
+    }
+    .panel-header {
+      border-bottom-color: rgba(56,189,248,.2);
+    }
+    .panel-header h3, .section-title {
+      color: #38bdf8;
+      font-weight: 800;
+    }
+    .headline-box, .section-marquee, .marquee-window {
+      background: linear-gradient(110deg,rgba(37,99,235,.20),rgba(13,19,36,.94));
+      border: 1px solid rgba(56,189,248,.22);
+      border-radius: 12px;
+      box-shadow: 0 8px 28px rgba(0,0,0,.20);
+    }
+    .form-control, input.form-control, textarea.form-control, select.form-control {
+      background: #080e1d;
+      border: 1px solid rgba(56,189,248,.20);
+      color: #f8fafc;
+      border-radius: 11px;
+      transition: border-color .2s ease, background .2s ease;
+    }
+    .form-control:focus, input.form-control:focus, textarea.form-control:focus, select.form-control:focus {
+      border-color: rgba(56,189,248,.55);
+      box-shadow: 0 0 0 2px rgba(56,189,248,.08);
+    }
+    .form-control::placeholder, input::placeholder, textarea::placeholder {
+      color: #64748b;
+    }
+    .primary-btn, .search-btn, .post-shortcut-btn {
+      background: linear-gradient(100deg,#1d4ed8,#2563eb,#0284c7);
+      border: 1px solid rgba(56,189,248,.22);
+      border-radius: 11px;
+      color: #fff;
+      font-weight: 800;
+      box-shadow: 0 8px 22px rgba(37,99,235,.22);
+      transition: transform .2s ease, filter .2s ease, box-shadow .2s ease;
+    }
+    .primary-btn:hover, .search-btn:hover, .post-shortcut-btn:hover {
+      filter: brightness(1.1);
+      box-shadow: 0 10px 26px rgba(37,99,235,.30);
+    }
+    .nav-item {
+      border-radius: 11px;
+    }
+    .nav-item:hover, .nav-item.active {
+      background: rgba(37,99,235,.18);
+      border-color: rgba(56,189,248,.22);
+    }
+    .sidebar {
+      background: linear-gradient(155deg,#131c36,#0d1324);
+      border-right-color: rgba(56,189,248,.22);
+    }
+    .result-card {
+      border-radius: 14px;
+      border-color: rgba(56,189,248,.18);
+    }
+    .window-card {
+      border-radius: 16px;
+      border-color: rgba(56,189,248,.22);
+    }
+    .wallet-box {
+      border-radius: 14px;
+    }
+    .toast-msg {
+      background: #10233b;
+      border-color: #38bdf8;
+      border-radius: 11px;
+    }
+    footer {
+      background: rgba(6,9,19,.88);
+      border-top-color: rgba(56,189,248,.14);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .primary-btn, .search-btn, .post-shortcut-btn, .menu-btn,
+      .notif-bell-btn, .header-reload-btn, .back-home-btn {
+        transition: none;
+      }
+    }
+    /* ================= END LOGIN-MATCHED HOME THEME ================= */
+
+  </style>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./app-icon.svg" type="image/svg+xml">
 </head>

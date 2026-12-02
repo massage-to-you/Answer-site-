@@ -539,6 +539,11 @@ match /users/{userId} {
 
   // Normal profile changes
   allow update: if isAdmin() || (
+    request.resource.data.diff(resource.data)
+      .affectedKeys().hasAny([
+        "name", "age", "nation", "nationality",
+        "telegramUsername"
+      ]) &&
     isSignedIn() &&
     request.auth.uid == userId &&
     request.resource.data.diff(resource.data)
@@ -550,6 +555,10 @@ match /users/{userId} {
 
   // Balance decrease for withdrawal
   || (
+    request.resource.data.diff(resource.data)
+      .affectedKeys().hasAny([
+        "withdrawnTotal"
+      ]) &&
     isSignedIn() &&
     request.auth.uid == userId &&
     request.resource.data.diff(resource.data)

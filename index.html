@@ -5287,5 +5287,63 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       });
     }
   </script>
+
+<script>
+/* Independent recovery guard: this runs even when the Firebase module fails
+   before onAuthStateChanged can be registered. */
+(() => {
+  let recoveryShown = false;
+  const revealRecovery = (detail) => {
+    if (recoveryShown || !document.body || document.body.style.visibility !== "hidden") return;
+    recoveryShown = true;
+    document.body.style.visibility = "visible";
+
+    const panel = document.createElement("div");
+    panel.id = "answer-init-recovery";
+    panel.setAttribute("role", "alert");
+    panel.style.cssText = [
+      "position:fixed", "inset:0", "z-index:2147483647",
+      "display:flex", "align-items:center", "justify-content:center",
+      "padding:24px", "background:rgba(3,7,18,.96)",
+      "color:#f8fafc", "font-family:Arial,sans-serif"
+    ].join(";");
+    const card = document.createElement("div");
+    card.style.cssText = [
+      "width:100%", "max-width:420px", "padding:24px",
+      "border:1px solid rgba(56,189,248,.35)", "border-radius:18px",
+      "background:#0d172b", "box-shadow:0 18px 60px rgba(0,0,0,.45)",
+      "text-align:center"
+    ].join(";");
+    const title = document.createElement("h2");
+    title.textContent = "Answer Site is taking too long to start";
+    title.style.cssText = "font-size:19px;margin:0 0 12px";
+    const message = document.createElement("p");
+    message.textContent = "Your page could not finish its login check. Check your internet connection, then reload. Your account data has not been changed.";
+    message.style.cssText = "font-size:14px;line-height:1.6;color:#cbd5e1;margin:0 0 20px";
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.textContent = "Reload Page";
+    retry.style.cssText = "border:0;border-radius:10px;padding:12px 22px;background:#2563eb;color:white;font-size:15px;font-weight:700";
+    retry.addEventListener("click", () => window.location.reload());
+    card.append(title, message, retry);
+    panel.appendChild(card);
+    document.body.appendChild(panel);
+    console.error("Answer Site startup recovery shown:", detail || "Firebase initialization did not complete");
+  };
+
+  window.addEventListener("error", event => {
+    if (event && (event.message || event.error)) {
+      revealRecovery(event.message || event.error);
+    }
+  });
+  window.addEventListener("unhandledrejection", event => {
+    revealRecovery(event && event.reason ? String(event.reason) : "Unhandled startup promise rejection");
+  });
+
+  window.setTimeout(() => {
+    revealRecovery("Firebase authentication listener did not finish initialization");
+  }, 15000);
+})();
+</script>
 </body>
 </html>

@@ -416,16 +416,16 @@ service cloud.firestore {
       let oldBalance = resource.data.get(
         "balance", resource.data.get("balanceOverride", 0)
       );
-      let expectedBalance =
-        oldBalance > deduction ? oldBalance - deduction : 0;
       let submitted = resource.data.get("submittedCount", 0);
-      let unsuccessful =
-        resource.data.get("unsuccessfulAnswers", 0) + 1;
+      let oldIds = resource.data.get("unsuccessfulJobIds", []);
       let failureId =
         job.get("failureTrackingId", "") is string &&
         job.get("failureTrackingId", "") != ""
           ? job.get("failureTrackingId", "")
           : jobId;
+      let alreadyFailed = oldIds is list && oldIds.hasAny([failureId]);
+      let unsuccessful = resource.data.get("unsuccessfulAnswers", 0) + (alreadyFailed ? 0 : 1);
+      let expectedBalance = alreadyFailed ? oldBalance : (oldBalance > deduction ? oldBalance - deduction : 0);
 
       return isSignedIn() &&
         request.auth.uid == userId &&
@@ -468,10 +468,10 @@ service cloud.firestore {
         request.resource.data.balance is number &&
         request.resource.data.balance >= expectedBalance - 0.01 &&
         request.resource.data.balance <= expectedBalance + 0.01 &&
+        oldIds is list &&
         request.resource.data.unsuccessfulJobIds is list &&
-        request.resource.data.unsuccessfulJobIds.hasAll(
-          resource.data.get("unsuccessfulJobIds", [])
-        ) &&
+        request.resource.data.unsuccessfulJobIds.size() == oldIds.size() + (alreadyFailed ? 0 : 1) &&
+        request.resource.data.unsuccessfulJobIds.hasAll(oldIds) &&
         request.resource.data.unsuccessfulJobIds.hasAny([failureId]) &&
         (
           (

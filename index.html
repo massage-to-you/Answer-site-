@@ -5124,15 +5124,29 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       let editDiagnostic = { jobPath: jobRef.path, userPath: userRef.path, settingsPath: settingsRef.path, stage: "starting" };
 
       try {
-      await runTransaction(db, async (transaction) => {
+      const didUpdate = await runTransaction(db, async (transaction) => {
         editDiagnostic.stage = "reading documents";
         const jobSnap = await transaction.get(jobRef);
-        const userSnap = await transaction.get(userRef);
-        const settingsSnap = await transaction.get(settingsRef);
         if (!jobSnap.exists()) throw new Error("This job no longer exists. Refresh your answers.");
-        if (!userSnap.exists()) throw new Error("User profile not found. Please login again.");
         const liveJob = jobSnap.data() || {};
         if (String(liveJob.authorUID || "") !== String(currentUser.uid)) throw new Error("You can only update your own submitted answers.");
+
+        // A Save click with identical values must not count as an edit or deduct balance.
+        const sameText = (a, b) => String(a ?? "") === String(b ?? "");
+        const requestedImage = String(updates.image || "");
+        const hasNoChanges =
+          sameText(liveJob.id, nextId) &&
+          sameText(liveJob.jobId, nextId) &&
+          sameText(liveJob.jobName, updates.jobName) &&
+          sameText(liveJob.answer, updates.answer) &&
+          sameText(liveJob.image, requestedImage) &&
+          sameText(liveJob.imageUrl, requestedImage) &&
+          sameText(liveJob.youtubeLink, updates.youtubeLink || "");
+        if (hasNoChanges) return false;
+
+        const userSnap = await transaction.get(userRef);
+        const settingsSnap = await transaction.get(settingsRef);
+        if (!userSnap.exists()) throw new Error("User profile not found. Please login again.");
         const freshUser = userSnap.data() || {};
         const settings = settingsSnap.exists() ? settingsSnap.data() : {};
         const deductionRaw = settings.deductionPerFail;
@@ -5293,6 +5307,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         committedJobData = { ...liveJob, ...jobUpdate };
         committedUserData = { ...freshUser, ...userUpdate };
       });
+      if (!didUpdate) return false;
       } catch (error) {
         console.error("Answer edit diagnostic:", editDiagnostic, error);
         throw new Error((error?.code ? error.code + " - " : "") + (error?.message || String(error)) + " | Diagnostic: " + JSON.stringify(editDiagnostic));
@@ -5316,7 +5331,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const btn = document.getElementById("saveEditedAnswerBtn");
       if (btn) btn.disabled = true;
       try {
-        await updateFirestoreJob(oldId, { id: newId, jobName, answer, image, youtubeLink });
+        const didUpdate = await updateFirestoreJob(oldId, { id: newId, jobName, answer, image, youtubeLink });
+        if (!didUpdate) {
+          showToast("No changes detected. Nothing was saved or deducted.");
+          return;
+        }
         closeEditAnswerModal();
         renderMyAnswers();
         renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));

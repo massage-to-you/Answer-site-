@@ -2248,6 +2248,20 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       </div>
     </section>
 
+
+    <div id="answerUpdateModal" class="modal-overlay" style="display:none;position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.78);align-items:center;justify-content:center;padding:18px;">
+      <div class="panel-card" style="width:min(100%,520px);max-height:85vh;overflow:auto;">
+        <div class="panel-header"><h3>Update My Answer</h3><button type="button" class="secondary-btn" onclick="closeAnswerUpdateModal()">Close</button></div>
+        <p id="answerUpdateJobLabel" class="form-help"></p>
+        <p id="answerUpdateDeductionInfo" class="form-help"></p>
+        <form id="answerUpdateForm" onsubmit="submitAnswerUpdate(event)">
+          <input type="hidden" id="answerUpdateJobDocId">
+          <div class="form-group"><label for="answerUpdateText">Updated Answer</label><textarea id="answerUpdateText" rows="7" required maxlength="20000" style="width:100%;"></textarea></div>
+          <button type="submit" class="primary-btn" id="answerUpdateSubmitBtn">Update Answer</button>
+        </form>
+      </div>
+    </div>
+
     <!-- ================= TOP USERS VIEW ================= -->
     <section id="view-top-users" class="view-section">
       <div class="section-marquee" id="top-users-marquee"><span id="top-users-marquee-text">Top Users</span></div>
@@ -3639,7 +3653,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         const liveJob = jobsList.find(j => String(j.failureTrackingId || j.id || "") === failureId);
         return !liveJob || liveJob.edited === true || Number(liveJob.editCount || 0) > 0;
       });
-      const unsuccessful = Math.max(confirmedFailedIds.length, Math.max(0, Number(uData?.unsuccessfulAnswers || 0)));
+      const unsuccessful = Math.max(0, Number(uData?.unsuccessfulAnswers || 0), confirmedFailedIds.length);
       const successful = Math.max(0, submitted - unsuccessful);
       const rate = submitted > 0 ? Math.round((successful / submitted) * 100) : 0;
       return { submitted, unsuccessful, successful, rate };
@@ -5028,12 +5042,125 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:nowrap;">
               <strong style="color:#fff;min-width:0;overflow-wrap:anywhere;">${escapeHtml(item.jobName)}</strong>
             </div>
-            <div style="font-size:12px; color:var(--neon-blue);">Job ID: ${escapeHtml(item.jobId || item.id)}${item.edited ? ` · Updated (Counted as Unsuccessful)${item.editCount ? ` (${item.editCount})` : ''}` : ''}</div>
+            <div style="font-size:12px; color:var(--neon-blue);">Job ID: ${escapeHtml(item.jobId || item.id)} · Update count: ${Math.max(0, Number(item.editCount || 0))}</div>
             <div style="font-size:12px; color:var(--success); font-weight:700; margin-top:4px; white-space:pre-wrap;">${escapeHtml(item.answer)}</div>
+            <button type="button" class="secondary-btn" style="margin-top:10px;" onclick="openAnswerUpdateModal('${escapeHtml(item.id)}')">Update Answer</button>
           </div>
         </div>
       `).join("");
     }
+
+    let answerUpdateBusy = false;
+    window.openAnswerUpdateModal = async function(jobDocId) {
+      if (!currentUser) return;
+      const id = String(jobDocId || "").trim();
+      const job = allJobsCache.find(x => String(x.id || x.docId) === id);
+      if (!job || String(job.authorUID || "") !== String(currentUser.uid)) {
+        showToast("You can update only your own active answer.");
+        return;
+      }
+      document.getElementById("answerUpdateJobDocId").value = id;
+      document.getElementById("answerUpdateJobLabel").textContent =
+        (job.jobName || "Answer") + " · Job ID: " + (job.jobId || id);
+      document.getElementById("answerUpdateText").value = String(job.answer || "");
+      const deduction = Math.max(0, Number(siteSettingsCache.deductionPerFail || 0));
+      document.getElementById("answerUpdateDeductionInfo").textContent =
+        "Every update adds 1 unsuccessful count and deducts " + fmtMoney(deduction) + " BDT from your balance.";
+      document.getElementById("answerUpdateModal").style.display = "flex";
+    };
+    window.closeAnswerUpdateModal = function() {
+      const modal = document.getElementById("answerUpdateModal");
+      if (modal) modal.style.display = "none";
+    };
+    window.submitAnswerUpdate = async function(e) {
+      e.preventDefault();
+      if (answerUpdateBusy || !currentUser) return;
+      const jobId = String(document.getElementById("answerUpdateJobDocId").value || "").trim();
+      const newAnswer = String(document.getElementById("answerUpdateText").value || "").trim();
+      if (!jobId || !newAnswer) { showToast("Please enter the updated answer."); return; }
+      answerUpdateBusy = true;
+      const btn = document.getElementById("answerUpdateSubmitBtn");
+      if (btn) btn.disabled = true;
+      try {
+        const jobRef = doc(db, "jobs", jobId);
+        const userRef = doc(db, "users", currentUserDocId || currentUser.uid);
+        const settingsRef = doc(db, "siteSettings", "home");
+        const eventRef = doc(collection(db, "answerUpdateEvents"));
+        const eventId = eventRef.id;
+        const now = new Date().toISOString();
+        let committedUser = null;
+        await runTransaction(db, async (tx) => {
+          const jobSnap = await tx.get(jobRef);
+          const userSnap = await tx.get(userRef);
+          const settingsSnap = await tx.get(settingsRef);
+          if (!jobSnap.exists()) throw new Error("This answer is no longer available.");
+          if (!userSnap.exists()) throw new Error("User profile not found. Please login again.");
+          const job = jobSnap.data() || {};
+          const user = userSnap.data() || {};
+          if (String(job.authorUID || "") !== String(currentUser.uid)) throw new Error("You can update only your own answer.");
+          if (job.archived === true || job.visible === false) throw new Error("This answer is not available for update.");
+          if (newAnswer === String(job.answer || "").trim()) throw new Error("No changes detected.");
+          const settings = settingsSnap.exists() ? settingsSnap.data() : {};
+          const deduction = Math.max(0, Number(settings.deductionPerFail || 0));
+          const currentBalance = Math.max(0, Number(
+            user.balance !== undefined && user.balance !== null && user.balance !== ""
+              ? user.balance
+              : (user.balanceOverride !== undefined && user.balanceOverride !== null ? user.balanceOverride : 0)
+          ));
+          if (currentBalance < deduction) throw new Error("Insufficient balance. Required deduction: " + fmtMoney(deduction) + " BDT.");
+          const nextBalance = Number((currentBalance - deduction).toFixed(2));
+          const nextUnsuccessful = Math.max(0, Number(user.unsuccessfulAnswers || 0)) + 1;
+          const submitted = Math.max(0, Number(user.submittedCount || 0));
+          const nextSuccessful = Math.max(0, submitted - nextUnsuccessful);
+          const nextRate = submitted ? Number((nextSuccessful / submitted * 100).toFixed(2)) : 0;
+          const nextEditCount = Math.max(0, Number(job.editCount || 0)) + 1;
+          const jobUpdate = {
+            answer: newAnswer,
+            edited: true,
+            editCount: nextEditCount,
+            lastUpdateEventId: eventId,
+            updatedAt: now
+          };
+          const userUpdate = {
+            unsuccessfulAnswers: nextUnsuccessful,
+            successfulAnswers: nextSuccessful,
+            successRate: nextRate,
+            balance: nextBalance,
+            lastAnswerUpdateEventId: eventId,
+            updatedAt: now
+          };
+          if (user.balanceOverride !== undefined && user.balanceOverride !== null && user.balanceOverride !== "") {
+            userUpdate.balanceOverride = nextBalance;
+          }
+          tx.update(jobRef, jobUpdate);
+          tx.update(userRef, userUpdate);
+          tx.set(eventRef, {
+            eventId,
+            uid: currentUser.uid,
+            jobDocId: jobId,
+            jobId: String(job.jobId || jobId),
+            deductedAmount: deduction,
+            unsuccessfulNumber: nextUnsuccessful,
+            createdAt: now
+          });
+          committedUser = { ...user, ...userUpdate };
+        });
+        currentUserData = { ...currentUserData, ...committedUser };
+        await loadAllJobs();
+        renderMyAnswers();
+        renderUserWallets();
+        renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
+        closeAnswerUpdateModal();
+        showToast("Answer updated. 1 unsuccessful count added; " + fmtMoney(Math.max(0, Number(siteSettingsCache.deductionPerFail || 0))) + " BDT deducted.");
+      } catch (err) {
+        console.error("Atomic answer update failed:", err);
+        showToast("Could not update answer: " + (err.message || err));
+      } finally {
+        answerUpdateBusy = false;
+        if (btn) btn.disabled = false;
+      }
+    };
+
     window.renderMyAnswers = async function() {
       await loadAllJobs();
       renderMyAnswers();

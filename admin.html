@@ -1868,7 +1868,7 @@ $("forceLogoutSelectedBtn").addEventListener("click",async()=>{
   const uid=String(target?.uid||target?.id||"").trim();
   if(!target||!uid){toast("No matching user found. Check the exact Login ID.");return;}
   try{
-   await setDoc(doc(db,"siteSettings","sessionControl"),{userLogouts:{[uid]:{forceLogoutAt:"",reason:""}},updatedAt:new Date().toISOString()},{merge:true});
+   await firestoreMod.updateDoc(doc(db,"siteSettings","sessionControl"),{[`userLogouts.${uid}`]:{forceLogoutAt:"",reason:""},updatedAt:new Date().toISOString()});
    await logAction("Cleared user logout flag",loginOf(target));
    await loadSessionControl();toast("User logout flag cleared.");
   }catch(e){toast("Failed: "+(e.code||e.message))}

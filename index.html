@@ -3703,7 +3703,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (metaEl) metaEl.innerHTML = `Submitted Jobs: ${stats.submitted}<br>Unsuccessful Jobs (Updated/Deleted): ${stats.unsuccessful}<br>Successful Jobs: ${stats.successful}`;
     }
 
-    async function recordUnsuccessfulJobForUser(authorUid, authorLoginId, jobIdentifier) {
+    async function recordUnsuccessfulJobForUser(authorUid, authorLoginId, jobIdentifier, archiveDocId = "") {
       const targetUid = String(authorUid || "").trim();
       if (!targetUid || targetUid === "Admin") return;
 
@@ -3737,14 +3737,15 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         ? [...existingIds, keyStr]
         : existingIds;
       if (keyStr && existingIds.includes(keyStr)) return;
-      const nextUnsuccessful = uniqueIds.length;
       const submitted = Math.max(0, Number(userSnapData.submittedCount || 0));
+      const nextUnsuccessful = Math.min(submitted, uniqueIds.length);
       const successful = Math.max(0, submitted - nextUnsuccessful);
       const hasBalanceOverride = userSnapData.balanceOverride !== undefined && userSnapData.balanceOverride !== null && userSnapData.balanceOverride !== "";
-      const nextBalance = hasBalanceOverride
-        ? Math.max(0, computeUserBalance(userSnapData) - Number(siteSettingsCache.deductionPerFail || 0))
-        : computeUserBalance({ ...userSnapData, unsuccessfulAnswers: nextUnsuccessful, unsuccessfulJobIds: uniqueIds });
-      await setDoc(doc(db, "users", targetDocId), {
+      const deduction = Math.max(0, Number(siteSettingsCache.deductionPerFail || 0));
+      // The saved balance is already the current wallet amount. Deduct once;
+      // do not recalculate from the old balance and accidentally skip the deduction.
+      const nextBalance = Math.max(0, computeUserBalance(userSnapData) - deduction);
+      const profileUpdate = {
         unsuccessfulAnswers: nextUnsuccessful,
         unsuccessfulJobIds: uniqueIds,
         balance: Number(nextBalance.toFixed(2)),
@@ -3752,7 +3753,9 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         successfulAnswers: successful,
         successRate: submitted ? Number((successful / submitted * 100).toFixed(2)) : 0,
         updatedAt: new Date().toISOString()
-      }, { merge: true });
+      };
+      if (archiveDocId) profileUpdate.lastArchivedJobId = String(archiveDocId);
+      await updateDoc(doc(db, "users", targetDocId), profileUpdate);
 
       if (currentUser && currentUser.uid === targetUid) {
         currentUserData = {
@@ -4316,7 +4319,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
       currentUser = user;
       loadSeenNotifications();
-      userSessionStartIso = new Date().toISOString();
+      const authSignInTime = user.metadata?.lastSignInTime;
+      userSessionStartIso = authSignInTime && !Number.isNaN(Date.parse(authSignInTime))
+        ? new Date(authSignInTime).toISOString()
+        : new Date().toISOString();
       await loadFormBuilderConfig();
       await applySiteSettings();
       const renewSnap = await getDoc(doc(db,"siteSettings","renewAccount"));
@@ -4847,7 +4853,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           await batch.commit();
 
           try {
-            await recordUnsuccessfulJobForUser(authorUid, String(jobData.authorLoginId || jobData.loginId || ""), jobData.failureTrackingId || docId);
+            await recordUnsuccessfulJobForUser(authorUid, String(jobData.authorLoginId || jobData.loginId || ""), jobData.failureTrackingId || docId, docId);
           } catch (profileError) {
             console.warn("Unsuccessful count awaits Firestore permission update:", profileError);
           }
@@ -5175,14 +5181,14 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         // A Save click with identical values must not count as an edit or deduct balance.
         const sameText = (a, b) => String(a ?? "") === String(b ?? "");
         const requestedImage = String(updates.image || "");
+        const liveJobId = liveJob.id ?? liveJob.jobId ?? "";
+        const liveImage = liveJob.image || liveJob.imageUrl || "";
         const hasNoChanges =
-          sameText(liveJob.id, nextId) &&
-          sameText(liveJob.jobId, nextId) &&
+          sameText(liveJobId, nextId) &&
           sameText(liveJob.jobName, updates.jobName) &&
           sameText(liveJob.answer, updates.answer) &&
-          sameText(liveJob.image, requestedImage) &&
-          sameText(liveJob.imageUrl, requestedImage) &&
-          sameText(liveJob.youtubeLink, updates.youtubeLink || "");
+          sameText(liveImage, requestedImage) &&
+          sameText(liveJob.youtubeLink || "", updates.youtubeLink || "");
         if (hasNoChanges) return false;
 
         const userSnap = await transaction.get(userRef);
@@ -5382,7 +5388,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
         renderUserWallets();
         if (document.getElementById("searchInput").value.trim()) triggerSearch();
-        showToast("Answer updated successfully. Balance deducted.");
+        showToast("Job updated successfully. Unsuccessful count and balance updated.");
       } catch (err) {
         console.error("Answer update failed:", err);
         showToast("Answer update failed: " + (err?.code || err?.message || String(err)));

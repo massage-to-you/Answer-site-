@@ -599,8 +599,8 @@ service cloud.firestore {
         (
           resource.data.get("balanceOverride", null) is number
           ? request.resource.data.get("balanceOverride", null) is number &&
-            request.resource.data.balanceOverride >= expectedBalance - 0.01 &&
-            request.resource.data.balanceOverride <= expectedBalance + 0.01
+            request.resource.data.balanceOverride >= (oldBalance > deduction ? oldBalance - deduction : 0) - 0.01 &&
+            request.resource.data.balanceOverride <= (oldBalance > deduction ? oldBalance - deduction : 0) + 0.01
           : request.resource.data.get("balanceOverride", null) ==
               resource.data.get("balanceOverride", null)
         ) &&

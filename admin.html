@@ -1856,7 +1856,7 @@ $("forceLogoutSelectedBtn").addEventListener("click",async()=>{
   const reason=$("logoutSingleReason").value.trim()||"Forced logout by administrator";
   try{
    const ts=new Date().toISOString();
-   await setDoc(doc(db,"siteSettings","sessionControl"),{userLogouts:{[uid]:{forceLogoutAt:ts,reason}},updatedAt:ts},{merge:true});
+   await firestoreMod.updateDoc(doc(db,"siteSettings","sessionControl"),{[`userLogouts.${uid}`]:{forceLogoutAt:ts,reason},updatedAt:ts});
    await logAction("Force logged out user",`${loginOf(target)} / ${uid} (${reason})`);
    await loadSessionControl();toast("Force logout signal sent for "+loginOf(target)+".");
   }catch(e){toast("Failed: "+(e.code||e.message))}

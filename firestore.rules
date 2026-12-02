@@ -8,7 +8,7 @@ service cloud.firestore {
 
     function isAdmin() {
       return isSignedIn() &&
-        request.auth.uid == "DCBuC9LSNCULeh9BYTeXv6RJZYn1";
+        request.auth.uid == "DEBuc9USNcULaH9BY1tXvbRJZYn1";
     }
 
     function reactionPath(jobId, uid) {

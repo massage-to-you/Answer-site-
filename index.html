@@ -4548,7 +4548,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       try {
         const snap = await getDocs(collection(db, "jobs"));
         allJobsCache = snap.docs
-          .map(d => ({ id: d.id, ...d.data() }))
+          .map(d => ({ ...d.data(), id: d.id, docId: d.id }))
           .filter(j => j.visible !== false && !j.archived);
       } catch (err) {
         console.warn("Could not load jobs:", err);
@@ -5046,7 +5046,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             <div style="font-size:12px; color:var(--success); font-weight:700; margin-top:4px; white-space:pre-wrap;">${escapeHtml(item.answer)}</div>
           </div>
           <div class="my-ans-actions">
-            <button type="button" class="update-btn" data-edit-answer="${escapeHtml(item.id)}">Update</button>
+            <button type="button" class="update-btn" data-edit-answer="${escapeHtml(item.docId || item.id)}">Update</button>
           </div>
         </div>
       `).join("");
@@ -5057,9 +5057,9 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     };
 
     function openEditAnswerModal(jobId) {
-      const item = allJobsCache.find(a => String(a.id) === String(jobId));
+      const item = allJobsCache.find(a => String(a.docId || a.id) === String(jobId));
       if (!item) return;
-      document.getElementById("edit-answer-old-id").value = item.id;
+      document.getElementById("edit-answer-old-id").value = item.docId || item.id;
       document.getElementById("edit-answer-name").value = item.jobName || "";
       document.getElementById("edit-answer-id").value = item.jobId || item.id || "";
       document.getElementById("edit-answer-id").readOnly = false;
@@ -5077,7 +5077,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
     async function updateFirestoreJob(oldId, updates) {
       if (!currentUser) throw new Error("Please login again.");
-      const currentItem = allJobsCache.find(a => String(a.id) === String(oldId));
+      const currentItem = allJobsCache.find(a => String(a.docId || a.id) === String(oldId));
       if (!currentItem) throw new Error("This answer could not be found. Refresh and try again.");
       if (String(currentItem.authorUID || "") !== String(currentUser.uid)) throw new Error("You can only update your own submitted answers.");
       const nextId = String(updates.id || oldId).trim();
@@ -5131,7 +5131,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         committedUserData = { ...freshUser, ...userUpdate };
       });
       currentUserData = { ...currentUserData, ...committedUserData };
-      allJobsCache = allJobsCache.map(item => String(item.id) === String(oldId) ? { ...item, ...committedJobData, id: String(oldId), docId: String(oldId) } : item);
+      allJobsCache = allJobsCache.map(item => String(item.docId || item.id) === String(oldId) ? { ...item, ...committedJobData, id: String(oldId), docId: String(oldId) } : item);
       renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
       renderUserWallets();
       showToast("Answer updated. Unsuccessful count increased and balance deducted.");

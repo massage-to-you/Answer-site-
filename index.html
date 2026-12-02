@@ -4993,8 +4993,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           const freshUser = userSnap.data() || {};
           const settings = settingsSnap.exists() ? settingsSnap.data() : {};
           const reward = Math.max(0, Number(settings.rewardPerSuccess || 0));
-          const deduction = Math.max(0, Number(settings.deductionPerFail || 0));
-
           const nextSubmitted = Math.max(0, Number(freshUser.submittedCount || 0)) + 1;
           const failedIds = [...new Set(
             (Array.isArray(freshUser.unsuccessfulJobIds) ? freshUser.unsuccessfulJobIds : []).map(String)
@@ -5004,17 +5002,21 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           const hasBalanceOverride = typeof freshUser.balanceOverride === "number" &&
             Number.isFinite(freshUser.balanceOverride);
 
-          const currentBalance = hasBalanceOverride
-            ? Math.max(0, Number(freshUser.balanceOverride) || 0)
-            : Math.max(0,
-                (Math.max(0, Number(freshUser.submittedCount || 0) - failedCount) * reward)
-                - (failedCount * deduction)
-              );
-
-          const nextBalance = hasBalanceOverride
-            ? currentBalance + reward
-            : Math.max(0, (nextSuccessful * reward) - (failedCount * deduction));
-          const finalBalance = Number(nextBalance.toFixed(2));
+          // The saved wallet balance is authoritative. Add only this new
+          // successful job's reward; do not recalculate old failure deductions.
+          const savedBalance = Number(freshUser.balance);
+          const overrideBalance = Number(freshUser.balanceOverride);
+          const fallbackBalance = Math.max(0,
+            (Math.max(0, Number(freshUser.submittedCount || 0) - failedCount) * reward)
+            - (failedCount * Math.max(0, Number(settings.deductionPerFail || 0)))
+          );
+          const currentBalance = freshUser.balance !== undefined &&
+            freshUser.balance !== null && freshUser.balance !== "" && Number.isFinite(savedBalance)
+              ? Math.max(0, savedBalance)
+              : (hasBalanceOverride && Number.isFinite(overrideBalance)
+                  ? Math.max(0, overrideBalance)
+                  : fallbackBalance);
+          const finalBalance = Number((currentBalance + reward).toFixed(2));
           const nextSuccessRate = nextSubmitted
             ? Number((nextSuccessful / nextSubmitted * 100).toFixed(2))
             : 0;
@@ -5353,7 +5355,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
         renderUserWallets();
         if (document.getElementById("searchInput").value.trim()) triggerSearch();
-        showToast("Job updated successfully.");
+        showToast("Answer updated successfully. Unsuccessful count and balance updated.");
       } catch (err) {
         console.error("Answer update failed:", err);
         showToast("Answer update failed: " + (err?.code || err?.message || String(err)));

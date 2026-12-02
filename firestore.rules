@@ -287,7 +287,6 @@ service cloud.firestore {
       return isSignedIn() &&
         resource.data.authorUID == request.auth.uid &&
         request.resource.data.authorUID == request.auth.uid &&
-        request.resource.data.get("id", jobId) == jobId &&
         request.resource.data.edited == true &&
         request.resource.data.get("editCount", 0) ==
           resource.data.get("editCount", 0) + 1 &&

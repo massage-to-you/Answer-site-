@@ -5037,116 +5037,90 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       }).join("");
     }
     let answerUpdateBusy = false;
-    window.openAnswerUpdateModal = async function(jobDocId) {
-      if (!currentUser) return;
-      const id = String(jobDocId || "").trim();
-      const job = allJobsCache.find(x => String(x.id || x.docId) === id);
-      if (!job || String(job.authorUID || "") !== String(currentUser.uid)) {
-        showToast("You can update only your own active answer.");
-        return;
-      }
-      document.getElementById("answerUpdateJobDocId").value = id;
-      document.getElementById("answerUpdateJobLabel").textContent =
-        (job.jobName || "Answer") + " · Job ID: " + (job.jobId || id);
-      document.getElementById("answerUpdateText").value = String(job.answer || "");
-      const deduction = Math.max(0, Number(siteSettingsCache.deductionPerFail || 0));
-      document.getElementById("answerUpdateDeductionInfo").textContent =
-        "Every update adds 1 unsuccessful count and deducts " + fmtMoney(deduction) + " BDT from your balance.";
-      document.getElementById("answerUpdateModal").style.display = "flex";
+    let activeAnswerUpdateJob = null;
+    function buildAnswerUpdateField(key,label,type,value,required,maxLength){
+      const safe=escapeHtml(value??"");
+      const id="answer-update-"+key.replace(/[^a-zA-Z0-9_-]/g,"-");
+      const req=required?"required":"";
+      const max=maxLength?'maxlength="'+Number(maxLength)+'"':"";
+      const title=escapeHtml(label)+(required?" *":"");
+      if(type==="textarea")return '<div class="form-group"><label for="'+id+'">'+title+'</label><textarea id="'+id+'" class="form-control answer-update-input" data-key="'+escapeHtml(key)+'" rows="4" '+max+' '+req+' >'+safe+'</textarea></div>';
+      if(type==="image")return '<div class="form-group"><label>'+title+'</label><input type="file" id="answer-update-image-file" class="form-control" accept="image/*" onchange="previewAndCropImage(event)"><input type="hidden" id="answer-update-image-url" class="answer-update-input" data-key="image" value="'+safe+'"><img id="answer-update-image-preview" src="'+safe+'" style="display:'+(safe?"block":"none")+'" class="image-preview" alt="16:9 preview"><div class="form-help">Select image and apply the 16:9 crop.</div></div>';
+      const inputType=type==="url"?"url":"text";
+      return '<div class="form-group"><label for="'+id+'">'+title+'</label><input id="'+id+'" type="'+inputType+'" class="form-control answer-update-input" data-key="'+escapeHtml(key)+'" value="'+safe+'" '+max+' '+req+'></div>';
+    }
+    window.openAnswerUpdateModal=async function(jobDocId){
+      if(!currentUser)return;
+      const id=String(jobDocId||"").trim();
+      const job=allJobsCache.find(x=>String(x.id||x.docId)===id);
+      if(!job||String(job.authorUID||"")!==String(currentUser.uid)){showToast("You can update only your own answer.");return;}
+      activeAnswerUpdateJob=job;
+      document.getElementById("answerUpdateJobDocId").value=id;
+      const fields=[];
+      const std=Array.isArray(formBuilderConfig.standardFields)?formBuilderConfig.standardFields:[];
+      const cfg=key=>std.find(x=>x&&x.key===key)||{};
+      const add=(key,fallback,type,value)=>{const s=cfg(key);if(s.visible===false)return;fields.push(buildAnswerUpdateField(key,s.label||fallback,type,value,s.required===true,s.maxLength));};
+      add("jobName","Job Name","text",job.jobName||"");
+      add("jobId","Job ID","text",job.jobId||job.id||"");
+      add("answer","Answer (write without surrounding brackets)","textarea",job.answer||"");
+      add("image","Upload Image (16:9)","image",job.imageUrl||job.image||"");
+      add("youtubeLink","YouTube link (optional)","url",job.youtubeLink||"");
+      const custom=job.customFields&&typeof job.customFields==="object"?job.customFields:{};
+      (Array.isArray(formBuilderConfig.fields)?formBuilderConfig.fields:[]).filter(x=>x&&x.visible!==false).forEach((f,i)=>{const label=String(f.label||("Field "+(i+1)));const type=f.type==="textarea"?"textarea":f.type==="url"?"url":"text";fields.push(buildAnswerUpdateField("custom:"+label,label,type,custom[label]||"",f.required===true,f.maxLength));});
+      document.getElementById("answerUpdateFields").innerHTML=fields.join("");
+      const amount=Math.max(0,Number(siteSettingsCache.deductionPerFail||0));
+      document.getElementById("answerUpdateDeductionInfo").textContent="প্রতিটি সফল Update-এ ১টি Unsuccessful Count যোগ হবে এবং "+fmtMoney(amount)+" BDT কাটা হবে।";
+      document.getElementById("answerUpdateModal").style.display="flex";
     };
-    window.closeAnswerUpdateModal = function() {
-      const modal = document.getElementById("answerUpdateModal");
-      if (modal) modal.style.display = "none";
-    };
-    window.submitAnswerUpdate = async function(e) {
+    window.closeAnswerUpdateModal=function(){const m=document.getElementById("answerUpdateModal");if(m)m.style.display="none";activeAnswerUpdateJob=null;};
+    window.submitAnswerUpdate=async function(e){
       e.preventDefault();
-      if (answerUpdateBusy || !currentUser) return;
-      const jobId = String(document.getElementById("answerUpdateJobDocId").value || "").trim();
-      const newAnswer = String(document.getElementById("answerUpdateText").value || "").trim();
-      if (!jobId || !newAnswer) { showToast("Please enter the updated answer."); return; }
-      answerUpdateBusy = true;
-      const btn = document.getElementById("answerUpdateSubmitBtn");
-      if (btn) btn.disabled = true;
-      try {
-        const jobRef = doc(db, "jobs", jobId);
-        const userRef = doc(db, "users", currentUserDocId || currentUser.uid);
-        const settingsRef = doc(db, "siteSettings", "home");
-        const eventRef = doc(collection(db, "answerUpdateEvents"));
-        const eventId = eventRef.id;
-        const now = new Date().toISOString();
-        let committedUser = null;
-        await runTransaction(db, async (tx) => {
-          const jobSnap = await tx.get(jobRef);
-          const userSnap = await tx.get(userRef);
-          const settingsSnap = await tx.get(settingsRef);
-          if (!jobSnap.exists()) throw new Error("This answer is no longer available.");
-          if (!userSnap.exists()) throw new Error("User profile not found. Please login again.");
-          const job = jobSnap.data() || {};
-          const user = userSnap.data() || {};
-          if (String(job.authorUID || "") !== String(currentUser.uid)) throw new Error("You can update only your own answer.");
-          if (job.archived === true || job.visible === false) throw new Error("This answer is not available for update.");
-          if (newAnswer === String(job.answer || "").trim()) throw new Error("No changes detected.");
-          const settings = settingsSnap.exists() ? settingsSnap.data() : {};
-          const deduction = Math.max(0, Number(settings.deductionPerFail || 0));
-          const currentBalance = Math.max(0, Number(
-            user.balance !== undefined && user.balance !== null && user.balance !== ""
-              ? user.balance
-              : (user.balanceOverride !== undefined && user.balanceOverride !== null ? user.balanceOverride : 0)
-          ));
-          if (currentBalance < deduction) throw new Error("Insufficient balance. Required deduction: " + fmtMoney(deduction) + " BDT.");
-          const nextBalance = Number((currentBalance - deduction).toFixed(2));
-          const nextUnsuccessful = Math.max(0, Number(user.unsuccessfulAnswers || 0)) + 1;
-          const submitted = Math.max(0, Number(user.submittedCount || 0));
-          const nextSuccessful = Math.max(0, submitted - nextUnsuccessful);
-          const nextRate = submitted ? Number((nextSuccessful / submitted * 100).toFixed(2)) : 0;
-          const nextEditCount = Math.max(0, Number(job.editCount || 0)) + 1;
-          const jobUpdate = {
-            answer: newAnswer,
-            edited: true,
-            editCount: nextEditCount,
-            lastUpdateEventId: eventId,
-            updatedAt: now
-          };
-          const userUpdate = {
-            unsuccessfulAnswers: nextUnsuccessful,
-            successfulAnswers: nextSuccessful,
-            successRate: nextRate,
-            balance: nextBalance,
-            lastAnswerUpdateEventId: eventId,
-            updatedAt: now
-          };
-          if (user.balanceOverride !== undefined && user.balanceOverride !== null && user.balanceOverride !== "") {
-            userUpdate.balanceOverride = nextBalance;
-          }
-          tx.update(jobRef, jobUpdate);
-          tx.update(userRef, userUpdate);
-          tx.set(eventRef, {
-            eventId,
-            uid: currentUser.uid,
-            jobDocId: jobId,
-            jobId: String(job.jobId || jobId),
-            deductedAmount: deduction,
-            unsuccessfulNumber: nextUnsuccessful,
-            createdAt: now
-          });
-          committedUser = { ...user, ...userUpdate };
-        });
-        currentUserData = { ...currentUserData, ...committedUser };
-        await loadAllJobs();
-        renderMyAnswers();
-        renderUserWallets();
-        renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
-        closeAnswerUpdateModal();
-        showToast("Answer updated. 1 unsuccessful count added; " + fmtMoney(Math.max(0, Number(siteSettingsCache.deductionPerFail || 0))) + " BDT deducted.");
-      } catch (err) {
-        console.error("Atomic answer update failed:", err);
-        showToast("Could not update answer: " + (err.message || err));
-      } finally {
-        answerUpdateBusy = false;
-        if (btn) btn.disabled = false;
+      if(answerUpdateBusy||!currentUser||!activeAnswerUpdateJob)return;
+      const jobId=String(document.getElementById("answerUpdateJobDocId").value||"").trim();
+      const changed={},customFields={...(activeAnswerUpdateJob.customFields||{})};
+      for(const input of document.querySelectorAll("#answerUpdateFields .answer-update-input")){
+        const key=input.dataset.key||"",value=String(input.value||"").trim();
+        if(input.required&&!value){showToast("Please complete "+key+" field.");input.focus();return;}
+        if(key.indexOf("custom:")===0)customFields[key.slice(7)]=value;else changed[key]=value;
       }
+      const old=activeAnswerUpdateJob;
+      const data={jobName:changed.jobName??String(old.jobName||""),jobId:changed.jobId??String(old.jobId||old.id||""),answer:changed.answer??String(old.answer||""),image:changed.image??String(old.image||old.imageUrl||""),imageUrl:changed.image??String(old.imageUrl||old.image||""),youtubeLink:changed.youtubeLink??String(old.youtubeLink||""),customFields};
+      const keys=["jobName","jobId","answer","image","imageUrl","youtubeLink","customFields"];
+      const normalize=v=>JSON.stringify(v??"");
+      const before={jobName:old.jobName||"",jobId:old.jobId||old.id||"",answer:old.answer||"",image:old.image||old.imageUrl||"",imageUrl:old.imageUrl||old.image||"",youtubeLink:old.youtubeLink||"",customFields:old.customFields||{}};
+      if(!keys.some(k=>normalize(data[k])!==normalize(before[k]))){showToast("কোনো পরিবর্তন করা হয়নি। Update করা হয়নি।");return;}
+      const len=Math.max(1,Number(formBuilderConfig.jobIdLength)||5);
+      if(data.jobId.length>len||(formBuilderConfig.jobIdDigitsOnly&&!/^[0-9]+$/.test(data.jobId))){showToast("Job ID format is invalid.");return;}
+      if(!data.jobName||!data.answer){showToast("Job Name and Answer cannot be empty.");return;}
+      if(allJobsCache.some(x=>String(x.id||x.docId)!==jobId&&String(x.jobId||"")===data.jobId)){showToast("This Job ID is already used.");return;}
+      if(String(data.image||"").length>700*1024){showToast("Image is too large. Please crop it again.");return;}
+      answerUpdateBusy=true;const btn=document.getElementById("answerUpdateSubmitBtn");if(btn)btn.disabled=true;
+      try{
+        const jobRef=doc(db,"jobs",jobId),userRef=doc(db,"users",currentUserDocId||currentUser.uid),settingsRef=doc(db,"siteSettings","home"),eventRef=doc(collection(db,"answerUpdateEvents"));
+        const eventId=eventRef.id,now=new Date().toISOString();let committedUser=null;
+        await runTransaction(db,async tx=>{
+          const js=await tx.get(jobRef),us=await tx.get(userRef),ss=await tx.get(settingsRef);
+          if(!js.exists()||!us.exists())throw new Error("Answer or user profile not found.");
+          const job=js.data()||{},user=us.data()||{};
+          if(String(job.authorUID||"")!==String(currentUser.uid)||job.archived===true||job.visible===false)throw new Error("This answer is not available for update.");
+          const fresh={jobName:job.jobName||"",jobId:job.jobId||jobId,answer:job.answer||"",image:job.image||job.imageUrl||"",imageUrl:job.imageUrl||job.image||"",youtubeLink:job.youtubeLink||"",customFields:job.customFields||{}};
+          if(!keys.some(k=>normalize(data[k])!==normalize(fresh[k])))throw new Error("No changes detected.");
+          const settings=ss.exists()?ss.data():{},deduction=Math.max(0,Number(settings.deductionPerFail||0)),balance=Math.max(0,Number(user.balance??user.balanceOverride??0));
+          if(balance<deduction)throw new Error("Insufficient balance. Required deduction: "+fmtMoney(deduction)+" BDT.");
+          const nextBalance=Number((balance-deduction).toFixed(2)),nextFail=Math.max(0,Number(user.unsuccessfulAnswers||0))+1,submitted=Math.max(0,Number(user.submittedCount||0));
+          const nextSuccess=Math.max(0,submitted-nextFail),nextRate=submitted?Number((nextSuccess/submitted*100).toFixed(2)):0;
+          tx.update(jobRef,{...data,edited:true,editCount:Math.max(0,Number(job.editCount||0))+1,lastUpdateEventId:eventId,updatedAt:now});
+          const userUpdate={unsuccessfulAnswers:nextFail,successfulAnswers:nextSuccess,successRate:nextRate,balance:nextBalance,lastAnswerUpdateEventId:eventId,updatedAt:now};
+          if(user.balanceOverride!==undefined&&user.balanceOverride!==null&&user.balanceOverride!=="")userUpdate.balanceOverride=nextBalance;
+          tx.update(userRef,userUpdate);
+          tx.set(eventRef,{eventId,uid:currentUser.uid,jobDocId:jobId,jobId:String(data.jobId||jobId),deductedAmount:deduction,unsuccessfulNumber:nextFail,createdAt:now});
+          committedUser={...user,...userUpdate};
+        });
+        currentUserData={...currentUserData,...committedUser};await loadAllJobs();renderMyAnswers();renderUserWallets();renderProfileStatsUI(computeUserStats(currentUserData,allJobsCache));
+        closeAnswerUpdateModal();showToast("Answer updated. Unsuccessful count +1; "+fmtMoney(Number(siteSettingsCache.deductionPerFail||0))+" BDT deducted.");
+      }catch(err){console.error("Atomic answer update failed:",err);showToast("Could not update answer: "+(err.message||err));}
+      finally{answerUpdateBusy=false;if(btn)btn.disabled=false;}
     };
-
     window.renderMyAnswers = async function() {
       await loadAllJobs();
       renderMyAnswers();

@@ -449,7 +449,8 @@ service cloud.firestore {
         unsuccessful is number &&
         request.resource.data.unsuccessfulAnswers == unsuccessful &&
         request.resource.data.successfulAnswers ==
-          (submitted > unsuccessful ? submitted - unsuccessful : 0) &&
+          (resource.data.get("submittedCount", 0) > unsuccessful
+            ? resource.data.get("submittedCount", 0) - unsuccessful : 0) &&
         request.resource.data.successRate is number &&
         request.resource.data.successRate >=
           (resource.data.get("submittedCount", 0) > 0
@@ -465,8 +466,8 @@ service cloud.firestore {
         deduction >= 0 &&
         oldBalance is number &&
         request.resource.data.balance is number &&
-        request.resource.data.balance >= (oldBalance > deduction ? oldBalance - deduction : 0) - 0.01 &&
-        request.resource.data.balance <= (oldBalance > deduction ? oldBalance - deduction : 0) + 0.01 &&
+        request.resource.data.balance >= (alreadyFailed ? oldBalance : (oldBalance > deduction ? oldBalance - deduction : 0)) - 0.01 &&
+        request.resource.data.balance <= (alreadyFailed ? oldBalance : (oldBalance > deduction ? oldBalance - deduction : 0)) + 0.01 &&
         oldIds is list &&
         request.resource.data.unsuccessfulJobIds is list &&
         request.resource.data.unsuccessfulJobIds.size() == oldIds.size() + (alreadyFailed ? 0 : 1) &&
@@ -594,8 +595,8 @@ service cloud.firestore {
         deduction >= 0 &&
         oldBalance is number &&
         request.resource.data.balance is number &&
-        request.resource.data.balance >= expectedBalance - 0.01 &&
-        request.resource.data.balance <= expectedBalance + 0.01 &&
+        request.resource.data.balance >= (oldBalance > deduction ? oldBalance - deduction : 0) - 0.01 &&
+        request.resource.data.balance <= (oldBalance > deduction ? oldBalance - deduction : 0) + 0.01 &&
         (
           resource.data.get("balanceOverride", null) is number
           ? request.resource.data.get("balanceOverride", null) is number &&

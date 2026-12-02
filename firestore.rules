@@ -99,21 +99,33 @@ service cloud.firestore {
     // JOB SUBMISSION: VERIFY REWARD
     function validSubmissionBalance(old, newData, settings) {
       let reward = settings.get("rewardPerSuccess", 0);
+      let deduction = settings.get("deductionPerFail", 0);
       let failedIds = old.get("unsuccessfulJobIds", []);
-      let oldBalance = old.get(
-        "balance", old.get("balanceOverride", 0)
-      );
+      let submitted = old.get("submittedCount", 0);
+      let failedCount =
+        failedIds.size() > submitted ? submitted : failedIds.size();
+      let storedBalance = old.get("balance", null);
       let hasOverride =
         old.get("balanceOverride", null) is number;
+      let fallbackBalance =
+        (submitted - failedCount) * reward -
+        failedCount * deduction;
+      let oldBalance = storedBalance is number
+        ? storedBalance
+        : (hasOverride
+            ? old.get("balanceOverride", 0)
+            : (fallbackBalance > 0 ? fallbackBalance : 0));
       let finalBalance = oldBalance + reward;
 
       return reward is number &&
+        deduction is number &&
         reward >= 0 &&
+        deduction >= 0 &&
         failedIds is list &&
+        submitted is number &&
+        submitted >= 0 &&
         oldBalance is number &&
         oldBalance >= 0 &&
-        (!hasOverride ||
-          old.get("balanceOverride", 0) is number) &&
         newData.balance is number &&
         newData.balance >= finalBalance - 0.01 &&
         newData.balance <= finalBalance + 0.01 &&

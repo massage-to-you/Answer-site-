@@ -1860,8 +1860,9 @@ function renderSessionControl(){
 $("forceLogoutSelectedBtn").addEventListener("click",async()=>{
   const loginId=$("logoutTargetLoginId").value.trim().toLowerCase();
   if(!loginId){toast("Enter the user's Login ID first.");return;}
-  const target=users.find(u=>String(loginOf(u)||"").trim().toLowerCase()===loginId);
-  const uid=String(target?.uid||target?.id||"").trim();
+  const target=users.find(u=>String(u.loginId||"").trim().toLowerCase()===loginId);
+  // User document ID is the Firebase Authentication UID.
+  const uid=String(target?.id||"").trim();
   if(!target||!uid||uid===ADMIN_UID){toast("No matching user found. Check the exact Login ID.");return;}
   const reason=$("logoutSingleReason").value.trim()||"Forced logout by administrator";
   try{
@@ -1874,8 +1875,9 @@ $("forceLogoutSelectedBtn").addEventListener("click",async()=>{
  $("clearLogoutSelectedBtn").addEventListener("click",async()=>{
   const loginId=$("logoutTargetLoginId").value.trim().toLowerCase();
   if(!loginId){toast("Enter the user's Login ID first.");return;}
-  const target=users.find(u=>String(loginOf(u)||"").trim().toLowerCase()===loginId);
-  const uid=String(target?.uid||target?.id||"").trim();
+  const target=users.find(u=>String(u.loginId||"").trim().toLowerCase()===loginId);
+  // User document ID is the Firebase Authentication UID.
+  const uid=String(target?.id||"").trim();
   if(!target||!uid){toast("No matching user found. Check the exact Login ID.");return;}
   try{
    await saveUserLogoutFlag(uid,{forceLogoutAt:"",reason:""},new Date().toISOString());

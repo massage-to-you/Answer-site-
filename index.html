@@ -5301,7 +5301,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       allJobsCache = allJobsCache.map(item => String(item.docId || item.id) === String(oldId) ? { ...item, ...committedJobData, id: String(oldId), docId: String(oldId) } : item);
       renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
       renderUserWallets();
-      showToast("Answer updated. Unsuccessful count increased and balance deducted.");
     }
     window.updateFirestoreJob = updateFirestoreJob;
 
@@ -5323,6 +5322,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
         renderUserWallets();
         if (document.getElementById("searchInput").value.trim()) triggerSearch();
+        showToast("Answer updated successfully. Balance deducted.");
       } catch (err) {
         console.error("Answer update failed:", err);
       } finally {

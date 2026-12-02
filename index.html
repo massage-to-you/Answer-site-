@@ -2060,11 +2060,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       <div class="panel-header"><h3 id="editAnswerTitle">Update My Answer</h3><button type="button" class="back-home-btn" onclick="closeEditAnswerModal()" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>
       <form id="editAnswerForm" onsubmit="saveEditedAnswer(event)">
         <input type="hidden" id="edit-answer-old-id">
-        <div class="form-group"><label>Job Name</label><div style="display:flex;align-items:center;gap:8px;"><input class="form-control" id="edit-answer-name" required style="flex:1;min-width:0;"><button type="submit" class="primary-btn" id="saveEditedAnswerBtn" style="flex:0 0 auto;white-space:nowrap;padding:10px 14px;">Update</button></div></div>
+        <div class="form-group"><label>Job Name</label><input class="form-control" id="edit-answer-name" required></div>
         <div class="form-group"><label>Job ID</label><input class="form-control" id="edit-answer-id" required></div>
         <div class="form-group"><label>Answer</label><textarea class="form-control" id="edit-answer-text" rows="5" required></textarea></div>
         <div class="form-group"><label>Image URL (optional)</label><input class="form-control" id="edit-answer-image" type="url"></div>
         <div class="form-group"><label>YouTube Link (optional)</label><input class="form-control" id="edit-answer-youtube" type="url"></div>
+        <button type="submit" class="primary-btn" id="saveEditedAnswerBtn">Save Changes</button>
       </form>
     </div>
   </div>
@@ -5073,12 +5074,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       list.innerHTML = mine.map(item => `
         <div class="my-ans-item">
           <div class="my-ans-info">
-            <strong style="color:#fff;">${escapeHtml(item.jobName)}</strong>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:nowrap;">
+              <strong style="color:#fff;min-width:0;overflow-wrap:anywhere;">${escapeHtml(item.jobName)}</strong>
+              <button type="button" class="update-btn" data-edit-answer="${escapeHtml(item.docId || item.id)}" style="flex:0 0 auto;">Update</button>
+            </div>
             <div style="font-size:12px; color:var(--neon-blue);">Job ID: ${escapeHtml(item.jobId || item.id)}${item.edited ? ` · Updated (Counted as Unsuccessful)${item.editCount ? ` (${item.editCount})` : ''}` : ''}</div>
             <div style="font-size:12px; color:var(--success); font-weight:700; margin-top:4px; white-space:pre-wrap;">${escapeHtml(item.answer)}</div>
-          </div>
-          <div class="my-ans-actions">
-            <button type="button" class="update-btn" data-edit-answer="${escapeHtml(item.docId || item.id)}">Update</button>
           </div>
         </div>
       `).join("");
@@ -5178,49 +5179,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           balance: Number(nextBalance.toFixed(2)),
           ...(hasOverride ? { balanceOverride: Number(nextBalance.toFixed(2)) } : {}),
           updatedAt: now
-        };
-        const oldJobFields = {
-          id: liveJob.id ?? null, jobId: liveJob.jobId ?? null,
-          authorUID: liveJob.authorUID ?? null, edited: liveJob.edited ?? null,
-          editCount: liveJob.editCount ?? null,
-          failureTrackingId: liveJob.failureTrackingId ?? null,
-          lastUpdateEventId: liveJob.lastUpdateEventId ?? null
-        };
-        const oldUserFields = {
-          submittedCount: freshUser.submittedCount ?? null,
-          unsuccessfulAnswers: freshUser.unsuccessfulAnswers ?? null,
-          successfulAnswers: freshUser.successfulAnswers ?? null,
-          successRate: freshUser.successRate ?? null,
-          balance: freshUser.balance ?? null,
-          balanceOverride: freshUser.balanceOverride ?? null,
-          unsuccessfulJobIds: Array.isArray(freshUser.unsuccessfulJobIds) ? freshUser.unsuccessfulJobIds.map(String) : freshUser.unsuccessfulJobIds ?? null,
-          lastUpdatedJobId: freshUser.lastUpdatedJobId ?? null,
-          lastAnswerUpdateEventId: freshUser.lastAnswerUpdateEventId ?? null
-        };
-        const clientChanged = (before, after) => [...new Set([...Object.keys(before || {}), ...Object.keys(after || {})])].filter(k => JSON.stringify(before?.[k]) !== JSON.stringify(after?.[k]));
-        editDiagnostic = {
-          ...editDiagnostic,
-          settingsExists: settingsSnap.exists(),
-          failureId, hasOverride,
-          oldJobFields, newJobFields: jobUpdate,
-          jobChangedKeys: clientChanged(liveJob, jobUpdate),
-          oldUserFields, newUserFields: userUpdate,
-          userChangedKeys: clientChanged(freshUser, userUpdate),
-          oldFailureIds: Array.isArray(freshUser.unsuccessfulJobIds) ? freshUser.unsuccessfulJobIds.map(String) : [],
-          newFailureIds: ids,
-          clientChecks: {
-            authUidMatchesUserDoc: String(userRef.id) === String(currentUser.uid),
-            jobAuthorMatches: String(liveJob.authorUID || "") === String(currentUser.uid),
-            editCountIncrementsByOne: Number(jobUpdate.editCount) === Number(liveJob.editCount || 0) + 1,
-            eventIdChanges: updateEventId !== String(liveJob.lastUpdateEventId || ""),
-            failureIdIncluded: ids.includes(failureId),
-            oldFailureIdsPreserved: (Array.isArray(freshUser.unsuccessfulJobIds) ? freshUser.unsuccessfulJobIds.map(String) : []).every(x => ids.includes(x)),
-            balanceMatchesCalculation: Number(userUpdate.balance) === Number(nextBalance.toFixed(2)),
-            statsSubmittedCount: submitted,
-            statsNextUnsuccessful: unsuccessful,
-            statsNextSuccessful: successful,
-            deduction: deduction
-          }
         };
         transaction.update(jobRef, jobUpdate);
         transaction.update(userRef, userUpdate);

@@ -2225,6 +2225,14 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     .fab, .fa-brands { font-family: "Font Awesome 6 Brands" !important; }
     .fas, .fa-solid { font-family: "Font Awesome 6 Free" !important; font-weight: 900 !important; }
     .far, .fa-regular { font-family: "Font Awesome 6 Free" !important; font-weight: 400 !important; }
+
+    /* INTERACTION LAYER FIX: keep header controls above the drawer backdrop. */
+    header { position: sticky !important; top: 0 !important; z-index: 2147483003 !important; }
+    .drawer-overlay { z-index: 2147483001 !important; }
+    .sidebar { z-index: 2147483002 !important; }
+    #workupExpandBackdrop { z-index: 2147482900 !important; }
+    header button, header a, header [role="button"] { position: relative; z-index: 1; pointer-events: auto !important; }
+
     /* END LOGIN PAGE VISUAL SYSTEM */
 
   </style>
@@ -2913,7 +2921,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
     let activeNotifications = [];
     let seenNotificationIds = new Set();
-    const persistedSessionStart = Number(localStorage.getItem("answerSiteSessionStart") || 0);
+    let persistedSessionStart = 0;
+    try { persistedSessionStart = Number(localStorage.getItem("answerSiteSessionStart") || 0); } catch (storageInitError) { console.warn("Session storage unavailable during startup:", storageInitError); }
     let userSessionStartIso = new Date(persistedSessionStart > 0 ? persistedSessionStart : Date.now()).toISOString();
 
     function getSeenStorageKey() {

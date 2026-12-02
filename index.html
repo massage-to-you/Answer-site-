@@ -5324,7 +5324,18 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (!didUpdate) return false;
       } catch (error) {
         console.error("Answer edit diagnostic:", editDiagnostic, error);
-        throw new Error((error?.code ? error.code + " - " : "") + (error?.message || String(error)));
+        const preflight = editDiagnostic?.rulePreflight || {};
+        const failedChecks = [];
+        for (const [section, checks] of Object.entries(preflight)) {
+          if (!checks || typeof checks !== "object") continue;
+          for (const [name, value] of Object.entries(checks)) {
+            if (value === false) failedChecks.push(name);
+          }
+        }
+        const hint = failedChecks.length
+          ? " | Check: " + failedChecks.slice(0, 5).join(", ")
+          : "";
+        throw new Error((error?.code ? error.code + " - " : "") + (error?.message || String(error)) + hint);
       }
       currentUserData = { ...currentUserData, ...committedUserData };
       allJobsCache = allJobsCache.map(item => String(item.docId || item.id) === String(oldId) ? { ...item, ...committedJobData, id: String(oldId), docId: String(oldId) } : item);

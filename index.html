@@ -4278,6 +4278,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         return;
       }
 
+      let postLoginFallbackTimer = setTimeout(() => {
+        console.warn("Post-login initialization exceeded 12 seconds; revealing page fallback.");
+        try { document.body.style.visibility = "visible"; } catch (_) {}
+        try { hideSmoothReloadSpinner(); } catch (_) {}
+        try { signalNativePageReady(); } catch (_) {}
+      }, 12000);
       try {
       currentUser = user;
       loadSeenNotifications();
@@ -4372,6 +4378,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         try { signalNativePageReady(); } catch (_) {}
         try { showToast("Some account data could not load. Please check your connection and reload."); } catch (_) {}
       } finally {
+        if (postLoginFallbackTimer) clearTimeout(postLoginFallbackTimer);
         // Never leave the authenticated page hidden or the native WebView waiting forever.
         try { document.body.style.visibility = "visible"; } catch (_) {}
         try { hideSmoothReloadSpinner(); } catch (_) {}

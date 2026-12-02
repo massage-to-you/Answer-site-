@@ -3738,7 +3738,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         : existingIds;
       if (keyStr && existingIds.includes(keyStr)) return;
       const submitted = Math.max(0, Number(userSnapData.submittedCount || 0));
-      const nextUnsuccessful = Math.min(submitted, uniqueIds.length);
+      const nextUnsuccessful = Math.min(submitted, Math.max(Number(userSnapData.unsuccessfulAnswers || 0) + 1, uniqueIds.length));
       const successful = Math.max(0, submitted - nextUnsuccessful);
       const hasBalanceOverride = userSnapData.balanceOverride !== undefined && userSnapData.balanceOverride !== null && userSnapData.balanceOverride !== "";
       const deduction = Math.max(0, Number(siteSettingsCache.deductionPerFail || 0));

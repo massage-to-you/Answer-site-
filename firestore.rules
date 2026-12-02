@@ -403,6 +403,115 @@ service cloud.firestore {
           get(jobPath).data.authorUID;
     }
 
+    // MY ANSWER EDIT: validate the user's paired profile/statistics update.
+    function validAnswerEditUserUpdate(userId) {
+      let jobId = request.resource.data.lastUpdatedJobId;
+      let jPath = /databases/$(database)/documents/jobs/$(jobId);
+      let job = getAfter(jPath).data;
+      let settings = exists(settingsPath())
+        ? get(settingsPath()).data
+        : {};
+      let deduction = settings.get("deductionPerFail", 0);
+      let oldBalance = resource.data.get(
+        "balance", resource.data.get("balanceOverride", 0)
+      );
+      let expectedBalance =
+        oldBalance > deduction ? oldBalance - deduction : 0;
+      let submitted = resource.data.get("submittedCount", 0);
+      let unsuccessful =
+        resource.data.get("unsuccessfulAnswers", 0) + 1;
+      let failureId =
+        job.get("failureTrackingId", "") is string &&
+        job.get("failureTrackingId", "") != ""
+          ? job.get("failureTrackingId", "")
+          : jobId;
+
+      return isSignedIn() &&
+        request.auth.uid == userId &&
+        jobId is string &&
+        jobId.size() > 0 &&
+        existsAfter(jPath) &&
+        job.authorUID == request.auth.uid &&
+        job.edited == true &&
+        job.lastUpdateEventId is string &&
+        job.lastUpdateEventId.size() > 0 &&
+        job.editCount == get(jPath).data.get("editCount", 0) + 1 &&
+        request.resource.data.lastAnswerUpdateEventId ==
+          job.lastUpdateEventId &&
+        request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly([
+            "unsuccessfulJobIds", "lastUpdatedJobId",
+            "lastAnswerUpdateEventId", "unsuccessfulAnswers",
+            "successfulAnswers", "successRate", "balance",
+            "balanceOverride", "updatedAt"
+          ]) &&
+        submitted is number &&
+        unsuccessful is number &&
+        request.resource.data.unsuccessfulAnswers == unsuccessful &&
+        request.resource.data.successfulAnswers ==
+          (submitted > unsuccessful ? submitted - unsuccessful : 0) &&
+        request.resource.data.successRate is number &&
+        request.resource.data.successRate >=
+          (submitted > 0
+            ? ((submitted - unsuccessful > 0
+                ? submitted - unsuccessful : 0) / submitted * 100) - 0.01
+            : 0) &&
+        request.resource.data.successRate <=
+          (submitted > 0
+            ? ((submitted - unsuccessful > 0
+                ? submitted - unsuccessful : 0) / submitted * 100) + 0.01
+            : 0) &&
+        deduction is number &&
+        deduction >= 0 &&
+        oldBalance is number &&
+        request.resource.data.balance is number &&
+        request.resource.data.balance >= expectedBalance - 0.01 &&
+        request.resource.data.balance <= expectedBalance + 0.01 &&
+        request.resource.data.unsuccessfulJobIds is list &&
+        request.resource.data.unsuccessfulJobIds.hasAll(
+          resource.data.get("unsuccessfulJobIds", [])
+        ) &&
+        request.resource.data.unsuccessfulJobIds.hasAny([failureId]) &&
+        (
+          (
+            resource.data.keys().hasAny(["balanceOverride"]) &&
+            resource.data.get("balanceOverride", "") != ""
+          )
+          ? (
+              resource.data.balanceOverride is number &&
+              request.resource.data.balanceOverride is number &&
+              request.resource.data.balanceOverride >= expectedBalance - 0.01 &&
+              request.resource.data.balanceOverride <= expectedBalance + 0.01
+            )
+          : request.resource.data.get("balanceOverride", null) ==
+              resource.data.get("balanceOverride", null)
+        );
+    }
+
+    // MY ANSWER EDIT: permit only the owner's paired, validated answer edit.
+    function validAnswerEditJobUpdate(jobId) {
+      let uPath = userPath(request.auth.uid);
+      let userAfter = getAfter(uPath).data;
+      let changed = request.resource.data.diff(resource.data)
+        .affectedKeys();
+      return isSignedIn() &&
+        resource.data.authorUID == request.auth.uid &&
+        request.resource.data.authorUID == resource.data.authorUID &&
+        changed.hasOnly([
+          "id", "jobId", "jobName", "answer", "image", "imageUrl",
+          "youtubeLink", "edited", "editCount", "failureTrackingId",
+          "lastUpdateEventId", "updatedAt"
+        ]) &&
+        request.resource.data.edited == true &&
+        request.resource.data.editCount ==
+          resource.data.get("editCount", 0) + 1 &&
+        request.resource.data.lastUpdateEventId is string &&
+        request.resource.data.lastUpdateEventId.size() > 0 &&
+        userAfter.lastUpdatedJobId == jobId &&
+        userAfter.lastAnswerUpdateEventId ==
+          request.resource.data.lastUpdateEventId;
+    }
+
     // Route user updates through exactly one validation branch.
     // This avoids evaluating every expensive branch for each profile write.
     function validUserUpdate(userId) {
@@ -438,6 +547,8 @@ service cloud.firestore {
                 )
             : changed.hasAny(["lastSubmittedJobId"])
               ? validPaidSubmissionUserUpdate(userId)
+            : changed.hasAny(["lastUpdatedJobId"])
+              ? validAnswerEditUserUpdate(userId)
             : changed.hasAny(["withdrawnTotal"])
               ? (
                   changed.hasOnly([
@@ -492,6 +603,8 @@ match /users/{userId} {
       allow create: if isAdmin() ||
         validPaidSubmissionJobCreate(jobId);
 
+      allow update: if isAdmin() ||
+        validAnswerEditJobUpdate(jobId);
 
       allow delete: if isAdmin() || (
         isSignedIn() &&

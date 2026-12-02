@@ -5325,7 +5325,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         showToast("Answer updated successfully. Balance deducted.");
       } catch (err) {
         console.error("Answer update failed:", err);
-        showAnswerUpdateError("Answer update failed: " + (err?.message || String(err)));
       } finally {
         if (btn) btn.disabled = false;
       }

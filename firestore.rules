@@ -239,9 +239,11 @@ service cloud.firestore {
 
     function validAnswerEditJobLink(jobId, eventId, oldIds, newIds) {
       let p = /databases/$(database)/documents/jobs/$(jobId);
-      let failureId = exists(p)
-        ? getAfter(p).data.get("failureTrackingId", jobId)
-        : jobId;
+      let rawFailureId = existsAfter(p)
+        ? getAfter(p).data.get("failureTrackingId", "")
+        : "";
+      let failureId = rawFailureId is string &&
+        rawFailureId.size() > 0 ? rawFailureId : jobId;
 
       return exists(p) && existsAfter(p) &&
         get(p).data.authorUID == request.auth.uid &&

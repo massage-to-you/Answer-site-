@@ -2718,39 +2718,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       window.__toastTimer = setTimeout(() => { t.style.display = "none"; }, 3000);
     }
 
-    function showAnswerUpdateError(error) {
-      const message = "Update failed: " + (error?.code ? error.code + " - " : "") + (error?.message || String(error || "Unknown error"));
-      let panel = document.getElementById("answerUpdateErrorPanel");
-      if (!panel) {
-        panel = document.createElement("section");
-        panel.id = "answerUpdateErrorPanel";
-        panel.setAttribute("role", "alertdialog");
-        panel.style.cssText = "position:fixed;z-index:999999;left:50%;top:50%;transform:translate(-50%,-50%);width:calc(100% - 28px);max-width:560px;max-height:86vh;overflow-y:auto;box-sizing:border-box;padding:3px;border-radius:18px;background:linear-gradient(135deg,#00e5ff,#8b5cf6,#ffcc55);box-shadow:0 12px 42px rgba(0,0,0,.55);";
-        panel.innerHTML = '<div style="background:#101522;color:#fff;border-radius:15px;padding:16px;box-sizing:border-box;"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;"><strong style="font-size:16px;">Answer Update Error</strong><button type="button" id="answerUpdateErrorClose" style="border:0;border-radius:9px;padding:7px 11px;background:#30394b;color:#fff;font-size:18px;">×</button></div><pre id="answerUpdateErrorText" style="margin:0;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font:13px/1.5 monospace;color:#f4f6ff;"></pre><button type="button" id="answerUpdateErrorCopy" style="width:100%;margin-top:14px;border:0;border-radius:11px;padding:12px;background:#16a085;color:#fff;font-weight:700;font-size:15px;">Copy Full Error</button><div id="answerUpdateErrorCopyStatus" style="min-height:18px;margin-top:7px;text-align:center;font-size:12px;color:#b8c7d9;"></div></div>';
-        document.body.appendChild(panel);
-        panel.querySelector("#answerUpdateErrorClose").addEventListener("click", () => panel.remove());
-        panel.querySelector("#answerUpdateErrorCopy").addEventListener("click", async () => {
-          const text = panel.querySelector("#answerUpdateErrorText").textContent || "";
-          try {
-            if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
-            else {
-              const area = document.createElement("textarea");
-              area.value = text; area.style.position = "fixed"; area.style.opacity = "0";
-              document.body.appendChild(area); area.select();
-              const copied = document.execCommand("copy"); area.remove();
-              if (!copied) throw new Error("Copy not available");
-            }
-            panel.querySelector("#answerUpdateErrorCopyStatus").textContent = "Copied. এখন এখানে Paste করে পাঠাও।";
-          } catch (_) {
-            panel.querySelector("#answerUpdateErrorCopyStatus").textContent = "Copy হয়নি। Error text long-press করে Copy করো।";
-          }
-        });
-      }
-      panel.querySelector("#answerUpdateErrorText").textContent = message;
-      panel.querySelector("#answerUpdateErrorCopyStatus").textContent = "";
-      panel.style.display = "block";
-    }
-
     function escapeHtml(str) {
       return String(str ?? "").replace(/[&<>"']/g, m => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -5034,10 +5001,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           )];
           const failedCount = Math.min(nextSubmitted, failedIds.length);
           const nextSuccessful = Math.max(0, nextSubmitted - failedCount);
-          const hasBalanceOverride =
-            freshUser.balanceOverride !== undefined &&
-            freshUser.balanceOverride !== null &&
-            freshUser.balanceOverride !== "";
+          const hasBalanceOverride = typeof freshUser.balanceOverride === "number" &&
+            Number.isFinite(freshUser.balanceOverride);
 
           const currentBalance = hasBalanceOverride
             ? Math.max(0, Number(freshUser.balanceOverride) || 0)
@@ -5241,7 +5206,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         const successful = Math.max(0, submitted - unsuccessful);
         const raw = Number(freshUser.balance !== undefined && freshUser.balance !== null && freshUser.balance !== "" ? freshUser.balance : (freshUser.balanceOverride ?? 0));
         const nextBalance = Math.max(0, (Number.isFinite(raw) ? raw : 0) - (alreadyFailed ? 0 : deduction));
-        const hasOverride = freshUser.balanceOverride !== undefined && freshUser.balanceOverride !== null && freshUser.balanceOverride !== "";
+        const hasOverride = typeof freshUser.balanceOverride === "number" && Number.isFinite(freshUser.balanceOverride);
         const jobUpdate = {
           id: nextId, jobId: nextId, jobName: updates.jobName, answer: updates.answer,
           image: updates.image || "", imageUrl: updates.image || "", youtubeLink: updates.youtubeLink || "",

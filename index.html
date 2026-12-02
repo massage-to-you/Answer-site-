@@ -5336,9 +5336,21 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           }
         }
         const hint = failedChecks.length
-          ? " | Check: " + failedChecks.slice(0, 5).join(", ")
-          : "";
-        throw new Error("Stage: " + (editDiagnostic?.stage || "unknown") + " | " + (error?.code ? error.code + " - " : "") + (error?.message || String(error)) + hint);
+          ? " | Check: " + failedChecks.slice(0, 8).join(", ")
+          : " | Client preflight: all mirrored checks passed";
+        const diagnosticDetails = {
+          authUid: editDiagnostic?.authUid || null,
+          jobPath: editDiagnostic?.jobPath || null,
+          userPath: editDiagnostic?.userPath || null,
+          planned: editDiagnostic?.planned || null,
+          rulePreflight: editDiagnostic?.rulePreflight || null
+        };
+        throw new Error(
+          "Stage: " + (editDiagnostic?.stage || "unknown") +
+          " | " + (error?.code ? error.code + " - " : "") +
+          (error?.message || String(error)) + hint +
+          " | Details: " + JSON.stringify(diagnosticDetails)
+        );
       }
       currentUserData = { ...currentUserData, ...committedUserData };
       allJobsCache = allJobsCache.map(item => String(item.docId || item.id) === String(oldId) ? { ...item, ...committedJobData, id: String(oldId), docId: String(oldId) } : item);

@@ -34,11 +34,11 @@ async function seed(jobId, edited = false) {
 async function isolatedJobUpdate() {
   await seed("job-only");
   const db = env.authenticatedContext(uid).firestore();
-  await assertSucceeds(updateDoc(doc(db, "jobs/job-only"), {
+  await assertFails(updateDoc(doc(db, "jobs/job-only"), {
     answer: "Updated answer", edited: true, editCount: 1,
     lastUpdateEventId: eventId, updatedAt: stamp
   }));
-  console.log("PASS: isolated job update");
+  console.log("PASS: isolated job update denied (atomic user+job update required)");
 }
 
 

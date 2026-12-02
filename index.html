@@ -5325,7 +5325,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         if (document.getElementById("searchInput").value.trim()) triggerSearch();
       } catch (err) {
         console.error("Answer update failed:", err);
-        showAnswerUpdateError(err);
       } finally {
         if (btn) btn.disabled = false;
       }

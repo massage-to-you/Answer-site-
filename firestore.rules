@@ -523,6 +523,74 @@ service cloud.firestore {
           get(jobPath).data.authorUID;
     }
 
+    // Route user updates through exactly one validation branch.
+    // This avoids evaluating every expensive branch for each profile write.
+    function validUserUpdate(userId) {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return isAdmin() || (
+        isSignedIn() &&
+        request.auth.uid == userId &&
+        (
+          changed.hasAny(["lastUpdatedJobId", "lastAnswerUpdateEventId"])
+            ? validAnswerEditUserUpdate(userId)
+            : changed.hasAny(["lastArchivedJobId", "deletedCount"])
+              ? (
+                  changed.hasOnly([
+                    "submittedCount", "deletedCount",
+                    "successfulAnswers", "unsuccessfulAnswers",
+                    "unsuccessfulJobIds", "successRate",
+                    "lastArchivedJobId", "balance",
+                    "balanceOverride", "updatedAt"
+                  ]) &&
+                  request.resource.data.get("unsuccessfulAnswers", 0) >=
+                    resource.data.get("unsuccessfulAnswers", 0) &&
+                  request.resource.data.lastArchivedJobId is string &&
+                  existsAfter(archivePath(request.resource.data.lastArchivedJobId)) &&
+                  getAfter(archivePath(request.resource.data.lastArchivedJobId)).data.authorUID == userId &&
+                  getAfter(archivePath(request.resource.data.lastArchivedJobId)).data.dislikes == 3 &&
+                  request.resource.data.balance is number &&
+                  request.resource.data.balance >= 0 &&
+                  request.resource.data.balance <= resource.data.get("balance", 0) &&
+                  (
+                    !request.resource.data.keys().hasAny(["balanceOverride"]) ||
+                    (
+                      request.resource.data.balanceOverride is number &&
+                      request.resource.data.balanceOverride == request.resource.data.balance
+                    )
+                  )
+                )
+            : changed.hasAny(["lastSubmittedJobId"])
+              ? validPaidSubmissionUserUpdate(userId)
+            : changed.hasAny(["withdrawnTotal"])
+              ? (
+                  changed.hasOnly([
+                    "balance", "balanceOverride", "withdrawnTotal", "updatedAt"
+                  ]) &&
+                  request.resource.data.balance is number &&
+                  request.resource.data.balanceOverride is number &&
+                  request.resource.data.balance >= 0 &&
+                  request.resource.data.balanceOverride >= 0 &&
+                  request.resource.data.balance == request.resource.data.balanceOverride &&
+                  request.resource.data.balance <= resource.data.get(
+                    "balanceOverride", resource.data.get("balance", 0)
+                  ) &&
+                  request.resource.data.withdrawnTotal is number &&
+                  request.resource.data.withdrawnTotal >= resource.data.get("withdrawnTotal", 0)
+                )
+            : changed.hasAny(["depositBalance", "validUntil"])
+              ? validDepositRenewalUserUpdate(userId)
+            : changed.hasAny([
+                "name", "age", "nation", "nationality", "telegramUsername"
+              ])
+              ? changed.hasOnly([
+                  "name", "age", "nation", "nationality",
+                  "telegramUsername", "updatedAt"
+                ])
+            : false
+        )
+      );
+    }
+
     // USER PROFILES
 match /users/{userId} {
   allow read: if isAdmin() ||
@@ -537,113 +605,7 @@ match /users/{userId} {
 
   allow create, delete: if isAdmin();
 
-  // Normal profile changes
-  allow update: if isAdmin() || (
-    request.resource.data.diff(resource.data)
-      .affectedKeys().hasAny([
-        "name", "age", "nation", "nationality",
-        "telegramUsername"
-      ]) &&
-    isSignedIn() &&
-    request.auth.uid == userId &&
-    request.resource.data.diff(resource.data)
-      .affectedKeys().hasOnly([
-        "name", "age", "nation", "nationality",
-        "telegramUsername", "updatedAt"
-      ])
-  )
-
-  // Balance decrease for withdrawal
-  || (
-    request.resource.data.diff(resource.data)
-      .affectedKeys().hasAny([
-        "withdrawnTotal"
-      ]) &&
-    isSignedIn() &&
-    request.auth.uid == userId &&
-    request.resource.data.diff(resource.data)
-      .affectedKeys().hasOnly([
-        "balance", "balanceOverride",
-        "withdrawnTotal", "updatedAt"
-      ]) &&
-    request.resource.data.balance is number &&
-    request.resource.data.balanceOverride is number
-    &&
-    request.resource.data.balance >= 0 &&
-    request.resource.data.balanceOverride >= 0 &&
-    request.resource.data.balance ==
-      request.resource.data.balanceOverride &&
-    request.resource.data.balance <=
-      resource.data.get("balanceOverride",
-        resource.data.get("balance", 0)) &&
-    request.resource.data.withdrawnTotal is number &&
-    request.resource.data.withdrawnTotal >=
-      resource.data.get("withdrawnTotal", 0)
-  )
-
-  // Atomic job submission and reward (fast field gate)
-  || (
-    request.resource.data.diff(resource.data)
-      .affectedKeys().hasAny(["submittedCount", "lastSubmittedJobId"]) &&
-    validPaidSubmissionUserUpdate(userId)
-  )
-
-  // Archive-related statistics and balance deduction
-  || (
-    request.resource.data.diff(resource.data)
-      .affectedKeys().hasAny(["lastArchivedJobId", "deletedCount"]) &&
-    isSignedIn() &&
-    request.auth.uid == userId &&
-    request.resource.data.diff(resource.data)
-      .affectedKeys().hasOnly([
-        "submittedCount", "deletedCount",
-        "successfulAnswers", "unsuccessfulAnswers",
-        "unsuccessfulJobIds", "successRate",
-        "lastArchivedJobId", "balance",
-        "balanceOverride", "updatedAt"
-      ]) &&
-    request.resource.data.get("unsuccessfulAnswers",
-      0) >=
-      resource.data.get("unsuccessfulAnswers", 0) &&
-    request.resource.data.lastArchivedJobId is
-      string &&
-    existsAfter(archivePath(
-      request.resource.data.lastArchivedJobId
-    )) &&
-    getAfter(archivePath(
-      request.resource.data.lastArchivedJobId
-    )).data.authorUID == userId &&
-    getAfter(archivePath(
-      request.resource.data.lastArchivedJobId
-    )).data.dislikes == 3 &&
-    request.resource.data.balance is number &&
-    request.resource.data.balance >= 0 &&
-    request.resource.data.balance <=
-      resource.data.get("balance", 0) &&
-    (
-      !request.resource.data.keys().hasAny(["balanceOverride"])
-      || (
-        request.resource.data.balanceOverride is
-          number &&
-        request.resource.data.balanceOverride ==
-          request.resource.data.balance
-      )
-    )
-  )
-
-  // User answer update + one deduction for every edit (fast field gate)
-  || (
-    request.resource.data.diff(resource.data)
-      .affectedKeys().hasAny(["lastUpdatedJobId", "lastAnswerUpdateEventId"]) &&
-    validAnswerEditUserUpdate(userId)
-  )
-
-  // Deposit balance renewal (fast field gate)
-  || (
-    request.resource.data.diff(resource.data)
-      .affectedKeys().hasAny(["depositBalance", "validUntil"]) &&
-    validDepositRenewalUserUpdate(userId)
-  );
+  allow update: if validUserUpdate(userId);
 }
 
     // JOBS

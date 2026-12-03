@@ -419,9 +419,12 @@ service cloud.firestore {
     function validUserDeleteArchiveUserUpdate(userId) {
       let jobId = request.resource.data.lastUserDeletedJobId;
       let oldIds = resource.data.get("unsuccessfulJobIds", []);
-      let failureId = getAfter(archivePath(jobId)).data.get("failureTrackingId", "") is string &&
-        getAfter(archivePath(jobId)).data.get("failureTrackingId", "") != ""
-        ? getAfter(archivePath(jobId)).data.get("failureTrackingId", "") : jobId;
+      let archivedJob = getAfter(archivePath(jobId)).data;
+      let failureId = archivedJob.get("failureTrackingId", "") is string &&
+        archivedJob.get("failureTrackingId", "") != ""
+        ? archivedJob.get("failureTrackingId", "")
+        : (archivedJob.get("id", "") is string &&
+          archivedJob.get("id", "") != "" ? archivedJob.get("id", "") : jobId);
       let alreadyFailed = oldIds is list && oldIds.hasAny([failureId]);
       let submitted = resource.data.get("submittedCount", 0);
       let unsuccessful = resource.data.get("unsuccessfulAnswers", 0) + (alreadyFailed ? 0 : 1);

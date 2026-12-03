@@ -5465,9 +5465,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         if (archiveSnap.exists()) throw new Error("An archive record already exists for this answer.");
         const job = jobSnap.data() || {}, user = userSnap.data() || {};
         if (String(job.authorUID || "") !== String(currentUser.uid)) throw new Error("You can only delete your own submitted answers.");
-        const oldIds = Array.isArray(user.unsuccessfulJobIds) ? user.unsuccessfulJobIds.map(String) : [];
-        const failureId = String(job.failureTrackingId || job.id || jobId);
-        const alreadyFailed = oldIds.includes(failureId);
+        // Keep stored ID types unchanged so the client calculation matches Firestore Rules.
+        const oldIds = Array.isArray(user.unsuccessfulJobIds) ? [...user.unsuccessfulJobIds] : [];
+        const failureId =
+          (typeof job.failureTrackingId === "string" && job.failureTrackingId.trim())
+            ? job.failureTrackingId
+            : ((typeof job.id === "string" && job.id.trim()) ? job.id : String(jobId));
+        const alreadyFailed = oldIds.some(id => id === failureId);
         const nextIds = alreadyFailed ? oldIds : [...oldIds, failureId];
         const submitted = Math.max(0, Number(user.submittedCount || 0));
         const unsuccessful = Math.max(0, Number(user.unsuccessfulAnswers || 0)) + (alreadyFailed ? 0 : 1);

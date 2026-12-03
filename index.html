@@ -5432,13 +5432,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (!currentUser) throw new Error("Please login again.");
       const jobRef = doc(db, "jobs", String(jobId));
       const userRef = doc(db, "users", currentUserDocId || currentUser.uid);
-      const settingsRef = doc(db, "siteSettings", "home");
       const archiveRef = doc(db, "archivedJobs", String(jobId));
       const archivedAt = new Date().toISOString();
       await runTransaction(db, async (transaction) => {
         const jobSnap = await transaction.get(jobRef);
         const userSnap = await transaction.get(userRef);
-        const settingsSnap = await transaction.get(settingsRef);
         const archiveSnap = await transaction.get(archiveRef);
         if (!jobSnap.exists()) throw new Error("This answer is no longer available.");
         if (!userSnap.exists()) throw new Error("User profile not found. Please login again.");
@@ -5452,18 +5450,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         const submitted = Math.max(0, Number(user.submittedCount || 0));
         const unsuccessful = Math.max(0, Number(user.unsuccessfulAnswers || 0)) + (alreadyFailed ? 0 : 1);
         const successful = Math.max(0, submitted - unsuccessful);
-        const settings = settingsSnap.exists() ? settingsSnap.data() : {};
-        const deduction = Math.max(0, Number(settings.deductionPerFail || 0));
-        const oldBalance = typeof user.balance === "number" ? user.balance : (typeof user.balanceOverride === "number" ? user.balanceOverride : 0);
-        const nextBalance = Math.max(0, oldBalance - (alreadyFailed ? 0 : deduction));
-        const hasOverride = typeof user.balanceOverride === "number";
         transaction.set(archiveRef, {...job,id:String(jobId),archived:true,autoDeleted:false,archivedReason:"User deleted",archiveStatus:"user_deleted",archivedAt,archivedBy:currentUser.uid});
         transaction.delete(jobRef);
         transaction.update(userRef, {
           unsuccessfulJobIds:nextIds,unsuccessfulAnswers:unsuccessful,successfulAnswers:successful,
           successRate:submitted?Number((successful/submitted*100).toFixed(2)):0,
-          balance:Number(nextBalance.toFixed(2)),
-          ...(hasOverride?{balanceOverride:Number(nextBalance.toFixed(2))}:{}),
           lastUserDeletedJobId:String(jobId),updatedAt:archivedAt
         });
       });

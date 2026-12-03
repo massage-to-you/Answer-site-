@@ -4727,6 +4727,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
                 <span class="correct-answer-label">Correct Answer:</span>
                 <div class="answer-text">${escapeHtml(ansText)}</div>
               </div>
+              ${dislikes > 0 && Array.isArray(j.dislikeSuggestions) && j.dislikeSuggestions.length ? `<div class="answer-container"><span class="correct-answer-label">Suggested Answer:</span>${j.dislikeSuggestions.slice(0, 2).map(s => `<div class="answer-text"><b>${escapeHtml(s.loginId || s.uid || "User")}:</b> ${escapeHtml(s.suggestedAnswer || "")}</div>`).join("")}</div>` : ""}
               <div class="card-actions">
                 <button type="button" class="copy-btn" onclick="copyAnswerText(decodeURIComponent('${encodeURIComponent(ansText)}'))"><i class="fa-regular fa-copy"></i> Copy Answer</button>
                 ${ytLink ? `<a href="${escapeHtml(ytLink)}" target="_blank" rel="noopener noreferrer" class="yt-btn"><i class="fa-brands fa-youtube"></i> Watch Video</a>` : ""}
@@ -5127,7 +5128,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           <div class="my-ans-info">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:nowrap;">
               <strong style="color:#fff;min-width:0;overflow-wrap:anywhere;">${escapeHtml(item.jobName)}</strong>
-              <button type="button" class="update-btn" data-edit-answer="${escapeHtml(item.docId || item.id)}" style="flex:0 0 auto;">Update</button>
+              <button type="button" class="update-btn" data-delete-answer="${escapeHtml(item.docId || item.id)}" style="flex:0 0 auto;">Delete</button>
             </div>
             <div style="font-size:12px; color:var(--neon-blue);">Job ID: ${escapeHtml(item.jobId || item.id)}${item.edited ? ` · Updated (Counted as Unsuccessful)${item.editCount ? ` (${item.editCount})` : ''}` : ''}</div>
             <div style="font-size:12px; color:var(--success); font-weight:700; margin-top:4px; white-space:pre-wrap;">${escapeHtml(item.answer)}</div>
@@ -5427,11 +5428,65 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       }
     };
 
-    document.getElementById("myAnswerList")?.addEventListener("click", e => {
-      const editBtn = e.target.closest("[data-edit-answer]");
-      if (editBtn) {
-        openEditAnswerModal(editBtn.dataset.editAnswer);
-      }
+    async function softDeleteMyAnswer(jobId) {
+      if (!currentUser) throw new Error("Please login again.");
+      const jobRef = doc(db, "jobs", String(jobId));
+      const userRef = doc(db, "users", currentUserDocId || currentUser.uid);
+      const settingsRef = doc(db, "siteSettings", "home");
+      const archiveRef = doc(db, "archivedJobs", String(jobId));
+      const archivedAt = new Date().toISOString();
+      await runTransaction(db, async (transaction) => {
+        const jobSnap = await transaction.get(jobRef);
+        const userSnap = await transaction.get(userRef);
+        const settingsSnap = await transaction.get(settingsRef);
+        const archiveSnap = await transaction.get(archiveRef);
+        if (!jobSnap.exists()) throw new Error("This answer is no longer available.");
+        if (!userSnap.exists()) throw new Error("User profile not found. Please login again.");
+        if (archiveSnap.exists()) throw new Error("An archive record already exists for this answer.");
+        const job = jobSnap.data() || {}, user = userSnap.data() || {};
+        if (String(job.authorUID || "") !== String(currentUser.uid)) throw new Error("You can only delete your own submitted answers.");
+        const oldIds = Array.isArray(user.unsuccessfulJobIds) ? user.unsuccessfulJobIds.map(String) : [];
+        const failureId = String(job.failureTrackingId || job.id || jobId);
+        const alreadyFailed = oldIds.includes(failureId);
+        const nextIds = alreadyFailed ? oldIds : [...oldIds, failureId];
+        const submitted = Math.max(0, Number(user.submittedCount || 0));
+        const unsuccessful = Math.max(0, Number(user.unsuccessfulAnswers || 0)) + (alreadyFailed ? 0 : 1);
+        const successful = Math.max(0, submitted - unsuccessful);
+        const settings = settingsSnap.exists() ? settingsSnap.data() : {};
+        const deduction = Math.max(0, Number(settings.deductionPerFail || 0));
+        const oldBalance = typeof user.balance === "number" ? user.balance : (typeof user.balanceOverride === "number" ? user.balanceOverride : 0);
+        const nextBalance = Math.max(0, oldBalance - (alreadyFailed ? 0 : deduction));
+        const hasOverride = typeof user.balanceOverride === "number";
+        transaction.set(archiveRef, {...job,id:String(jobId),archived:true,autoDeleted:false,archivedReason:"User deleted",archiveStatus:"user_deleted",archivedAt,archivedBy:currentUser.uid});
+        transaction.delete(jobRef);
+        transaction.update(userRef, {
+          unsuccessfulJobIds:nextIds,unsuccessfulAnswers:unsuccessful,successfulAnswers:successful,
+          successRate:submitted?Number((successful/submitted*100).toFixed(2)):0,
+          balance:Number(nextBalance.toFixed(2)),
+          ...(hasOverride?{balanceOverride:Number(nextBalance.toFixed(2))}:{}),
+          lastUserDeletedJobId:String(jobId),updatedAt:archivedAt
+        });
+      });
+      const freshUserSnap = await getDoc(userRef);
+      if (freshUserSnap.exists()) currentUserData = {...currentUserData,...freshUserSnap.data()};
+      allJobsCache = allJobsCache.filter(item => String(item.docId || item.id) !== String(jobId));
+      renderMyAnswers();
+      renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
+      renderUserWallets();
+      if (document.getElementById("searchInput")?.value.trim()) triggerSearch();
+    }
+    document.getElementById("myAnswerList")?.addEventListener("click", async e => {
+      const deleteBtn = e.target.closest("[data-delete-answer]");
+      if (!deleteBtn) return;
+      const jobId = deleteBtn.dataset.deleteAnswer;
+      const item = allJobsCache.find(a => String(a.docId || a.id) === String(jobId));
+      if (!item) { showToast("Answer not found. Refresh and try again."); return; }
+      window.alert("Deleting this answer will count it as unsuccessful. The answer will be archived for Admin review, not permanently erased.");
+      if (!window.confirm("Are you sure you want to delete this answer?")) return;
+      deleteBtn.disabled = true;
+      try { await softDeleteMyAnswer(jobId); showToast("Answer deleted and archived. Unsuccessful count updated."); }
+      catch (error) { console.error("My answer soft-delete failed:",error); showToast("Delete failed: "+(error?.code||error?.message||String(error))); }
+      finally { deleteBtn.disabled = false; }
     });
 
     window.saveProfile = async function(e) {

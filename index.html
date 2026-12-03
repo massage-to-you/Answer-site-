@@ -3711,71 +3711,64 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (metaEl) metaEl.innerHTML = `Submitted Jobs: ${stats.submitted}<br>Unsuccessful Jobs (Updated/Deleted): ${stats.unsuccessful}<br>Successful Jobs: ${stats.successful}`;
     }
 
-    async function recordUnsuccessfulJobForUser(authorUid, authorLoginId, jobIdentifier, archiveDocId = "") {
-      const targetUid = String(authorUid || "").trim();
-      if (!targetUid || targetUid === "Admin") return;
-
-      let targetDocId = targetUid;
-      let userSnapData = null;
-
-      if (currentUser && currentUser.uid === targetUid) {
-        targetDocId = currentUserDocId || targetUid;
-        userSnapData = { ...currentUserData };
-      } else {
-        const directSnap = await getDoc(doc(db, "users", targetUid));
-        if (directSnap.exists()) {
-          targetDocId = directSnap.id;
-          userSnapData = directSnap.data();
-        } else if (authorLoginId) {
-          const qSnap = await getDocs(query(collection(db, "users"), where("loginId", "==", authorLoginId), limit(1)));
-          if (!qSnap.empty) {
-            targetDocId = qSnap.docs[0].id;
-            userSnapData = qSnap.docs[0].data();
-          }
-        }
+    async function findAuthorProfileRef(authorUid, authorLoginId = "") {
+      const uid = String(authorUid || "").trim();
+      if (!uid || uid === "Admin") return null;
+      const directRef = doc(db, "users", uid);
+      const directSnap = await getDoc(directRef);
+      if (directSnap.exists()) return directRef;
+      if (authorLoginId) {
+        const qSnap = await getDocs(query(
+          collection(db, "users"),
+          where("loginId", "==", authorLoginId),
+          limit(1)
+        ));
+        if (!qSnap.empty) return qSnap.docs[0].ref;
       }
+      return null;
+    }
 
-      if (!userSnapData) return;
+    function buildUnsuccessfulProfileUpdate(userData, failureId, archiveId) {
+      const oldIds = Array.isArray(userData.unsuccessfulJobIds)
+        ? userData.unsuccessfulJobIds.map(String) : [];
+      const id = String(failureId || archiveId || "").trim();
+      if (!id) throw new Error("Missing failure tracking ID.");
+      if (oldIds.includes(id)) return null;
 
-      const existingIds = Array.isArray(userSnapData.unsuccessfulJobIds)
-        ? userSnapData.unsuccessfulJobIds.map(String)
-        : [];
-      const keyStr = String(jobIdentifier || "").trim();
-      const uniqueIds = keyStr && !existingIds.includes(keyStr)
-        ? [...existingIds, keyStr]
-        : existingIds;
-      if (keyStr && existingIds.includes(keyStr)) return;
-      const submitted = Math.max(0, Number(userSnapData.submittedCount || 0));
-      const nextUnsuccessful = Math.min(submitted, Math.max(Number(userSnapData.unsuccessfulAnswers || 0) + 1, uniqueIds.length));
-      const successful = Math.max(0, submitted - nextUnsuccessful);
-      const hasBalanceOverride = userSnapData.balanceOverride !== undefined && userSnapData.balanceOverride !== null && userSnapData.balanceOverride !== "";
+      const submitted = Math.max(0, Number(userData.submittedCount || 0));
+      const nextCount = Math.min(submitted, Math.max(
+        Number(userData.unsuccessfulAnswers || 0) + 1,
+        oldIds.length + 1
+      ));
+      if (nextCount <= Number(userData.unsuccessfulAnswers || 0)) {
+        throw new Error("Unsuccessful count cannot exceed submitted jobs.");
+      }
+      const successful = Math.max(0, submitted - nextCount);
+      const hasOverride = userData.balanceOverride !== undefined &&
+        userData.balanceOverride !== null && userData.balanceOverride !== "";
       const deduction = Math.max(0, Number(siteSettingsCache.deductionPerFail || 0));
-      // The saved balance is already the current wallet amount. Deduct once;
-      // do not recalculate from the old balance and accidentally skip the deduction.
-      const nextBalance = Math.max(0, computeUserBalance(userSnapData) - deduction);
-      const profileUpdate = {
-        unsuccessfulAnswers: nextUnsuccessful,
-        unsuccessfulJobIds: uniqueIds,
-        balance: Number(nextBalance.toFixed(2)),
-        ...(hasBalanceOverride ? { balanceOverride: Number(nextBalance.toFixed(2)) } : {}),
+      const nextBalance = Math.max(0, computeUserBalance(userData) - deduction);
+      return {
+        unsuccessfulAnswers: nextCount,
+        deleteCount: nextCount,
+        unsuccessfulJobIds: [...oldIds, id],
         successfulAnswers: successful,
         successRate: submitted ? Number((successful / submitted * 100).toFixed(2)) : 0,
+        balance: Number(nextBalance.toFixed(2)),
+        ...(hasOverride ? { balanceOverride: Number(nextBalance.toFixed(2)) } : {}),
+        lastArchivedJobId: String(archiveId || id),
         updatedAt: new Date().toISOString()
       };
-      if (archiveDocId) profileUpdate.lastArchivedJobId = String(archiveDocId);
-      await updateDoc(doc(db, "users", targetDocId), profileUpdate);
+    }
 
-      if (currentUser && currentUser.uid === targetUid) {
-        currentUserData = {
-          ...currentUserData,
-          unsuccessfulAnswers: nextUnsuccessful,
-          unsuccessfulJobIds: uniqueIds,
-          balance: Number(nextBalance.toFixed(2)),
-          successfulAnswers: successful
-        };
-        renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
-        renderUserWallets();
-      }
+    function refreshCurrentUserAfterFailureUpdate(update) {
+      if (!update || !currentUserData) return;
+      currentUserData = {
+        ...currentUserData,
+        ...update
+      };
+      renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
+      renderUserWallets();
     }
 
     function applyFormBuilderRules() {
@@ -4799,33 +4792,58 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           : `Your answer has disliked by ${dislikerLogin}\n(${displayJobId}).`;
 
         if (nextDislikes >= 3) {
-          const batch = writeBatch(db);
-          batch.set(reactionRef, {
-            uid: currentUser.uid,
-            type: "dislike",
-            reaction: "dislike",
-            suggestedAnswer: suggestion,
-            createdAt: reactionTime
-          });
-          batch.set(doc(db, "archivedJobs", docId), {
-            ...jobData,
-            id: docId,
-            dislikes: nextDislikes,
-            dislikeSuggestions: suggestions,
-            archived: true,
-            autoDeleted: true,
-            archivedReason: "3_dislikes",
-            archiveStatus: "archived",
-            archivedAt: reactionTime,
-            archivedBy: currentUser.uid
-          });
-          batch.delete(jobRef);
-          await batch.commit();
+          const archiveRef = doc(db, "archivedJobs", docId);
+          const authorProfileRef = authorUid
+            ? await findAuthorProfileRef(authorUid, String(jobData.authorLoginId || jobData.loginId || ""))
+            : null;
 
-          try {
-            await recordUnsuccessfulJobForUser(authorUid, String(jobData.authorLoginId || jobData.loginId || ""), jobData.failureTrackingId || docId, docId);
-          } catch (profileError) {
-            console.warn("Unsuccessful count awaits Firestore permission update:", profileError);
+          await runTransaction(db, async (transaction) => {
+            const liveSnap = await transaction.get(jobRef);
+            const archiveSnap = await transaction.get(archiveRef);
+            const reactionSnap = await transaction.get(reactionRef);
+            const profileSnap = authorProfileRef
+              ? await transaction.get(authorProfileRef) : null;
+
+            if (!liveSnap.exists()) throw new Error("Job is no longer available.");
+            if (archiveSnap.exists()) throw new Error("This job is already archived.");
+            if (reactionSnap.exists()) throw new Error("You have already disliked this job.");
+            const liveJob = liveSnap.data() || {};
+            if (String(liveJob.authorUID || "") !== authorUid) {
+              throw new Error("Job owner changed. Please refresh and try again.");
+            }
+
+            transaction.set(reactionRef, {
+              uid: currentUser.uid,
+              type: "dislike",
+              reaction: "dislike",
+              suggestedAnswer: suggestion,
+              createdAt: reactionTime
+            });
+            transaction.set(archiveRef, {
+              ...liveJob,
+              id: docId,
+              dislikes: nextDislikes,
+              dislikeSuggestions: suggestions,
+              archived: true,
+              autoDeleted: true,
+              archivedReason: "3_dislikes",
+              archiveStatus: "archived",
+              archivedAt: reactionTime,
+              archivedBy: currentUser.uid
+            });
+            transaction.delete(jobRef);
+
+            if (profileSnap?.exists()) {
+              const profileData = profileSnap.data() || {};
+              const failureId = liveJob.failureTrackingId || docId;
+              const profileUpdate = buildUnsuccessfulProfileUpdate(profileData, failureId, docId);
+              if (profileUpdate) transaction.update(authorProfileRef, profileUpdate);
+            }
+          });
+
+          if (authorProfileRef && currentUser.uid === authorUid) {
+            const freshProfile = await getDoc(authorProfileRef);
+            if (freshProfile.exists()) refreshCurrentUserAfterFailureUpdate(freshProfile.data());
           }
         } else {
           const batch = writeBatch(db);
@@ -5118,19 +5136,23 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const archiveRef = doc(db, "archivedJobs", String(jobId));
       const archivedAt = new Date().toISOString();
 
-      // Keep the delete atomic: archive first, then remove the live job.
-      // No user-profile/statistics write is needed for hiding it from My Answer.
+      const userRef = doc(db, "users", currentUserDocId || currentUser.uid);
       await runTransaction(db, async (transaction) => {
         const jobSnap = await transaction.get(jobRef);
         const archiveSnap = await transaction.get(archiveRef);
+        const userSnap = await transaction.get(userRef);
 
         if (!jobSnap.exists()) throw new Error("This answer is no longer available.");
         if (archiveSnap.exists()) throw new Error("An archive record already exists for this answer.");
+        if (!userSnap.exists()) throw new Error("Your user profile could not be found.");
 
         const job = jobSnap.data() || {};
         if (String(job.authorUID || "") !== String(currentUser.uid)) {
           throw new Error("You can only delete your own submitted answers.");
         }
+
+        const failureId = String(job.failureTrackingId || jobId);
+        const profileUpdate = buildUnsuccessfulProfileUpdate(userSnap.data() || {}, failureId, String(jobId));
 
         transaction.set(archiveRef, {
           ...job,
@@ -5142,7 +5164,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           archivedBy: currentUser.uid
         });
         transaction.delete(jobRef);
+        if (profileUpdate) transaction.update(userRef, profileUpdate);
       });
+
+      const refreshedUser = await getDoc(userRef);
+      if (refreshedUser.exists()) {
+        currentUserData = refreshedUser.data();
+      }
 
       allJobsCache = allJobsCache.filter(item =>
         String(item.docId || item.id) !== String(jobId)

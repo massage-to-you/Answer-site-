@@ -330,7 +330,7 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
     </div>
     <div class="panel" style="margin-top:12px">
      <div class="panel-head"><h3>Disliked Jobs · Admin Review (1–2 Dislikes)</h3><button class="btn secondary" id="refreshDislikedJobs">Refresh</button></div>
-     <div class="table-wrap"><table><thead><tr><th>JOB ID</th><th>JOB NAME</th><th>DISLIKES</th><th>SUBMITTER</th><th>SUGGESTIONS</th></tr></thead><tbody id="dislikedJobsBody"></tbody></table></div>
+     <div class="table-wrap"><table><thead><tr><th>JOB ID</th><th>JOB NAME</th><th>DISLIKES</th><th>SUBMITTER</th><th>SUGGESTIONS</th><th>STATUS</th></tr></thead><tbody id="dislikedJobsBody"></tbody></table></div>
      <div class="empty" id="dislikedJobsEmpty">No disliked jobs awaiting review.</div>
     </div>
    </section>
@@ -982,6 +982,7 @@ function showDashboard(){
   onSnapshot(collection(db,"archivedJobs"),snap=>{
    archivedJobs=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(b.archivedAt||"").localeCompare(String(a.archivedAt||"")));
    renderArchives();
+   renderDislikedJobs();
   },()=>{});
 
   onSnapshot(collection(db,"activityLogs"),snap=>{
@@ -2104,10 +2105,16 @@ $("archivesBody").addEventListener("click",e=>{const v=e.target.closest("[data-v
 
 async function loadJobs(){ $("jobsEmpty").textContent="Loading jobs...";try{const s=await getDocs(collection(db,"jobs"));jobs=s.docs.map(d=>({id:d.id,...d.data()}));$("totalJobs").textContent=jobs.length;const recent=[...jobs].slice(-6).reverse();$("recentJobsBody").innerHTML=recent.map(j=>`<tr><td>${esc(j.id)}</td><td>${esc(j.jobName||"—")}</td><td>${esc(j.authorLoginId||j.authorUID||"—")}</td></tr>`).join("")||'<tr><td colspan="3">No jobs yet.</td></tr>';renderJobs();renderWorkHistory()}catch(e){$("jobsEmpty").textContent="Could not load jobs: "+(e.code||e.message)}}
 function renderDislikedJobs(){
- const list=jobs.filter(j=>Number(j.dislikes||0)>0 && Number(j.dislikes||0)<3);
+ const liveList=jobs.filter(j=>Number(j.dislikes||0)>0 && Number(j.dislikes||0)<3)
+  .map(j=>({...j,_reviewStatus:`${Number(j.dislikes||0)}/3 Dislikes`}));
+ const userDeleted=archivedJobs.filter(j=>j.archiveStatus==="user_deleted")
+  .map(j=>({...j,_reviewStatus:"User Deleted"}));
+ const list=[...liveList,...userDeleted];
  $("dislikedJobsBody").innerHTML=list.map(j=>{
-  const suggestions=(Array.isArray(j.dislikeSuggestions)?j.dislikeSuggestions:[]).map((s,i)=>`${i+1}. ${esc(s.suggestedAnswer||"")}`).join("<br>")||"No suggestion text";
-  return `<tr><td>${esc(j.jobId||j.id)}</td><td>${esc(j.jobName||"—")}</td><td><span class="tag warn">${Number(j.dislikes||0)}/3</span></td><td>${esc(j.authorLoginId||j.authorUID||"—")}</td><td>${suggestions}</td></tr>`;
+  const suggestions=(Array.isArray(j.dislikeSuggestions)?j.dislikeSuggestions:[]).slice(0,2)
+   .map((s,i)=>`${i+1}. <b>${esc(s.loginId||s.uid||"User")}</b>: ${esc(s.suggestedAnswer||"")}`)
+   .join("<br>")||"No suggestion text";
+  return `<tr><td>${esc(j.jobId||j.id)}</td><td>${esc(j.jobName||"—")}</td><td><span class="tag warn">${Number(j.dislikes||0)}/3</span></td><td>${esc(j.authorLoginId||j.authorUID||"—")}</td><td>${suggestions}</td><td><span class="tag ${j.archiveStatus==="user_deleted"?"danger":"warn"}">${esc(j._reviewStatus)}</span></td></tr>`;
  }).join("");
  $("dislikedJobsEmpty").classList.toggle("hidden",list.length>0);
 }

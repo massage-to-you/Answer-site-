@@ -84,12 +84,15 @@ beforeEach(async () => {
 
 describe("Answer Site manual delete Firestore rules", () => {
   it("isolates archive creation permission", async () => {
+    let jobData;
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const snap = await getDoc(doc(ctx.firestore(), "jobs", jobId));
+      jobData = snap.data();
+    });
+
     const db = testEnv.authenticatedContext(uid).firestore();
-    const jobSnap = await testEnv.withSecurityRulesDisabled(async (ctx) =>
-      getDoc(doc(ctx.firestore(), "jobs", jobId))
-    );
     await assertSucceeds(
-      setDoc(doc(db, "archivedJobs", jobId), archiveData(jobSnap.data()))
+      setDoc(doc(db, "archivedJobs", jobId), archiveData(jobData))
     );
   });
 
@@ -107,7 +110,7 @@ describe("Answer Site manual delete Firestore rules", () => {
   it("isolates user counter update permission when the matching archive exists", async () => {
     await testEnv.withSecurityRulesDisabled(async (ctx) => {
       const db = ctx.firestore();
-      const jobSnap = await doc(db, "jobs", jobId).get();
+      const jobSnap = await getDoc(doc(db, "jobs", jobId));
       await setDoc(doc(db, "archivedJobs", jobId), archiveData(jobSnap.data()));
     });
 
@@ -135,11 +138,14 @@ describe("Answer Site manual delete Firestore rules", () => {
       tx.update(userRef, profileUpdate());
     }));
 
-    const verifyDb = testEnv.withSecurityRulesDisabled((ctx) => ctx.firestore());
+    let verifyDb;
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      verifyDb = ctx.firestore();
+    });
     const [jobAfter, archiveAfter, userAfter] = await Promise.all([
-      verifyDb.then(db2 => getDoc(doc(db2, "jobs", jobId))),
-      verifyDb.then(db2 => getDoc(doc(db2, "archivedJobs", jobId))),
-      verifyDb.then(db2 => getDoc(doc(db2, "users", uid)))
+      getDoc(doc(verifyDb, "jobs", jobId)),
+      getDoc(doc(verifyDb, "archivedJobs", jobId)),
+      getDoc(doc(verifyDb, "users", uid))
     ]);
 
     expect(jobAfter.exists()).toBe(false);

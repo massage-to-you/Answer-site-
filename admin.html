@@ -268,7 +268,7 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
     <div class="panel">
      <div class="panel-head"><h3>All Users</h3><button class="btn secondary" id="refreshUsers">Refresh</button></div>
      <div class="toolbar"><input class="search" id="userSearch" placeholder="Search Login ID or name"><select id="userFilter"><option value="all">All Status</option><option value="active">Active</option><option value="blocked">Blocked</option></select></div>
-     <div class="actions" style="margin:10px 0;flex-wrap:wrap"><button class="btn danger" id="zeroSelectedBalances">Set Selected Balance to 0</button><button class="btn danger" id="zeroAllBalances">Set ALL Users Balance to 0</button><span class="small">This changes withdrawable balance only; Deposit Balance stays unchanged.</span></div><div class="table-wrap"><table><thead><tr><th><input type="checkbox" id="selectAllUsers" aria-label="Select all visible users"></th><th>LOGIN ID</th><th>NAME</th><th>STATUS</th><th>BALANCE</th><th>DEPOSIT</th><th>VALID UNTIL</th><th>SUBMITTED</th><th>SUCCESS RATE</th><th>WORKUP FRAMES</th><th>WITHDRAW / DEPOSIT</th><th>ACTION</th></tr></thead><tbody id="usersBody"></tbody></table></div><div class="empty" id="usersEmpty">Loading...</div>
+     <div class="actions" style="margin:10px 0;flex-wrap:wrap"><button class="btn danger" id="zeroSelectedBalances">Set Selected Balance to 0</button><button class="btn danger" id="zeroAllBalances">Set ALL Users Balance to 0</button><button class="btn secondary" id="syncDeleteCounts">Sync Delete Counts</button><span class="small">Balance buttons affect withdrawable balance only. Sync Delete Counts aligns deleteCount with unsuccessfulAnswers for all users.</span></div><div class="table-wrap"><table><thead><tr><th><input type="checkbox" id="selectAllUsers" aria-label="Select all visible users"></th><th>LOGIN ID</th><th>NAME</th><th>STATUS</th><th>BALANCE</th><th>DEPOSIT</th><th>VALID UNTIL</th><th>SUBMITTED</th><th>SUCCESS RATE</th><th>WORKUP FRAMES</th><th>WITHDRAW / DEPOSIT</th><th>ACTION</th></tr></thead><tbody id="usersBody"></tbody></table></div><div class="empty" id="usersEmpty">Loading...</div>
     </div>
    </section>
 
@@ -1267,6 +1267,36 @@ async function loadUsers(){
  }
 }
 
+async function syncDeleteCountsForAllUsers(){
+ const button=$("syncDeleteCounts");
+ if(!users.length){toast("Load users first, then try again.");return;}
+ const targets=users.filter(u=>{
+  const unsuccessful=Math.max(0,Number(u.unsuccessfulAnswers)||0);
+  return !Number.isFinite(Number(u.deleteCount)) || Number(u.deleteCount)!==unsuccessful;
+ });
+ if(!targets.length){toast("All user delete counts are already synchronized.");return;}
+ if(!await websiteConfirm("Synchronize deleteCount with unsuccessfulAnswers for "+targets.length+" user(s)? This does not change unsuccessfulAnswers or wallet balances.","Sync Delete Counts"))return;
+ if(button)button.disabled=true;
+ try{
+  for(let i=0;i<targets.length;i+=400){
+   const batch=writeBatch(db);
+   targets.slice(i,i+400).forEach(u=>batch.update(doc(db,"users",u.id),{
+    deleteCount:Math.max(0,Number(u.unsuccessfulAnswers)||0),
+    updatedAt:new Date().toISOString()
+   }));
+   await batch.commit();
+  }
+  await logAction("Synchronized delete counts",targets.length+" user profile(s); deleteCount aligned with unsuccessfulAnswers");
+  await loadUsers();
+  toast("Delete counts synchronized for "+targets.length+" user(s).");
+ }catch(err){
+  toast("Count sync failed: "+(err.code||err.message));
+  await loadUsers();
+ }finally{if(button)button.disabled=false;}
+}
+$("syncDeleteCounts").addEventListener("click",syncDeleteCountsForAllUsers);
+
+
 function renderUsers(){
  const q=$("userSearch").value.toLowerCase().trim(),f=$("userFilter").value;
  const list=users.filter(u=>(`${loginOf(u)} ${u.name||""}`).toLowerCase().includes(q)&&(f==="all"||(f==="blocked"?blocked(u):!blocked(u))));
@@ -1435,6 +1465,7 @@ $("saveProfileBtn").addEventListener("click",async()=>{
    deletedCount:deleted,
    successfulAnswers:success,
    unsuccessfulAnswers:fail,
+   deleteCount:fail,
    unsuccessfulJobIds:fail===0?[]:(Array.isArray(currentUser.unsuccessfulJobIds)?currentUser.unsuccessfulJobIds.map(String).slice(0,fail):[]),
    successRate:rate,
    updatedAt:new Date().toISOString()

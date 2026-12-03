@@ -3218,7 +3218,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         renderUserWallets();
         e.target.reset();
         await loadMyDwHistory();
-        showToast("Withdraw request submitted.");
+        await showAnswerDeleteDialog({title:"Withdraw Request",message:"Withdraw request submitted.",confirmText:"OK"});
       } catch (err) {
         showToast("Withdraw failed: " + (err.message || err));
       } finally {
@@ -3267,7 +3267,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         e.target.reset();
         updateDepositSendNumber();
         await loadMyDwHistory();
-        showToast("Deposit request submitted for admin approval.");
+        await showAnswerDeleteDialog({title:"Deposit Request",message:"Deposit request submitted for admin approval.",confirmText:"OK"});
       } catch (err) {
         showToast("Deposit failed: " + (err.message || err));
       } finally {
@@ -3325,10 +3325,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         return;
       }
 
-      const ok = await window.uiConfirm(
-        `Deduct ${fmtMoney(fee)} BDT from your Deposit Balance to renew your account for ${Math.max(1,Number(renewAccountSettingsCache.validityDays)||30)} days?`,
-        "Renew Account With Deposit Balance"
-      );
+      const ok = await showAnswerDeleteDialog({
+        title:"Renew Account With Deposit Balance",
+        message:`Deduct ${fmtMoney(fee)} BDT from your Deposit Balance to renew your account for ${Math.max(1,Number(renewAccountSettingsCache.validityDays)||30)} days?`,
+        confirmText:"Confirm",
+        cancelText:"Cancel",
+        danger:true
+      });
       if (!ok) return;
 
       isRenewingWithDeposit = true;
@@ -3372,7 +3375,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         if (valInput) valInput.value = nextValidStr;
 
         renderUserWallets();
-        showToast(`Account renewed until ${nextValidStr}!`);
+        await showAnswerDeleteDialog({title:"Account Renewed",message:`Account renewed until ${nextValidStr}!`,confirmText:"OK"});
 
         try {
           await addDoc(collection(db, "renewRequests"), {
@@ -5110,8 +5113,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         }
 
         savePendingJobReloadState(jobIdRaw, jobName);
-        showJobReloadPopup(jobIdRaw, jobName);
-        showToast("Answer submitted successfully! Balance updated.");
+        const postedOk = await showAnswerDeleteDialog({
+          title:"Answer Posted!",
+          message:"Answer submitted successfully! Balance updated.\n\nPlease reload WorkUpJob\nJob ID: " + jobIdRaw + (jobName ? " · " + jobName : ""),
+          confirmText:"OK"
+        });
+        if (postedOk) confirmAndReloadWorkUpJob();
 
       } catch (err) {
         console.error("Atomic answer submission failed:", err);
@@ -5547,7 +5554,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           updatedAt: new Date().toISOString()
         }, { merge: true });
         currentUserData = { ...currentUserData, name, age, nationality, telegramUsername };
-        showToast("Profile updated.");
+        await showAnswerDeleteDialog({title:"Profile Updated",message:"Profile updated.",confirmText:"OK"});
       } catch (err) {
         showToast("Could not update profile: " + (err.message || err));
       }
@@ -5593,7 +5600,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         });
         e.target.reset();
         await loadMyRenewHistory();
-        showToast("Renewal request submitted!");
+        await showAnswerDeleteDialog({title:"Renewal Request",message:"Renewal request submitted!",confirmText:"OK"});
       } catch (err) {
         showToast("Could not submit renewal request: " + (err.message || err));
       } finally {

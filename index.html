@@ -3727,18 +3727,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         throw new Error("Unsuccessful count cannot exceed submitted jobs.");
       }
       const successful = Math.max(0, submitted - nextCount);
-      const hasOverride = userData.balanceOverride !== undefined &&
-        userData.balanceOverride !== null && userData.balanceOverride !== "";
-      const deduction = Math.max(0, Number(siteSettingsCache.deductionPerFail || 0));
-      const nextBalance = Math.max(0, computeUserBalance(userData) - deduction);
       return {
         unsuccessfulAnswers: nextCount,
         deleteCount: nextCount,
         unsuccessfulJobIds: [...oldIds, id],
         successfulAnswers: successful,
         successRate: submitted ? Number((successful / submitted * 100).toFixed(2)) : 0,
-        balance: Number(nextBalance.toFixed(2)),
-        ...(hasOverride ? { balanceOverride: Number(nextBalance.toFixed(2)) } : {}),
         lastArchivedJobId: String(archiveId || id),
         updatedAt: new Date().toISOString()
       };

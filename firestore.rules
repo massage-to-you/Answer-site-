@@ -431,14 +431,15 @@ service cloud.firestore {
         ]);
     }
 
-    // Route user updates through exactly one validation branch.
-    // This avoids evaluating every expensive branch for each profile write.
-    // Verify the paired profile update after a job is permanently auto-archived.
-    function validAutoArchiveUserUpdate(userId) {
+    // Validate the paired statistics update for manual delete or
+    // automatic 3-dislike archive. Each failure ID may be counted once.
+    function validArchiveFailureUserUpdate(userId) {
       let archiveId = request.resource.data.lastArchivedJobId;
       let aPath = archivePath(archiveId);
       let archived = existsAfter(aPath) ? getAfter(aPath).data : {};
-      let deduction = exists(settingsPath()) ? get(settingsPath()).data.get("deductionPerFail", 0) : 0;
+      let deduction = exists(settingsPath())
+        ? get(settingsPath()).data.get("deductionPerFail", 0)
+        : 0;
       let oldIds = resource.data.get("unsuccessfulJobIds", []);
       let newIds = request.resource.data.get("unsuccessfulJobIds", []);
       let failureId =
@@ -446,56 +447,77 @@ service cloud.firestore {
         archived.get("failureTrackingId", "") != ""
           ? archived.get("failureTrackingId", "")
           : archiveId;
-      let nextUnsuccessful = resource.data.get("unsuccessfulAnswers", 0) + 1;
+      let nextUnsuccessful =
+        resource.data.get("unsuccessfulAnswers", 0) + 1;
+      let submitted = resource.data.get("submittedCount", 0);
       let nextSuccessful =
-        resource.data.get("submittedCount", 0) > nextUnsuccessful
-          ? resource.data.get("submittedCount", 0) - nextUnsuccessful : 0;
+        submitted > nextUnsuccessful
+          ? submitted - nextUnsuccessful
+          : 0;
       let oldBalance = resource.data.get(
         "balance", resource.data.get("balanceOverride", 0)
       );
+      let isAutoArchive =
+        archived.get("archiveStatus", "") == "archived" &&
+        archived.get("dislikes", 0) == 3;
+      let isManualArchive =
+        archived.get("archiveStatus", "") == "user_deleted" &&
+        archived.get("autoDeleted", true) == false &&
+        archived.get("archivedBy", "") == request.auth.uid;
+
       return isSignedIn() &&
-        request.auth.uid == userId &&
+        (request.auth.uid == userId ||
+          resource.data.get("uid", "") == request.auth.uid) &&
         archiveId is string &&
         archiveId.size() > 0 &&
         existsAfter(aPath) &&
         archived.authorUID == request.auth.uid &&
-        archived.dislikes == 3 &&
-        archived.get("archiveStatus", "") == "archived" &&
+        (isAutoArchive || isManualArchive) &&
         oldIds is list &&
         newIds is list &&
+        !oldIds.hasAny([failureId]) &&
         newIds.size() == oldIds.size() + 1 &&
         newIds.hasAll(oldIds) &&
         newIds.hasAny([failureId]) &&
-        resource.data.get("submittedCount", 0) is number &&
-        nextUnsuccessful is number &&
+        submitted is number &&
+        submitted >= 0 &&
+        nextUnsuccessful <= submitted &&
         request.resource.data.unsuccessfulAnswers == nextUnsuccessful &&
+        request.resource.data.deleteCount == nextUnsuccessful &&
         request.resource.data.successfulAnswers == nextSuccessful &&
         request.resource.data.successRate is number &&
         request.resource.data.successRate >=
-          (resource.data.get("submittedCount", 0) > 0 ? nextSuccessful / resource.data.get("submittedCount", 0) * 100 - 0.01 : 0) &&
+          (submitted > 0 ? nextSuccessful / submitted * 100 - 0.01 : 0) &&
         request.resource.data.successRate <=
-          (resource.data.get("submittedCount", 0) > 0 ? nextSuccessful / resource.data.get("submittedCount", 0) * 100 + 0.01 : 0) &&
+          (submitted > 0 ? nextSuccessful / submitted * 100 + 0.01 : 0) &&
         deduction is number &&
         deduction >= 0 &&
         oldBalance is number &&
         request.resource.data.balance is number &&
-        request.resource.data.balance >= (oldBalance > deduction ? oldBalance - deduction : 0) - 0.01 &&
-        request.resource.data.balance <= (oldBalance > deduction ? oldBalance - deduction : 0) + 0.01 &&
+        request.resource.data.balance >=
+          (oldBalance > deduction ? oldBalance - deduction : 0) - 0.01 &&
+        request.resource.data.balance <=
+          (oldBalance > deduction ? oldBalance - deduction : 0) + 0.01 &&
         (
           resource.data.get("balanceOverride", null) is number
           ? request.resource.data.get("balanceOverride", null) is number &&
-            request.resource.data.balanceOverride >= (oldBalance > deduction ? oldBalance - deduction : 0) - 0.01 &&
-            request.resource.data.balanceOverride <= (oldBalance > deduction ? oldBalance - deduction : 0) + 0.01
+            request.resource.data.balanceOverride >=
+              (oldBalance > deduction ? oldBalance - deduction : 0) - 0.01 &&
+            request.resource.data.balanceOverride <=
+              (oldBalance > deduction ? oldBalance - deduction : 0) + 0.01
           : request.resource.data.get("balanceOverride", null) ==
               resource.data.get("balanceOverride", null)
         ) &&
         request.resource.data.diff(resource.data)
           .affectedKeys().hasOnly([
-            "unsuccessfulAnswers", "unsuccessfulJobIds",
-            "successfulAnswers", "successRate", "balance",
-            "balanceOverride", "updatedAt", "lastArchivedJobId"
+            "unsuccessfulAnswers", "deleteCount",
+            "unsuccessfulJobIds", "successfulAnswers",
+            "successRate", "balance", "balanceOverride",
+            "updatedAt", "lastArchivedJobId"
           ]);
     }
+
+    // Route user updates through exactly one validation branch.
 
     function validUserUpdate(userId) {
       let changed = request.resource.data.diff(resource.data).affectedKeys();
@@ -505,7 +527,7 @@ service cloud.firestore {
           resource.data.get("uid", "") == request.auth.uid) &&
         (
           changed.hasAny(["lastArchivedJobId"])
-              ? validAutoArchiveUserUpdate(userId)
+              ? validArchiveFailureUserUpdate(userId)
             : changed.hasAny(["lastSubmittedJobId"])
               ? validPaidSubmissionUserUpdate(userId)
             : changed.hasAny(["withdrawnTotal"])

@@ -162,3 +162,5 @@ describe("Answer Site manual delete Firestore rules", () => {
     await assertFails(deleteDoc(doc(otherDb, "jobs", jobId)));
   });
 });
+
+// Re-run emulator coverage after manual/automatic rule branch separation.

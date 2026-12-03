@@ -3736,10 +3736,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (oldIds.includes(id)) return null;
 
       const submitted = Math.max(0, Number(userData.submittedCount || 0));
-      const nextCount = Math.min(submitted, Math.max(
-        Number(userData.unsuccessfulAnswers || 0) + 1,
-        oldIds.length + 1
-      ));
+      const nextCount = Math.min(
+        submitted,
+        Number(userData.unsuccessfulAnswers || 0) + 1
+      );
       if (nextCount <= Number(userData.unsuccessfulAnswers || 0)) {
         throw new Error("Unsuccessful count cannot exceed submitted jobs.");
       }
@@ -4793,8 +4793,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
         if (nextDislikes >= 3) {
           const archiveRef = doc(db, "archivedJobs", docId);
-          const authorProfileRef = authorUid
-            ? await findAuthorProfileRef(authorUid, String(jobData.authorLoginId || jobData.loginId || ""))
+          // A client may only read its own private profile. Cross-user auto-delete
+          // statistics require a trusted backend; do not make the delete fail by
+          // trying to read another user's private profile here.
+          const authorProfileRef = authorUid && authorUid === currentUser.uid
+            ? doc(db, "users", currentUserDocId || currentUser.uid)
             : null;
 
           await runTransaction(db, async (transaction) => {

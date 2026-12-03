@@ -431,60 +431,6 @@ service cloud.firestore {
         ]);
     }
 
-    function validUserDeleteArchiveUserUpdate(userId) {
-      let jobId = request.resource.data.lastUserDeletedJobId;
-      let archivedJob =
-        jobId is string && jobId.size() > 0 &&
-        existsAfter(archivePath(jobId))
-          ? getAfter(archivePath(jobId)).data : {};
-      let oldIds = resource.data.get("unsuccessfulJobIds", []);
-      let failureId =
-        archivedJob.get("failureTrackingId", "") is string &&
-        archivedJob.get("failureTrackingId", "") != ""
-          ? archivedJob.get("failureTrackingId", "")
-          : (archivedJob.get("id", "") is string &&
-            archivedJob.get("id", "") != ""
-              ? archivedJob.get("id", "") : jobId);
-      let alreadyFailed =
-        oldIds is list && oldIds.hasAny([failureId]);
-      let submitted = resource.data.get("submittedCount", 0);
-      let oldUnsuccessful = resource.data.get("unsuccessfulAnswers", 0);
-      let unsuccessful = oldUnsuccessful + (alreadyFailed ? 0 : 1);
-      let successful =
-        submitted is number && submitted > unsuccessful
-          ? submitted - unsuccessful : 0;
-      let expectedRate =
-        submitted is number && submitted > 0
-          ? successful / submitted * 100 : 0;
-
-      return isSignedIn() &&
-        (request.auth.uid == userId ||
-          resource.data.get("uid", "") == request.auth.uid) &&
-        jobId is string && jobId.size() > 0 &&
-        existsAfter(archivePath(jobId)) &&
-        archivedJob.authorUID == request.auth.uid &&
-        archivedJob.archiveStatus == "user_deleted" &&
-        archivedJob.archivedBy == request.auth.uid &&
-        oldIds is list &&
-        submitted is number && submitted >= 0 &&
-        oldUnsuccessful is number && oldUnsuccessful >= 0 &&
-        request.resource.data.unsuccessfulAnswers == unsuccessful &&
-        request.resource.data.successfulAnswers == successful &&
-        request.resource.data.successRate is number &&
-        request.resource.data.successRate >= expectedRate - 0.01 &&
-        request.resource.data.successRate <= expectedRate + 0.01 &&
-        request.resource.data.unsuccessfulJobIds is list &&
-        request.resource.data.unsuccessfulJobIds.size() ==
-          oldIds.size() + (alreadyFailed ? 0 : 1) &&
-        request.resource.data.unsuccessfulJobIds.hasAll(oldIds) &&
-        request.resource.data.unsuccessfulJobIds.hasAny([failureId]) &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          "unsuccessfulJobIds", "unsuccessfulAnswers", "successfulAnswers",
-          "successRate", "lastUserDeletedJobId", "updatedAt"
-        ]) &&
-        request.resource.data.lastUserDeletedJobId == jobId &&
-        request.resource.data.updatedAt is string;
-    }
     // MY ANSWER EDIT: validate the user's paired profile/statistics update.
     function validAnswerEditUserUpdate(userId) {
       let jobId = request.resource.data.lastUpdatedJobId;
@@ -712,8 +658,6 @@ service cloud.firestore {
               ? validPaidSubmissionUserUpdate(userId)
             : changed.hasAny(["lastFailureTrackingRepairJobDocId"])
               ? validFailureTrackingRepairUserUpdate(userId)
-            : changed.hasAny(["lastUserDeletedJobId"])
-              ? validUserDeleteArchiveUserUpdate(userId)
             : changed.hasAny(["lastUpdatedJobId", "lastAnswerUpdateEventId"])
               ? validAnswerEditUserUpdate(userId)
             : changed.hasAny(["withdrawnTotal"])

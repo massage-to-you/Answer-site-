@@ -431,49 +431,29 @@ service cloud.firestore {
         ]);
     }
 
-    // User-requested delete: archive the answer, hide it, and update failure stats/wallet atomically.
-    function validUserDeleteArchiveUserUpdate(userId) {
-      let jobId = request.resource.data.lastUserDeletedJobId;
-      let aPath = archivePath(jobId);
-      let archived = existsAfter(aPath) ? getAfter(aPath).data : {};
-      let oldIds = resource.data.get("unsuccessfulJobIds", []);
-      let failureId =
-        archived.get("failureTrackingId", "") is string &&
+    function userDeleteFailureId(archived, jobId) {
+      return archived.get("failureTrackingId", "") is string &&
         archived.get("failureTrackingId", "") != ""
           ? archived.get("failureTrackingId", "")
           : (archived.get("id", "") is string &&
-            archived.get("id", "") != ""
-              ? archived.get("id", "") : jobId);
-      let alreadyFailed = oldIds is list && oldIds.hasAny([failureId]);
+            archived.get("id", "") != "" ? archived.get("id", "") : jobId);
+    }
+
+    function validUserDeleteStats(userId, jobId, archived, oldIds, failureId, alreadyFailed) {
       let submitted = resource.data.get("submittedCount", 0);
       let oldUnsuccessful = resource.data.get("unsuccessfulAnswers", 0);
       let nextUnsuccessful = oldUnsuccessful + (alreadyFailed ? 0 : 1);
       let nextSuccessful = submitted > nextUnsuccessful
         ? submitted - nextUnsuccessful : 0;
-      let settings = exists(settingsPath()) ? get(settingsPath()).data : {};
-      let deduction = settings.get("deductionPerFail", 0);
-      let savedBalance = resource.data.get("balance", null);
-      let overrideBalance = resource.data.get("balanceOverride", null);
-      let oldBalance = savedBalance is number
-        ? savedBalance
-        : (overrideBalance is number ? overrideBalance : 0);
-      let expectedBalance = alreadyFailed
-        ? oldBalance
-        : (oldBalance > deduction ? oldBalance - deduction : 0);
 
-      return isSignedIn() &&
-        (request.auth.uid == userId ||
+      return (request.auth.uid == userId ||
           resource.data.get("uid", "") == request.auth.uid) &&
-        jobId is string && jobId.size() > 0 &&
-        existsAfter(aPath) &&
         archived.authorUID == request.auth.uid &&
         archived.archiveStatus == "user_deleted" &&
         archived.archivedBy == request.auth.uid &&
         oldIds is list &&
         submitted is number && submitted >= 0 &&
         oldUnsuccessful is number && oldUnsuccessful >= 0 &&
-        deduction is number && deduction >= 0 &&
-        oldBalance is number && oldBalance >= 0 &&
         request.resource.data.unsuccessfulAnswers == nextUnsuccessful &&
         request.resource.data.successfulAnswers == nextSuccessful &&
         request.resource.data.successRate is number &&
@@ -486,6 +466,21 @@ service cloud.firestore {
           oldIds.size() + (alreadyFailed ? 0 : 1) &&
         request.resource.data.unsuccessfulJobIds.hasAll(oldIds) &&
         request.resource.data.unsuccessfulJobIds.hasAny([failureId]) &&
+        request.resource.data.lastUserDeletedJobId == jobId;
+    }
+
+    function validUserDeleteBalance(deduction, alreadyFailed) {
+      let savedBalance = resource.data.get("balance", null);
+      let overrideBalance = resource.data.get("balanceOverride", null);
+      let oldBalance = savedBalance is number
+        ? savedBalance
+        : (overrideBalance is number ? overrideBalance : 0);
+      let expectedBalance = alreadyFailed
+        ? oldBalance
+        : (oldBalance > deduction ? oldBalance - deduction : 0);
+
+      return deduction is number && deduction >= 0 &&
+        oldBalance is number && oldBalance >= 0 &&
         request.resource.data.balance is number &&
         request.resource.data.balance >= expectedBalance - 0.01 &&
         request.resource.data.balance <= expectedBalance + 0.01 &&
@@ -495,13 +490,30 @@ service cloud.firestore {
               request.resource.data.balanceOverride >= expectedBalance - 0.01 &&
               request.resource.data.balanceOverride <= expectedBalance + 0.01
             : request.resource.data.get("balanceOverride", null) == overrideBalance
-        ) &&
+        );
+    }
+
+    // User-requested delete: archive, hide, and update stats/wallet atomically.
+    function validUserDeleteArchiveUserUpdate(userId) {
+      let jobId = request.resource.data.lastUserDeletedJobId;
+      let aPath = archivePath(jobId);
+      let archived = existsAfter(aPath) ? getAfter(aPath).data : {};
+      let oldIds = resource.data.get("unsuccessfulJobIds", []);
+      let failureId = userDeleteFailureId(archived, jobId);
+      let alreadyFailed = oldIds is list && oldIds.hasAny([failureId]);
+      let settings = exists(settingsPath()) ? get(settingsPath()).data : {};
+      let deduction = settings.get("deductionPerFail", 0);
+
+      return isSignedIn() &&
+        jobId is string && jobId.size() > 0 &&
+        existsAfter(aPath) &&
+        validUserDeleteStats(userId, jobId, archived, oldIds, failureId, alreadyFailed) &&
+        validUserDeleteBalance(deduction, alreadyFailed) &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           "unsuccessfulJobIds", "unsuccessfulAnswers", "successfulAnswers",
           "successRate", "balance", "balanceOverride",
           "lastUserDeletedJobId", "updatedAt"
         ]) &&
-        request.resource.data.lastUserDeletedJobId == jobId &&
         request.resource.data.updatedAt is string;
     }
 

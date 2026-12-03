@@ -5161,6 +5161,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       // If this secondary update is rejected, keep the deletion successful
       // and report the statistics issue separately.
       let statisticsUpdated = true;
+      let statisticsErrorDetails = "";
       try {
         const userSnap = await getDoc(userRef);
         if (!userSnap.exists()) throw new Error("Your user profile could not be found.");
@@ -5178,10 +5179,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         }
       } catch (statsError) {
         statisticsUpdated = false;
-        console.error("Job deleted, but unsuccessful statistics update failed:", {
-          code: statsError?.code || "",
-          message: statsError?.message || String(statsError)
-        });
+        statisticsErrorDetails = [
+          statsError?.code || "unknown-error",
+          statsError?.message || String(statsError)
+        ].join(": ");
+        console.error("Job deleted, but unsuccessful statistics update failed:", statsError);
       }
 
       allJobsCache = allJobsCache.filter(item =>
@@ -5192,7 +5194,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       renderUserWallets();
       if (document.getElementById("searchInput")?.value.trim()) triggerSearch();
 
-      return { statisticsUpdated };
+      return { statisticsUpdated, statisticsErrorDetails };
     }
     function showAnswerDeleteDialog({title,message,confirmText="OK",cancelText="",danger=false}={}) {
       return new Promise(resolve => {
@@ -5243,7 +5245,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         const result = await softDeleteMyAnswer(jobId);
         showToast(result?.statisticsUpdated
           ? "Answer deleted and archived. Unsuccessful count updated."
-          : "Answer deleted successfully. Statistics could not be updated; Admin should review the count.");
+          : "Answer deleted, but count update failed. " + (result?.statisticsErrorDetails || "Unknown error") + ".");
       }
       catch (error) {
         console.error("My answer soft-delete failed:",error);

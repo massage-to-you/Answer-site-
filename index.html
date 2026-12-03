@@ -3498,27 +3498,31 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     }
 
     function startSessionControlListener() {
-      onSnapshot(doc(db, "siteSettings", "sessionControl"), async snap => {
-        if (!snap.exists() || !currentUser || currentUser.uid === ADMIN_UID) return;
-        const d = snap.data() || {};
-        const globalAtMs = d.globalLogoutAt ? Date.parse(d.globalLogoutAt) : 0;
+      if (!currentUser || currentUser.uid === ADMIN_UID) return;
+      let globalData = {}, userData = {}, logoutHandled = false;
+      const checkLogout = async () => {
+        if (logoutHandled || !currentUser) return;
+        const globalAtMs = Date.parse(globalData.globalLogoutAt || "") || 0;
+        const userAtMs = Date.parse(userData.forceLogoutAt || "") || 0;
         const sessionStartMs = Date.parse(userSessionStartIso) || 0;
-        const userFlag = d.userLogouts?.[currentUser.uid];
-        const userAtMs = userFlag?.forceLogoutAt ? Date.parse(userFlag.forceLogoutAt) : 0;
-
-        const shouldLogout = (globalAtMs > 0 && globalAtMs >= sessionStartMs - 2000) ||
-                             (userAtMs > 0 && userAtMs >= sessionStartMs - 2000);
-
-        if (shouldLogout) {
-          const reason = userAtMs >= globalAtMs ? (userFlag?.reason || "") : (d.globalLogoutReason || "");
+        if ((globalAtMs > 0 && globalAtMs >= sessionStartMs - 2000) ||
+            (userAtMs > 0 && userAtMs >= sessionStartMs - 2000)) {
+          logoutHandled = true;
+          const reason = userAtMs >= globalAtMs ? (userData.reason || "") : (globalData.globalLogoutReason || "");
           try { await signOut(auth); } catch (_) {}
           sessionStorage.clear();
           await window.uiAlert(reason || "Your session was ended by an administrator. Please sign in again.", "Session Ended");
           window.location.href = "login.html";
         }
-      }, err => {
-        console.warn("Session control listener error:", err);
-      });
+      };
+      onSnapshot(doc(db, "siteSettings", "sessionControl", "global", "state"), snap => {
+        globalData = snap.exists() ? (snap.data() || {}) : {};
+        checkLogout();
+      }, err => console.warn("Global session listener error:", err));
+      onSnapshot(doc(db, "sessionControlUsers", currentUser.uid), snap => {
+        userData = snap.exists() ? (snap.data() || {}) : {};
+        checkLogout();
+      }, err => console.warn("Private session listener error:", err));
     }
 
     async function recordLoginHistory(user) {

@@ -164,3 +164,5 @@ describe("Answer Site manual delete Firestore rules", () => {
 });
 
 // Re-run emulator coverage after manual/automatic rule branch separation.
+
+// Validate the latest manual-delete rules revision.

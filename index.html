@@ -2581,6 +2581,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       query, where, limit, serverTimestamp, onSnapshot, increment, Timestamp, writeBatch,
       runTransaction
     } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+    import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-functions.js";
+
+    const firebaseFunctions = getFunctions(app, "asia-south1");
+    const deleteOwnAnswerCallable = httpsCallable(firebaseFunctions, "deleteOwnAnswer");
 
     const HOME_SCROLL_RESTORE_KEY = "answerSiteHomeScrollY";
     let pendingHomeScrollRestore = null;
@@ -5452,51 +5456,28 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
     async function softDeleteMyAnswer(jobId) {
       if (!currentUser) throw new Error("Please login again.");
-      const jobRef = doc(db, "jobs", String(jobId));
+      const cleanJobId = String(jobId || "").trim();
+      if (!cleanJobId) throw new Error("Invalid answer ID.");
+
+      // The trusted Cloud Function verifies ownership and performs the
+      // archive, job deletion and statistics update in one Admin SDK transaction.
+      const result = await deleteOwnAnswerCallable({ jobId: cleanJobId });
+      if (!result?.data?.success) {
+        throw new Error(result?.data?.message || "The answer could not be deleted.");
+      }
+
       const userRef = doc(db, "users", currentUserDocId || currentUser.uid);
-      const archiveRef = doc(db, "archivedJobs", String(jobId));
-      const archivedAt = new Date().toISOString();
-      await runTransaction(db, async (transaction) => {
-        const jobSnap = await transaction.get(jobRef);
-        const userSnap = await transaction.get(userRef);
-        const archiveSnap = await transaction.get(archiveRef);
-        if (!jobSnap.exists()) throw new Error("This answer is no longer available.");
-        if (!userSnap.exists()) throw new Error("User profile not found. Please login again.");
-        if (archiveSnap.exists()) throw new Error("An archive record already exists for this answer.");
-        const job = jobSnap.data() || {}, user = userSnap.data() || {};
-        if (String(job.authorUID || "") !== String(currentUser.uid)) throw new Error("You can only delete your own submitted answers.");
-        // Keep stored ID types unchanged so the client calculation matches Firestore Rules.
-        const oldIds = Array.isArray(user.unsuccessfulJobIds) ? [...user.unsuccessfulJobIds] : [];
-        const failureId =
-          (typeof job.failureTrackingId === "string" && job.failureTrackingId.trim())
-            ? job.failureTrackingId
-            : ((typeof job.id === "string" && job.id.trim()) ? job.id : String(jobId));
-        const alreadyFailed = oldIds.some(id => id === failureId);
-        const nextIds = alreadyFailed ? oldIds : [...oldIds, failureId];
-        const submitted = user.submittedCount == null ? 0 : user.submittedCount;
-        const previousUnsuccessful = user.unsuccessfulAnswers == null ? 0 : user.unsuccessfulAnswers;
-        if (typeof submitted !== "number" || submitted < 0 ||
-            typeof previousUnsuccessful !== "number" || previousUnsuccessful < 0) {
-          throw new Error("Your answer statistics have an invalid data type. Please contact Admin.");
-        }
-        const unsuccessful = previousUnsuccessful + (alreadyFailed ? 0 : 1);
-        const successful = Math.max(0, submitted - unsuccessful);
-        transaction.set(archiveRef, {...job,archived:true,autoDeleted:false,archivedReason:"User deleted",archiveStatus:"user_deleted",archivedAt,archivedBy:currentUser.uid});
-        transaction.delete(jobRef);
-        transaction.update(userRef, {
-          unsuccessfulJobIds:nextIds,unsuccessfulAnswers:unsuccessful,successfulAnswers:successful,
-          successRate:submitted?Number((successful/submitted*100).toFixed(2)):0,
-          lastUserDeletedJobId:String(jobId),updatedAt:archivedAt
-        });
-      });
       const freshUserSnap = await getDoc(userRef);
-      if (freshUserSnap.exists()) currentUserData = {...currentUserData,...freshUserSnap.data()};
-      allJobsCache = allJobsCache.filter(item => String(item.docId || item.id) !== String(jobId));
+      if (freshUserSnap.exists()) {
+        currentUserData = { ...currentUserData, ...freshUserSnap.data() };
+      }
+      allJobsCache = allJobsCache.filter(item => String(item.docId || item.id) !== cleanJobId);
       renderMyAnswers();
       renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
       renderUserWallets();
       if (document.getElementById("searchInput")?.value.trim()) triggerSearch();
     }
+
     function showAnswerDeleteDialog({title,message,confirmText="OK",cancelText="",danger=false}={}) {
       return new Promise(resolve => {
         const backdrop=document.createElement("div");

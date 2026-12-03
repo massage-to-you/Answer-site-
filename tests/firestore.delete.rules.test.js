@@ -180,3 +180,46 @@ describe("Answer Site manual delete Firestore rules", () => {
 // Re-run emulator coverage after manual/automatic rule branch separation.
 
 // Validate the latest manual-delete rules revision.
+
+
+describe("Manual delete reads the live deduction setting in the transaction", () => {
+  it("reads siteSettings/home first and deducts the configured 5", async () => {
+    const db = testEnv.authenticatedContext(uid).firestore();
+    const settingsRef = doc(db, "siteSettings", "home");
+    const jobRef = doc(db, "jobs", jobId);
+    const archiveRef = doc(db, "archivedJobs", jobId);
+    const userRef = doc(db, "users", uid);
+
+    await assertSucceeds(runTransaction(db, async (tx) => {
+      // Match the production client read order: settings before any writes.
+      const settingsSnap = await tx.get(settingsRef);
+      const deduction = Number(settingsSnap.data()?.deductionPerFail || 0);
+      const jobSnap = await tx.get(jobRef);
+      const archiveSnap = await tx.get(archiveRef);
+      const userSnap = await tx.get(userRef);
+
+      if (!settingsSnap.exists() || !jobSnap.exists() ||
+          archiveSnap.exists() || !userSnap.exists()) {
+        throw new Error("Unexpected test fixture state");
+      }
+
+      const currentBalance = Number(userSnap.data().balance || 0);
+      const nextBalance = Math.max(0, currentBalance - deduction);
+      const update = {
+        ...profileUpdate(),
+        balance: nextBalance,
+        balanceOverride: nextBalance
+      };
+
+      tx.set(archiveRef, archiveData(jobSnap.data()));
+      tx.delete(jobRef);
+      tx.update(userRef, update);
+    }));
+
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const userAfter = await getDoc(doc(ctx.firestore(), "users", uid));
+      expect(userAfter.data().balance).toBe(95);
+      expect(userAfter.data().balanceOverride).toBe(95);
+    });
+  });
+});

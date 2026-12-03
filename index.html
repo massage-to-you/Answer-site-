@@ -3712,11 +3712,15 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     }
 
     function buildUnsuccessfulProfileUpdate(userData, failureId, archiveId) {
+      // Preserve the exact stored Firestore list value types. Rules verify
+      // that every previous entry remains unchanged with newIds.hasAll(oldIds).
       const oldIds = Array.isArray(userData.unsuccessfulJobIds)
-        ? userData.unsuccessfulJobIds.map(String) : [];
+        ? [...userData.unsuccessfulJobIds] : [];
       const id = String(failureId || archiveId || "").trim();
       if (!id) throw new Error("Missing failure tracking ID.");
-      if (oldIds.includes(id)) return null;
+      // Compare normalized text for duplicate detection without rewriting
+      // existing numeric/string IDs in the Firestore array.
+      if (oldIds.some(value => String(value) === id)) return null;
 
       const submitted = Math.max(0, Number(userData.submittedCount || 0));
       const nextCount = Math.min(
@@ -5174,7 +5178,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         }
       } catch (statsError) {
         statisticsUpdated = false;
-        console.error("Job deleted, but unsuccessful statistics update failed:", statsError);
+        console.error("Job deleted, but unsuccessful statistics update failed:", {
+          code: statsError?.code || "",
+          message: statsError?.message || String(statsError)
+        });
       }
 
       allJobsCache = allJobsCache.filter(item =>

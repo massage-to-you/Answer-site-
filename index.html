@@ -5457,47 +5457,38 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     async function softDeleteMyAnswer(jobId) {
       if (!currentUser) throw new Error("Please login again.");
       const jobRef = doc(db, "jobs", String(jobId));
-      const userRef = doc(db, "users", currentUserDocId || currentUser.uid);
       const archiveRef = doc(db, "archivedJobs", String(jobId));
       const archivedAt = new Date().toISOString();
+
+      // Keep the delete atomic: archive first, then remove the live job.
+      // No user-profile/statistics write is needed for hiding it from My Answer.
       await runTransaction(db, async (transaction) => {
         const jobSnap = await transaction.get(jobRef);
-        const userSnap = await transaction.get(userRef);
         const archiveSnap = await transaction.get(archiveRef);
+
         if (!jobSnap.exists()) throw new Error("This answer is no longer available.");
-        if (!userSnap.exists()) throw new Error("User profile not found. Please login again.");
         if (archiveSnap.exists()) throw new Error("An archive record already exists for this answer.");
-        const job = jobSnap.data() || {}, user = userSnap.data() || {};
-        if (String(job.authorUID || "") !== String(currentUser.uid)) throw new Error("You can only delete your own submitted answers.");
-        // Keep stored ID types unchanged so the client calculation matches Firestore Rules.
-        const oldIds = Array.isArray(user.unsuccessfulJobIds) ? [...user.unsuccessfulJobIds] : [];
-        // Match Firestore Rules exactly: any non-empty string is a valid stored ID,
-        // including whitespace-only values. Do not use trim() here.
-        const failureId =
-          (typeof job.failureTrackingId === "string" && job.failureTrackingId.length > 0)
-            ? job.failureTrackingId
-            : ((typeof job.id === "string" && job.id.length > 0) ? job.id : String(jobId));
-        const alreadyFailed = oldIds.some(id => id === failureId);
-        const nextIds = alreadyFailed ? oldIds : [...oldIds, failureId];
-        const submitted = user.submittedCount == null ? 0 : user.submittedCount;
-        const previousUnsuccessful = user.unsuccessfulAnswers == null ? 0 : user.unsuccessfulAnswers;
-        if (typeof submitted !== "number" || submitted < 0 ||
-            typeof previousUnsuccessful !== "number" || previousUnsuccessful < 0) {
-          throw new Error("Your answer statistics have an invalid data type. Please contact Admin.");
+
+        const job = jobSnap.data() || {};
+        if (String(job.authorUID || "") !== String(currentUser.uid)) {
+          throw new Error("You can only delete your own submitted answers.");
         }
-        const unsuccessful = previousUnsuccessful + (alreadyFailed ? 0 : 1);
-        const successful = Math.max(0, submitted - unsuccessful);
-        transaction.set(archiveRef, {...job,archived:true,autoDeleted:false,archivedReason:"User deleted",archiveStatus:"user_deleted",archivedAt,archivedBy:currentUser.uid});
-        transaction.delete(jobRef);
-        transaction.update(userRef, {
-          unsuccessfulJobIds:nextIds,unsuccessfulAnswers:unsuccessful,successfulAnswers:successful,
-          successRate:submitted?Number((successful/submitted*100).toFixed(2)):0,
-          lastUserDeletedJobId:String(jobId),updatedAt:archivedAt
+
+        transaction.set(archiveRef, {
+          ...job,
+          archived: true,
+          autoDeleted: false,
+          archivedReason: "User deleted",
+          archiveStatus: "user_deleted",
+          archivedAt,
+          archivedBy: currentUser.uid
         });
+        transaction.delete(jobRef);
       });
-      const freshUserSnap = await getDoc(userRef);
-      if (freshUserSnap.exists()) currentUserData = {...currentUserData,...freshUserSnap.data()};
-      allJobsCache = allJobsCache.filter(item => String(item.docId || item.id) !== String(jobId));
+
+      allJobsCache = allJobsCache.filter(item =>
+        String(item.docId || item.id) !== String(jobId)
+      );
       renderMyAnswers();
       renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
       renderUserWallets();

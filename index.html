@@ -4775,7 +4775,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             : null;
           const failureId = String(jobData.failureTrackingId || docId);
 
-          await runTransaction(db, async (transaction) => {
+          try {
+      await runTransaction(db, async (transaction) => {
             const liveSnap = await transaction.get(jobRef);
             const archiveSnap = await transaction.get(archiveRef);
             const reactionSnap = await transaction.get(reactionRef);
@@ -5176,6 +5177,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         }
       });
       diagnosticStage = "Transaction committed";
+      } catch (transactionError) {
+        if (transactionError && typeof transactionError === "object") transactionError.deleteStage = diagnosticStage;
+        throw transactionError;
+      }
 
       currentUserData = updatedUserData || currentUserData;
       allJobsCache = allJobsCache.filter(item =>
@@ -5253,7 +5258,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           "Login ID: " + String(currentUserData?.loginId || currentUserData?.userId || "not available"),
           "Auth UID: " + String(currentUser?.uid || "not available"),
           "User document ID: " + String(currentUserDocId || "not available"),
-          "Stage: " + String(diagnosticStage || "not available"),
+          "Stage: " + String(error?.deleteStage || "Transaction commit / Firestore Rules validation"),
           "Error code: " + rawCode,
           "Error message: " + rawMessage,
           "Note: Firestore transactions are atomic. If the failure is at transaction commit, any of the three writes (archive create, job delete, user counter update) may have been rejected by Rules."

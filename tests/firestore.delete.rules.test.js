@@ -223,3 +223,61 @@ describe("Manual delete reads the live deduction setting in the transaction", ()
     });
   });
 });
+
+
+describe("Answer Site session and login-history privacy rules", () => {
+  const adminUid = "DEBuc9USNcULaH9BY1tXvbRJZYn1";
+  const userA = "privacy-user-a";
+  const userB = "privacy-user-b";
+
+  it("allows a user to read only their own force-logout flag", async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, "sessionControlUsers", userA), {
+        forceLogoutAt: "2026-12-03T10:00:00.000Z",
+        reason: "Admin requested sign-out"
+      });
+      await setDoc(doc(db, "sessionControlUsers", userB), {
+        forceLogoutAt: "2026-12-03T11:00:00.000Z",
+        reason: "Private other-user reason"
+      });
+      await setDoc(doc(db, "siteSettings", "sessionControl"), {
+        globalLogoutAt: "",
+        globalLogoutReason: ""
+      });
+      await setDoc(doc(db, "siteSettings", "sessionControl", "global", "state"), {
+        globalLogoutAt: "",
+        globalLogoutReason: ""
+      });
+    });
+
+    const dbA = testEnv.authenticatedContext(userA).firestore();
+    await assertSucceeds(getDoc(doc(dbA, "sessionControlUsers", userA)));
+    await assertFails(getDoc(doc(dbA, "sessionControlUsers", userB)));
+    await assertFails(getDoc(doc(dbA, "siteSettings", "sessionControl")));
+    await assertSucceeds(getDoc(doc(dbA, "siteSettings", "sessionControl", "global", "state")));
+
+    const adminDb = testEnv.authenticatedContext(adminUid).firestore();
+    await assertSucceeds(getDoc(doc(adminDb, "sessionControlUsers", userB)));
+    await assertSucceeds(getDoc(doc(adminDb, "siteSettings", "sessionControl")));
+  });
+
+  it("rejects users spoofing another UID in login history", async () => {
+    const db = testEnv.authenticatedContext(userA).firestore();
+    const ownRecord = {
+      uid: userA,
+      loginId: "user-a",
+      ipAddress: "127.0.0.1",
+      deviceId: "browser-a",
+      deviceModel: "Android",
+      androidVersion: "16",
+      platform: "Android",
+      loginAt: new Date()
+    };
+    await assertSucceeds(setDoc(doc(db, "loginHistory", "own-login"), ownRecord));
+    await assertFails(setDoc(doc(db, "loginHistory", "spoofed-login"), {
+      ...ownRecord,
+      uid: userB
+    }));
+  });
+});

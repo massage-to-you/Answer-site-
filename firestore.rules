@@ -418,12 +418,11 @@ service cloud.firestore {
 
     function validUserDeleteArchiveUserUpdate(userId) {
       let jobId = request.resource.data.lastUserDeletedJobId;
-      let aPath = archivePath(jobId);
-      let archived = getAfter(aPath).data;
       let deduction = exists(settingsPath()) ? get(settingsPath()).data.get("deductionPerFail", 0) : 0;
       let oldIds = resource.data.get("unsuccessfulJobIds", []);
-      let failureId = archived.get("failureTrackingId", "") is string && archived.get("failureTrackingId", "") != ""
-        ? archived.get("failureTrackingId", "") : jobId;
+      let failureId = getAfter(archivePath(jobId)).data.get("failureTrackingId", "") is string &&
+        getAfter(archivePath(jobId)).data.get("failureTrackingId", "") != ""
+        ? getAfter(archivePath(jobId)).data.get("failureTrackingId", "") : jobId;
       let alreadyFailed = oldIds is list && oldIds.hasAny([failureId]);
       let submitted = resource.data.get("submittedCount", 0);
       let unsuccessful = resource.data.get("unsuccessfulAnswers", 0) + (alreadyFailed ? 0 : 1);
@@ -432,10 +431,10 @@ service cloud.firestore {
         (resource.data.get("balanceOverride", null) is number ? resource.data.get("balanceOverride", 0) : 0);
       let expectedBalance = alreadyFailed ? oldBalance : (oldBalance > deduction ? oldBalance - deduction : 0);
       return isSignedIn() && request.auth.uid == userId &&
-        jobId is string && jobId.size() > 0 && existsAfter(aPath) &&
-        archived.authorUID == request.auth.uid &&
-        archived.archiveStatus == "user_deleted" &&
-        archived.archivedBy == request.auth.uid &&
+        jobId is string && jobId.size() > 0 && existsAfter(archivePath(jobId)) &&
+        getAfter(archivePath(jobId)).data.authorUID == request.auth.uid &&
+        getAfter(archivePath(jobId)).data.archiveStatus == "user_deleted" &&
+        getAfter(archivePath(jobId)).data.archivedBy == request.auth.uid &&
         oldIds is list && submitted is number && submitted >= 0 &&
         request.resource.data.unsuccessfulAnswers == unsuccessful &&
         request.resource.data.successfulAnswers == successful &&

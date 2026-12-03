@@ -598,76 +598,49 @@ service cloud.firestore {
 
     // Manual delete and automatic archive paths are deliberately separated.
     function validArchiveFailureUserUpdate(userId) {
-      let archiveId = request.resource.data.lastArchivedJobId;
+      let archiveId = request.resource.data.get("lastArchivedJobId", "");
       let aPath = archivePath(archiveId);
-      let archived = existsAfter(aPath) ? getAfter(aPath).data : {};
-      let oldIds = resource.data.get("unsuccessfulJobIds", []);
-      let newIds = request.resource.data.get("unsuccessfulJobIds", []);
+      let archived = getAfter(aPath).data;
       let oldIdsV2 = resource.data.get("unsuccessfulJobIdsV2", []);
       let newIdsV2 = request.resource.data.get("unsuccessfulJobIdsV2", []);
 
-      return archived.get("archiveStatus", "") == "user_deleted"
-        ? (
-            isSignedIn() &&
-            archiveId is string &&
-            archiveId.size() > 0 &&
-            archived.get("autoDeleted", true) == false &&
-            archived.get("archivedBy", "") == request.auth.uid &&
-            archived.get("authorUID", "") == request.auth.uid &&
-            oldIdsV2 is list &&
-            newIdsV2 is list &&
-            !oldIdsV2.hasAny([archiveId]) &&
-            newIdsV2.size() == oldIdsV2.size() + 1 &&
-            newIdsV2.hasAll(oldIdsV2) &&
-            newIdsV2.hasAny([archiveId]) &&
-            resource.data.get("submittedCount", 0) is number &&
-            resource.data.get("submittedCount", 0) >=
-              resource.data.get("unsuccessfulAnswers", 0) + 1 &&
-            request.resource.data.unsuccessfulAnswers ==
-              resource.data.get("unsuccessfulAnswers", 0) + 1 &&
-            request.resource.data.deleteCount ==
-              resource.data.get("unsuccessfulAnswers", 0) + 1 &&
-            request.resource.data.successfulAnswers ==
-              resource.data.get("submittedCount", 0) -
-              (resource.data.get("unsuccessfulAnswers", 0) + 1) &&
-            request.resource.data.successRate is number &&
-            request.resource.data.successRate >=
-              (
-                (
-                  resource.data.get("submittedCount", 0) -
-                  (resource.data.get("unsuccessfulAnswers", 0) + 1)
-                ) / resource.data.get("submittedCount", 1) * 100 - 0.01
-              ) &&
-            request.resource.data.successRate <=
-              (
-                (
-                  resource.data.get("submittedCount", 0) -
-                  (resource.data.get("unsuccessfulAnswers", 0) + 1)
-                ) / resource.data.get("submittedCount", 1) * 100 + 0.01
-              ) &&
-            request.resource.data.updatedAt is string &&
-            request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly([
-                "unsuccessfulAnswers", "deleteCount",
-                "unsuccessfulJobIdsV2", "successfulAnswers",
-                "successRate", "updatedAt", "lastArchivedJobId"
-              ])
-          )
-        : archived.get("archiveStatus", "") == "archived" &&
+      // Keep manual-delete authorization narrow and independent from auto-delete.
+      return isSignedIn() &&
+        request.auth.uid == userId &&
+        archiveId is string &&
+        archiveId.size() > 0 &&
+        existsAfter(aPath) &&
+        archived.get("archiveStatus", "") == "user_deleted" &&
+        archived.get("autoDeleted", true) == false &&
+        archived.get("archivedBy", "") == request.auth.uid &&
+        archived.get("authorUID", "") == request.auth.uid &&
+        oldIdsV2 is list &&
+        newIdsV2 is list &&
+        !oldIdsV2.hasAny([archiveId]) &&
+        newIdsV2.size() == oldIdsV2.size() + 1 &&
+        newIdsV2.hasAll(oldIdsV2) &&
+        newIdsV2.hasAny([archiveId]) &&
+        request.resource.data.get("unsuccessfulAnswers", -1) ==
+          resource.data.get("unsuccessfulAnswers", 0) + 1 &&
+        request.resource.data.get("deleteCount", -1) ==
+          resource.data.get("deleteCount",
+            resource.data.get("unsuccessfulAnswers", 0)) + 1 &&
+        request.resource.data.get("successfulAnswers", -1) ==
           (
-            validBlindAutoFailureCounter(
-              userId, archived, oldIds, newIds,
-              archived.get("failureTrackingId", "") is string &&
-              archived.get("failureTrackingId", "") != ""
-                ? archived.get("failureTrackingId", "") : archiveId
-            ) ||
-            validNormalArchiveFailureUpdate(
-              userId, archiveId, archived, oldIds, newIds,
-              archived.get("failureTrackingId", "") is string &&
-              archived.get("failureTrackingId", "") != ""
-                ? archived.get("failureTrackingId", "") : archiveId
-            )
-          );
+            resource.data.get("submittedCount", 0) >
+              resource.data.get("unsuccessfulAnswers", 0) + 1
+              ? resource.data.get("submittedCount", 0) -
+                resource.data.get("unsuccessfulAnswers", 0) - 1
+              : 0
+          ) &&
+        request.resource.data.get("successRate", -1) is number &&
+        request.resource.data.get("updatedAt", "") is string &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly([
+            "unsuccessfulAnswers", "deleteCount",
+            "unsuccessfulJobIdsV2", "successfulAnswers",
+            "successRate", "updatedAt", "lastArchivedJobId"
+          ]);
     }
 
     // Route user updates through exactly one validation branch.

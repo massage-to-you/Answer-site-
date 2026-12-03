@@ -37,7 +37,12 @@ async function seedBase() {
       deleteCount: 0,
       successfulAnswers: 13,
       successRate: 100,
+      balance: 100,
+      balanceOverride: 100,
       unsuccessfulJobIdsV2: []
+    });
+    await setDoc(doc(db, "siteSettings", "home"), {
+      deductionPerFail: 5
     });
   });
 }
@@ -61,6 +66,8 @@ function profileUpdate() {
     unsuccessfulJobIdsV2: [jobId],
     successfulAnswers: 12,
     successRate: 92.31,
+    balance: 95,
+    balanceOverride: 95,
     lastArchivedJobId: jobId,
     updatedAt: new Date().toISOString()
   };
@@ -159,6 +166,8 @@ describe("Answer Site manual delete Firestore rules", () => {
     expect(userDataAfter.deleteCount).toBe(1);
     expect(userDataAfter.successfulAnswers).toBe(12);
     expect(userDataAfter.successRate).toBe(92.31);
+    expect(userDataAfter.balance).toBe(95);
+    expect(userDataAfter.balanceOverride).toBe(95);
     expect(userDataAfter.unsuccessfulJobIdsV2).toEqual([jobId]);
   });
 

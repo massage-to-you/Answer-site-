@@ -10,6 +10,7 @@ import {
   setDoc,
   deleteDoc,
   updateDoc,
+  getDoc,
   runTransaction
 } from "firebase/firestore";
 
@@ -84,8 +85,8 @@ beforeEach(async () => {
 describe("Answer Site manual delete Firestore rules", () => {
   it("isolates archive creation permission", async () => {
     const db = testEnv.authenticatedContext(uid).firestore();
-    const jobSnap = await testEnv.withSecurityRulesDisabled((ctx) =>
-      ctx.firestore().doc(`jobs/${jobId}`).get()
+    const jobSnap = await testEnv.withSecurityRulesDisabled(async (ctx) =>
+      getDoc(doc(ctx.firestore(), "jobs", jobId))
     );
     await assertSucceeds(
       setDoc(doc(db, "archivedJobs", jobId), archiveData(jobSnap.data()))
@@ -95,7 +96,7 @@ describe("Answer Site manual delete Firestore rules", () => {
   it("isolates job deletion permission when the matching archive exists", async () => {
     await testEnv.withSecurityRulesDisabled(async (ctx) => {
       const db = ctx.firestore();
-      const jobSnap = await doc(db, "jobs", jobId).get();
+      const jobSnap = await getDoc(doc(db, "jobs", jobId));
       await setDoc(doc(db, "archivedJobs", jobId), archiveData(jobSnap.data()));
     });
 
@@ -136,9 +137,9 @@ describe("Answer Site manual delete Firestore rules", () => {
 
     const verifyDb = testEnv.withSecurityRulesDisabled((ctx) => ctx.firestore());
     const [jobAfter, archiveAfter, userAfter] = await Promise.all([
-      verifyDb.then(db2 => doc(db2, "jobs", jobId).get()),
-      verifyDb.then(db2 => doc(db2, "archivedJobs", jobId).get()),
-      verifyDb.then(db2 => doc(db2, "users", uid).get())
+      verifyDb.then(db2 => getDoc(doc(db2, "jobs", jobId))),
+      verifyDb.then(db2 => getDoc(doc(db2, "archivedJobs", jobId))),
+      verifyDb.then(db2 => getDoc(doc(db2, "users", uid)))
     ]);
 
     expect(jobAfter.exists()).toBe(false);

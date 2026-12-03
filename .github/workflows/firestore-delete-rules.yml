@@ -1,0 +1,33 @@
+name: Firestore Delete Rules Tests
+
+on:
+  push:
+    paths:
+      - "firestore.rules"
+      - "firebase.json"
+      - "package.json"
+      - "tests/**"
+      - ".github/workflows/firestore-delete-rules.yml"
+  pull_request:
+    paths:
+      - "firestore.rules"
+      - "firebase.json"
+      - "package.json"
+      - "tests/**"
+      - ".github/workflows/firestore-delete-rules.yml"
+  workflow_dispatch:
+
+jobs:
+  firestore-delete-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm install
+      - name: Run Firestore emulator rules tests
+        run: npx firebase-tools emulators:exec --project demo-answer-site-delete-tests --only firestore "npm test"

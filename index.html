@@ -5121,28 +5121,32 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
     async function softDeleteMyAnswer(jobId) {
       if (!currentUser) throw new Error("Please login again.");
-      const jobRef = doc(db, "jobs", String(jobId));
-      const archiveRef = doc(db, "archivedJobs", String(jobId));
-      const archivedAt = new Date().toISOString();
 
+      const normalizedJobId = String(jobId).trim();
+      if (!normalizedJobId) throw new Error("Invalid Job ID.");
+
+      const jobRef = doc(db, "jobs", normalizedJobId);
+      const archiveRef = doc(db, "archivedJobs", normalizedJobId);
       const userRef = doc(db, "users", currentUserDocId || currentUser.uid);
+      const archivedAt = new Date().toISOString();
+      let deletedJob = null;
+
+      // Critical operation: archive the job and remove it from the live jobs
+      // collection together. A profile-statistics failure must never cancel
+      // an otherwise valid deletion.
       await runTransaction(db, async (transaction) => {
         const jobSnap = await transaction.get(jobRef);
         const archiveSnap = await transaction.get(archiveRef);
-        const userSnap = await transaction.get(userRef);
 
         if (!jobSnap.exists()) throw new Error("This answer is no longer available.");
         if (archiveSnap.exists()) throw new Error("An archive record already exists for this answer.");
-        if (!userSnap.exists()) throw new Error("Your user profile could not be found.");
 
         const job = jobSnap.data() || {};
         if (String(job.authorUID || "") !== String(currentUser.uid)) {
           throw new Error("You can only delete your own submitted answers.");
         }
 
-        const failureId = String(job.failureTrackingId || jobId);
-        const profileUpdate = buildUnsuccessfulProfileUpdate(userSnap.data() || {}, failureId, String(jobId));
-
+        deletedJob = job;
         transaction.set(archiveRef, {
           ...job,
           archived: true,
@@ -5153,21 +5157,41 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           archivedBy: currentUser.uid
         });
         transaction.delete(jobRef);
-        if (profileUpdate) transaction.update(userRef, profileUpdate);
       });
 
-      const refreshedUser = await getDoc(userRef);
-      if (refreshedUser.exists()) {
-        currentUserData = refreshedUser.data();
+      // Update unsuccessful statistics only after the deletion is committed.
+      // If this secondary update is rejected, keep the deletion successful
+      // and report the statistics issue separately.
+      let statisticsUpdated = true;
+      try {
+        const userSnap = await getDoc(userRef);
+        if (!userSnap.exists()) throw new Error("Your user profile could not be found.");
+
+        const failureId = String(deletedJob?.failureTrackingId || normalizedJobId);
+        const profileUpdate = buildUnsuccessfulProfileUpdate(
+          userSnap.data() || {}, failureId, normalizedJobId
+        );
+
+        if (profileUpdate) {
+          await updateDoc(userRef, profileUpdate);
+          currentUserData = { ...(userSnap.data() || {}), ...profileUpdate };
+        } else {
+          currentUserData = userSnap.data() || currentUserData;
+        }
+      } catch (statsError) {
+        statisticsUpdated = false;
+        console.error("Job deleted, but unsuccessful statistics update failed:", statsError);
       }
 
       allJobsCache = allJobsCache.filter(item =>
-        String(item.docId || item.id) !== String(jobId)
+        String(item.docId || item.id) !== normalizedJobId
       );
       renderMyAnswers();
       renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
       renderUserWallets();
       if (document.getElementById("searchInput")?.value.trim()) triggerSearch();
+
+      return { statisticsUpdated };
     }
     function showAnswerDeleteDialog({title,message,confirmText="OK",cancelText="",danger=false}={}) {
       return new Promise(resolve => {
@@ -5214,8 +5238,16 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       });
       if(!confirmed)return;
       deleteBtn.disabled = true;
-      try { await softDeleteMyAnswer(jobId); showToast("Answer deleted and archived. Unsuccessful count updated."); }
-      catch (error) { console.error("My answer soft-delete failed:",error); showToast("Delete failed: "+(error?.code||error?.message||String(error))); }
+      try {
+        const result = await softDeleteMyAnswer(jobId);
+        showToast(result?.statisticsUpdated
+          ? "Answer deleted and archived. Unsuccessful count updated."
+          : "Answer deleted successfully. Statistics could not be updated; Admin should review the count.");
+      }
+      catch (error) {
+        console.error("My answer soft-delete failed:",error);
+        showToast("Delete failed: "+(error?.code||error?.message||String(error)));
+      }
       finally { deleteBtn.disabled = false; }
     });
 

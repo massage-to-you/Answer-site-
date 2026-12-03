@@ -5124,14 +5124,17 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       let deletedJob = null;
       let updatedUserData = null;
       let alreadyCounted = false;
+      let diagnosticStage = "Starting delete";
 
-      // Keep the archive, live-job deletion, and profile statistics in one
-      // transaction. Firestore Rules can then validate the archive through
-      // getAfter() while the user's counters are being changed.
+      // Keep all three writes atomic. The stage is included in the diagnostic
+      // message if Firestore rejects the transaction at commit time.
       await runTransaction(db, async (transaction) => {
         // All transaction reads must happen before any writes.
+        diagnosticStage = "Reading jobs/" + normalizedJobId;
         const jobSnap = await transaction.get(jobRef);
+        diagnosticStage = "Reading archivedJobs/" + normalizedJobId;
         const archiveSnap = await transaction.get(archiveRef);
+        diagnosticStage = "Reading users/" + (currentUserDocId || currentUser.uid);
         const userSnap = await transaction.get(userRef);
 
         if (!jobSnap.exists()) throw new Error("This answer is no longer available.");
@@ -5151,6 +5154,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         deletedJob = job;
         alreadyCounted = !profileUpdate;
 
+        diagnosticStage = "Preparing archive create + job delete + user counter update (transaction commit)";
         transaction.set(archiveRef, {
           ...job,
           archived: true,
@@ -5171,6 +5175,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           updatedUserData = userData;
         }
       });
+      diagnosticStage = "Transaction committed";
 
       currentUserData = updatedUserData || currentUserData;
       allJobsCache = allJobsCache.filter(item =>
@@ -5239,8 +5244,21 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           : "Answer deleted, but count update failed. " + (result?.statisticsErrorDetails || "Unknown error") + ".");
       }
       catch (error) {
-        console.error("My answer soft-delete failed:",error);
-        showToast("Delete failed: "+(error?.code||error?.message||String(error)));
+        console.error("My answer soft-delete failed:", error);
+        const rawCode = String(error?.code || "unknown");
+        const rawMessage = String(error?.message || error || "Unknown error");
+        const diagnostic = [
+          "ANSWER SITE DELETE DIAGNOSTIC",
+          "Job ID: " + String(jobId),
+          "Login ID: " + String(currentUserData?.loginId || currentUserData?.userId || "not available"),
+          "Auth UID: " + String(currentUser?.uid || "not available"),
+          "User document ID: " + String(currentUserDocId || "not available"),
+          "Stage: " + String(diagnosticStage || "not available"),
+          "Error code: " + rawCode,
+          "Error message: " + rawMessage,
+          "Note: Firestore transactions are atomic. If the failure is at transaction commit, any of the three writes (archive create, job delete, user counter update) may have been rejected by Rules."
+        ].join("\n");
+        showToast("Delete failed. Copy the full diagnostic below and send it to support.\n\n" + diagnostic);
       }
       finally { deleteBtn.disabled = false; }
     });

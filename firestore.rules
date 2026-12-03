@@ -807,7 +807,14 @@ match /users/{userId} {
 
     // ARCHIVED JOBS
     match /archivedJobs/{jobId} {
-      allow read: if isAdmin();
+      // Admin can read all archives. A signed-in owner may also check
+      // the archive path while deleting their own still-existing job.
+      allow read: if isAdmin() ||
+        (
+          isSignedIn() &&
+          exists(/databases/$(database)/documents/jobs/$(jobId)) &&
+          get(/databases/$(database)/documents/jobs/$(jobId)).data.authorUID == request.auth.uid
+        );
       allow create: if isAdmin() ||
         validArchiveCreate(jobId) ||
         validUserDeleteArchiveCreate(jobId);

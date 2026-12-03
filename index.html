@@ -3711,7 +3711,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (metaEl) metaEl.innerHTML = `Submitted Jobs: ${stats.submitted}<br>Unsuccessful Jobs (Updated/Deleted): ${stats.unsuccessful}<br>Successful Jobs: ${stats.successful}`;
     }
 
-    function buildUnsuccessfulProfileUpdate(userData, jobId, archiveId) {
+    function buildUnsuccessfulProfileUpdate(userData, jobId, archiveId, deductionValue = siteSettingsCache.deductionPerFail) {
       const oldIds = Array.isArray(userData.unsuccessfulJobIdsV2)
         ? [...userData.unsuccessfulJobIdsV2] : [];
       const id = String(jobId || archiveId || "").trim();
@@ -3725,7 +3725,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         throw new Error("Unsuccessful count cannot exceed submitted jobs.");
       }
       const successful = Math.max(0, submitted - nextCount);
-      const deduction = Math.max(0, Number(siteSettingsCache.deductionPerFail || 0));
+      const deduction = Math.max(0, Number(deductionValue || 0));
       const currentBalance = computeUserBalance(userData);
       const nextBalance = Number(Math.max(0, currentBalance - deduction).toFixed(2));
       const update = {
@@ -5140,6 +5140,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       try {
       await runTransaction(db, async (transaction) => {
         // All transaction reads must happen before any writes.
+        diagnosticStage = "Reading siteSettings/home for the current deduction";
+        const settingsSnap = await transaction.get(doc(db, "siteSettings", "home"));
+        const currentDeduction = settingsSnap.exists()
+          ? Number(settingsSnap.data().deductionPerFail || 0)
+          : 0;
         diagnosticStage = "Reading jobs/" + normalizedJobId;
         const jobSnap = await transaction.get(jobRef);
         diagnosticStage = "Reading archivedJobs/" + normalizedJobId;
@@ -5158,7 +5163,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
         const userData = userSnap.data() || {};
         const profileUpdate = buildUnsuccessfulProfileUpdate(
-          userData, normalizedJobId, normalizedJobId
+          userData, normalizedJobId, normalizedJobId, currentDeduction
         );
 
         deletedJob = job;

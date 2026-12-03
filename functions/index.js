@@ -79,3 +79,102 @@ exports.adminDeleteUser = onCall({ region: "asia-south1" }, async (request) => {
   await db.recursiveDelete(userRef);
   return { success: true, uid, loginId, removedRecords };
 });
+
+// User-requested recoverable deletion of the signed-in user's own answer.
+// Admin SDK performs the paired archive/delete/statistics transaction after
+// verifying the authenticated owner; client Firestore rules are not bypassed
+// for any other user or document.
+exports.deleteOwnAnswer = onCall({ region: "asia-south1" }, async (request) => {
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "Please sign in again.");
+  }
+
+  const uid = request.auth.uid;
+  const jobId = String(request.data?.jobId || "").trim();
+  if (!jobId || jobId.length > 200) {
+    throw new HttpsError("invalid-argument", "A valid answer ID is required.");
+  }
+
+  const jobRef = db.collection("jobs").doc(jobId);
+  const archiveRef = db.collection("archivedJobs").doc(jobId);
+
+  let userRef = db.collection("users").doc(uid);
+  let userProfile = await userRef.get();
+  if (!userProfile.exists) {
+    const profileQuery = await db.collection("users")
+      .where("uid", "==", uid).limit(1).get();
+    if (profileQuery.empty) {
+      throw new HttpsError("failed-precondition", "User profile not found. Please contact Admin.");
+    }
+    userRef = profileQuery.docs[0].ref;
+    userProfile = profileQuery.docs[0];
+  }
+
+  const profileData = userProfile.data() || {};
+  if (profileData.uid && String(profileData.uid) !== uid) {
+    throw new HttpsError("permission-denied", "This profile does not belong to the signed-in user.");
+  }
+
+  const archivedAt = new Date().toISOString();
+
+  await db.runTransaction(async (transaction) => {
+    const jobSnap = await transaction.get(jobRef);
+    const userSnap = await transaction.get(userRef);
+    const archiveSnap = await transaction.get(archiveRef);
+
+    if (!jobSnap.exists) {
+      throw new HttpsError("not-found", "This answer is no longer available.");
+    }
+    if (!userSnap.exists) {
+      throw new HttpsError("failed-precondition", "User profile not found. Please contact Admin.");
+    }
+    if (archiveSnap.exists) {
+      throw new HttpsError("already-exists", "An archive record already exists for this answer.");
+    }
+
+    const job = jobSnap.data() || {};
+    const user = userSnap.data() || {};
+    if (String(job.authorUID || "") !== uid) {
+      throw new HttpsError("permission-denied", "You can only delete your own submitted answers.");
+    }
+
+    const oldIds = Array.isArray(user.unsuccessfulJobIds) ? [...user.unsuccessfulJobIds] : [];
+    const failureId =
+      (typeof job.failureTrackingId === "string" && job.failureTrackingId.trim())
+        ? job.failureTrackingId
+        : ((typeof job.id === "string" && job.id.trim()) ? job.id : jobId);
+    const alreadyFailed = oldIds.some(id => id === failureId);
+    const nextIds = alreadyFailed ? oldIds : [...oldIds, failureId];
+
+    const submitted = user.submittedCount == null ? 0 : user.submittedCount;
+    const previousUnsuccessful = user.unsuccessfulAnswers == null ? 0 : user.unsuccessfulAnswers;
+    if (typeof submitted !== "number" || submitted < 0 ||
+        typeof previousUnsuccessful !== "number" || previousUnsuccessful < 0) {
+      throw new HttpsError("failed-precondition", "Your answer statistics have an invalid data type. Please contact Admin.");
+    }
+
+    const unsuccessful = previousUnsuccessful + (alreadyFailed ? 0 : 1);
+    const successful = Math.max(0, submitted - unsuccessful);
+
+    transaction.create(archiveRef, {
+      ...job,
+      archived: true,
+      autoDeleted: false,
+      archivedReason: "User deleted",
+      archiveStatus: "user_deleted",
+      archivedAt,
+      archivedBy: uid
+    });
+    transaction.delete(jobRef);
+    transaction.update(userRef, {
+      unsuccessfulJobIds: nextIds,
+      unsuccessfulAnswers: unsuccessful,
+      successfulAnswers: successful,
+      successRate: submitted ? Number((successful / submitted * 100).toFixed(2)) : 0,
+      lastUserDeletedJobId: jobId,
+      updatedAt: archivedAt
+    });
+  });
+
+  return { success: true, jobId };
+});

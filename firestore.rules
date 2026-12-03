@@ -418,7 +418,6 @@ service cloud.firestore {
 
     function validUserDeleteArchiveUserUpdate(userId) {
       let jobId = request.resource.data.lastUserDeletedJobId;
-      let deduction = exists(settingsPath()) ? get(settingsPath()).data.get("deductionPerFail", 0) : 0;
       let oldIds = resource.data.get("unsuccessfulJobIds", []);
       let failureId = getAfter(archivePath(jobId)).data.get("failureTrackingId", "") is string &&
         getAfter(archivePath(jobId)).data.get("failureTrackingId", "") != ""
@@ -427,9 +426,6 @@ service cloud.firestore {
       let submitted = resource.data.get("submittedCount", 0);
       let unsuccessful = resource.data.get("unsuccessfulAnswers", 0) + (alreadyFailed ? 0 : 1);
       let successful = submitted > unsuccessful ? submitted - unsuccessful : 0;
-      let oldBalance = resource.data.get("balance", null) is number ? resource.data.get("balance", 0) :
-        (resource.data.get("balanceOverride", null) is number ? resource.data.get("balanceOverride", 0) : 0);
-      let expectedBalance = alreadyFailed ? oldBalance : (oldBalance > deduction ? oldBalance - deduction : 0);
       return isSignedIn() && request.auth.uid == userId &&
         jobId is string && jobId.size() > 0 && existsAfter(archivePath(jobId)) &&
         getAfter(archivePath(jobId)).data.authorUID == request.auth.uid &&
@@ -441,22 +437,13 @@ service cloud.firestore {
         request.resource.data.successRate is number &&
         request.resource.data.successRate >= (submitted > 0 ? successful / submitted * 100 - 0.01 : 0) &&
         request.resource.data.successRate <= (submitted > 0 ? successful / submitted * 100 + 0.01 : 0) &&
-        deduction is number && deduction >= 0 && oldBalance >= 0 &&
-        request.resource.data.balance is number &&
-        request.resource.data.balance >= expectedBalance - 0.01 &&
-        request.resource.data.balance <= expectedBalance + 0.01 &&
         request.resource.data.unsuccessfulJobIds is list &&
         request.resource.data.unsuccessfulJobIds.size() == oldIds.size() + (alreadyFailed ? 0 : 1) &&
         request.resource.data.unsuccessfulJobIds.hasAll(oldIds) &&
         request.resource.data.unsuccessfulJobIds.hasAny([failureId]) &&
-        (resource.data.get("balanceOverride", null) is number
-          ? request.resource.data.balanceOverride is number &&
-            request.resource.data.balanceOverride >= expectedBalance - 0.01 &&
-            request.resource.data.balanceOverride <= expectedBalance + 0.01
-          : request.resource.data.get("balanceOverride", null) == resource.data.get("balanceOverride", null)) &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           "unsuccessfulJobIds", "unsuccessfulAnswers", "successfulAnswers",
-          "successRate", "balance", "balanceOverride", "lastUserDeletedJobId", "updatedAt"
+          "successRate", "lastUserDeletedJobId", "updatedAt"
         ]);
     }
 

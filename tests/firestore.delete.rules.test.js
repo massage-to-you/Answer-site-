@@ -249,6 +249,9 @@ describe("Answer Site session and login-history privacy rules", () => {
         globalLogoutAt: "",
         globalLogoutReason: ""
       });
+      await setDoc(doc(db, "siteSettings", "home", "global", "private-config"), {
+        secret: "must remain admin-only"
+      });
     });
 
     const dbA = testEnv.authenticatedContext(userA).firestore();
@@ -256,6 +259,7 @@ describe("Answer Site session and login-history privacy rules", () => {
     await assertFails(getDoc(doc(dbA, "sessionControlUsers", userB)));
     await assertFails(getDoc(doc(dbA, "siteSettings", "sessionControl")));
     await assertSucceeds(getDoc(doc(dbA, "siteSettings", "sessionControl", "global", "state")));
+    await assertFails(getDoc(doc(dbA, "siteSettings", "home", "global", "private-config")));
 
     const adminDb = testEnv.authenticatedContext(adminUid).firestore();
     await assertSucceeds(getDoc(doc(adminDb, "sessionControlUsers", userB)));

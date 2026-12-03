@@ -429,7 +429,8 @@ service cloud.firestore {
       let submitted = resource.data.get("submittedCount", 0);
       let unsuccessful = resource.data.get("unsuccessfulAnswers", 0) + (alreadyFailed ? 0 : 1);
       let successful = submitted > unsuccessful ? submitted - unsuccessful : 0;
-      return isSignedIn() && request.auth.uid == userId &&
+      return isSignedIn() &&
+        (request.auth.uid == userId || resource.data.get("uid", "") == request.auth.uid) &&
         jobId is string && jobId.size() > 0 && existsAfter(archivePath(jobId)) &&
         getAfter(archivePath(jobId)).data.authorUID == request.auth.uid &&
         getAfter(archivePath(jobId)).data.archiveStatus == "user_deleted" &&
@@ -668,7 +669,8 @@ service cloud.firestore {
       let changed = request.resource.data.diff(resource.data).affectedKeys();
       return isAdmin() || (
         isSignedIn() &&
-        request.auth.uid == userId &&
+        (request.auth.uid == userId ||
+          resource.data.get("uid", "") == request.auth.uid) &&
         (
           changed.hasAny(["lastArchivedJobId"])
               ? validAutoArchiveUserUpdate(userId)

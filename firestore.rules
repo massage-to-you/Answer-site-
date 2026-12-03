@@ -439,10 +439,7 @@ service cloud.firestore {
         oldIds is list && oldIds.hasAny([failureId]);
       let submitted = resource.data.get("submittedCount", 0);
       let oldUnsuccessful = resource.data.get("unsuccessfulAnswers", 0);
-      let unsuccessful =
-        oldUnsuccessful is number
-          ? oldUnsuccessful + (alreadyFailed ? 0 : 1)
-          : (alreadyFailed ? 0 : 1);
+      let unsuccessful = oldUnsuccessful + (alreadyFailed ? 0 : 1);
       let successful =
         submitted is number && submitted > unsuccessful
           ? submitted - unsuccessful : 0;
@@ -459,7 +456,7 @@ service cloud.firestore {
         archivedJob.archivedBy == request.auth.uid &&
         oldIds is list &&
         submitted is number && submitted >= 0 &&
-        (oldUnsuccessful is number || alreadyFailed) &&
+        oldUnsuccessful is number && oldUnsuccessful >= 0 &&
         request.resource.data.unsuccessfulAnswers == unsuccessful &&
         request.resource.data.successfulAnswers == successful &&
         request.resource.data.successRate is number &&

@@ -307,18 +307,20 @@
               await signOut(auth);
               return;
             }
-            // Re-check administrator logout flags before restoring an existing Firebase session.
-            const controlSnap = await getDoc(doc(db, "siteSettings", "sessionControl"));
-            if (controlSnap.exists()) {
-              const control = controlSnap.data() || {};
-              const globalAt = Date.parse(control.globalLogoutAt || "") || 0;
-              const userAt = Date.parse(control.userLogouts?.[user.uid]?.forceLogoutAt || "") || 0;
-              if (globalAt >= sessionStart - 2000 || userAt >= sessionStart - 2000) {
-                localStorage.removeItem(SESSION_KEY);
-                await signOut(auth);
-                showStatus("Your session was ended by an administrator. Please sign in again.", "error");
-                return;
-              }
+            // Read the global logout signal and only this account's private flag.
+            const [globalSnap, privateSnap] = await Promise.all([
+              getDoc(doc(db, "siteSettings", "sessionControl", "global", "state")),
+              getDoc(doc(db, "sessionControlUsers", user.uid))
+            ]);
+            const globalData = globalSnap.exists() ? globalSnap.data() : {};
+            const privateData = privateSnap.exists() ? privateSnap.data() : {};
+            const globalAt = Date.parse(globalData.globalLogoutAt || "") || 0;
+            const userAt = Date.parse(privateData.forceLogoutAt || "") || 0;
+            if (globalAt >= sessionStart - 2000 || userAt >= sessionStart - 2000) {
+              localStorage.removeItem(SESSION_KEY);
+              await signOut(auth);
+              showStatus(privateData.reason || globalData.globalLogoutReason || "Your session was ended by an administrator. Please sign in again.", "error");
+              return;
             }
             const profileRef = doc(db, "users", user.uid);
             const profileSnap = await getDoc(profileRef);

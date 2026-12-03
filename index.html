@@ -5022,6 +5022,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           youtubeLink,
           customFields: customData,
           authorUID: currentUser.uid,
+          authorUserDocId: currentUserDocId || currentUser.uid,
           authorLoginId: loginId,
           visible: true,
           archived: false,
@@ -5052,9 +5053,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           const settings = settingsSnap.exists() ? settingsSnap.data() : {};
           const reward = Math.max(0, Number(settings.rewardPerSuccess || 0));
           const nextSubmitted = Math.max(0, Number(freshUser.submittedCount || 0)) + 1;
-          const failedIds = [...new Set(
-            (Array.isArray(freshUser.unsuccessfulJobIds) ? freshUser.unsuccessfulJobIds : []).map(String)
-          )];
+          // Match Firestore Rules exactly: count the stored list entries without
+          // deduplicating or changing their stored types.
+          const failedIds = Array.isArray(freshUser.unsuccessfulJobIds)
+            ? [...freshUser.unsuccessfulJobIds]
+            : [];
           const failedCount = Math.min(nextSubmitted, failedIds.length);
           const nextSuccessful = Math.max(0, nextSubmitted - failedCount);
           const hasBalanceOverride = typeof freshUser.balanceOverride === "number" &&

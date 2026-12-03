@@ -4775,8 +4775,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             : null;
           const failureId = String(jobData.failureTrackingId || docId);
 
-          try {
-      await runTransaction(db, async (transaction) => {
+          await runTransaction(db, async (transaction) => {
             const liveSnap = await transaction.get(jobRef);
             const archiveSnap = await transaction.get(archiveRef);
             const reactionSnap = await transaction.get(reactionRef);
@@ -5129,6 +5128,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
       // Keep all three writes atomic. The stage is included in the diagnostic
       // message if Firestore rejects the transaction at commit time.
+      try {
       await runTransaction(db, async (transaction) => {
         // All transaction reads must happen before any writes.
         diagnosticStage = "Reading jobs/" + normalizedJobId;

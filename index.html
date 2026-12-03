@@ -2562,7 +2562,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
     import {
       collection, getDocs, getDoc, doc, setDoc, addDoc, updateDoc, deleteDoc,
-      query, where, limit, serverTimestamp, onSnapshot, increment, Timestamp, writeBatch,
+      query, where, limit, serverTimestamp, onSnapshot, increment, arrayUnion, Timestamp, writeBatch,
       runTransaction
     } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
@@ -4776,20 +4776,17 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
         if (nextDislikes >= 3) {
           const archiveRef = doc(db, "archivedJobs", docId);
-          // A client may only read its own private profile. Cross-user auto-delete
-          // statistics require a trusted backend; do not make the delete fail by
-          // trying to read another user's private profile here.
-          const authorProfileRef = authorUid && authorUid === currentUser.uid
-            ? doc(db, "users", currentUserDocId || currentUser.uid)
+          // The job stores the owner's profile document ID. A blind counter
+          // update avoids exposing another user's private profile to the disliker.
+          const authorProfileRef = authorUid
+            ? doc(db, "users", String(jobData.authorUserDocId || authorUid))
             : null;
+          const failureId = String(jobData.failureTrackingId || docId);
 
           await runTransaction(db, async (transaction) => {
             const liveSnap = await transaction.get(jobRef);
             const archiveSnap = await transaction.get(archiveRef);
             const reactionSnap = await transaction.get(reactionRef);
-            const profileSnap = authorProfileRef
-              ? await transaction.get(authorProfileRef) : null;
-
             if (!liveSnap.exists()) throw new Error("Job is no longer available.");
             if (archiveSnap.exists()) throw new Error("This job is already archived.");
             if (reactionSnap.exists()) throw new Error("You have already disliked this job.");
@@ -4819,17 +4816,23 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             });
             transaction.delete(jobRef);
 
-            if (profileSnap?.exists()) {
-              const profileData = profileSnap.data() || {};
-              const failureId = liveJob.failureTrackingId || docId;
-              const profileUpdate = buildUnsuccessfulProfileUpdate(profileData, failureId, docId);
-              if (profileUpdate) transaction.update(authorProfileRef, profileUpdate);
-            }
           });
 
-          if (authorProfileRef && currentUser.uid === authorUid) {
-            const freshProfile = await getDoc(authorProfileRef);
-            if (freshProfile.exists()) refreshCurrentUserAfterFailureUpdate(freshProfile.data());
+          // This write is idempotently guarded by Firestore Rules and the
+          // unsuccessfulJobIds array. A duplicate ID cannot increment again.
+          if (authorProfileRef) {
+            try {
+              await updateDoc(authorProfileRef, {
+                unsuccessfulAnswers: increment(1),
+                deleteCount: increment(1),
+                unsuccessfulJobIds: arrayUnion(failureId),
+                lastArchivedJobId: docId,
+                updatedAt: new Date().toISOString()
+              });
+            } catch (countError) {
+              if (countError?.code !== "permission-denied") throw countError;
+              console.info("This failure ID was already counted or its owner profile is unavailable.");
+            }
           }
         } else {
           const batch = writeBatch(db);

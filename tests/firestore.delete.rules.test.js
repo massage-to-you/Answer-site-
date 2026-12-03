@@ -138,23 +138,28 @@ describe("Answer Site manual delete Firestore rules", () => {
       tx.update(userRef, profileUpdate());
     }));
 
-    let verifyDb;
+    let jobExistsAfter;
+    let archiveExistsAfter;
+    let userDataAfter;
     await testEnv.withSecurityRulesDisabled(async (ctx) => {
-      verifyDb = ctx.firestore();
+      const verifyDb = ctx.firestore();
+      const [jobAfter, archiveAfter, userAfter] = await Promise.all([
+        getDoc(doc(verifyDb, "jobs", jobId)),
+        getDoc(doc(verifyDb, "archivedJobs", jobId)),
+        getDoc(doc(verifyDb, "users", uid))
+      ]);
+      jobExistsAfter = jobAfter.exists();
+      archiveExistsAfter = archiveAfter.exists();
+      userDataAfter = userAfter.data();
     });
-    const [jobAfter, archiveAfter, userAfter] = await Promise.all([
-      getDoc(doc(verifyDb, "jobs", jobId)),
-      getDoc(doc(verifyDb, "archivedJobs", jobId)),
-      getDoc(doc(verifyDb, "users", uid))
-    ]);
 
-    expect(jobAfter.exists()).toBe(false);
-    expect(archiveAfter.exists()).toBe(true);
-    expect(userAfter.data().unsuccessfulAnswers).toBe(1);
-    expect(userAfter.data().deleteCount).toBe(1);
-    expect(userAfter.data().successfulAnswers).toBe(12);
-    expect(userAfter.data().successRate).toBe(92.31);
-    expect(userAfter.data().unsuccessfulJobIdsV2).toEqual([jobId]);
+    expect(jobExistsAfter).toBe(false);
+    expect(archiveExistsAfter).toBe(true);
+    expect(userDataAfter.unsuccessfulAnswers).toBe(1);
+    expect(userDataAfter.deleteCount).toBe(1);
+    expect(userDataAfter.successfulAnswers).toBe(12);
+    expect(userDataAfter.successRate).toBe(92.31);
+    expect(userDataAfter.unsuccessfulJobIdsV2).toEqual([jobId]);
   });
 
   it("rejects a non-owner attempting to delete another user's job", async () => {

@@ -470,7 +470,30 @@ service cloud.firestore {
         archived.get("autoDeleted", true) == false &&
         archived.get("archivedBy", "") == request.auth.uid;
 
-      return isSignedIn() &&
+      let isBlindAutoCounterUpdate =
+        isSignedIn() &&
+        isAutoArchive &&
+        archived.get("authorUID", "") ==
+          resource.data.get("uid", userId) &&
+        oldIds is list &&
+        newIds is list &&
+        !oldIds.hasAny([failureId]) &&
+        newIds.size() == oldIds.size() + 1 &&
+        newIds.hasAll(oldIds) &&
+        newIds.hasAny([failureId]) &&
+        request.resource.data.unsuccessfulAnswers ==
+          resource.data.get("unsuccessfulAnswers", 0) + 1 &&
+        request.resource.data.deleteCount ==
+          resource.data.get("deleteCount",
+            resource.data.get("unsuccessfulAnswers", 0)) + 1 &&
+        request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly([
+            "unsuccessfulAnswers", "deleteCount",
+            "unsuccessfulJobIds", "lastArchivedJobId", "updatedAt"
+          ]);
+
+      return isBlindAutoCounterUpdate || (
+        isSignedIn() &&
         (
           request.auth.uid == userId ||
           resource.data.get("uid", "") == request.auth.uid ||
@@ -530,7 +553,8 @@ service cloud.firestore {
             "unsuccessfulJobIds", "successfulAnswers",
             "successRate", "balance", "balanceOverride",
             "updatedAt", "lastArchivedJobId"
-          ]);
+          ])
+      );
     }
 
     // Route user updates through exactly one validation branch.

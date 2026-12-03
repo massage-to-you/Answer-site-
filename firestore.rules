@@ -423,10 +423,10 @@ service cloud.firestore {
 
     function validUserDeleteArchiveUserUpdate(userId) {
       let jobId = request.resource.data.lastUserDeletedJobId;
-      let aPath = archivePath(jobId);
-      let archiveExists = jobId is string &&
-        jobId.size() > 0 && existsAfter(aPath);
-      let archivedJob = archiveExists ? getAfter(aPath).data : {};
+      let archivedJob =
+        jobId is string && jobId.size() > 0 &&
+        existsAfter(archivePath(jobId))
+          ? getAfter(archivePath(jobId)).data : {};
       let oldIds = resource.data.get("unsuccessfulJobIds", []);
       let failureId =
         archivedJob.get("failureTrackingId", "") is string &&
@@ -450,7 +450,8 @@ service cloud.firestore {
       return isSignedIn() &&
         (request.auth.uid == userId ||
           resource.data.get("uid", "") == request.auth.uid) &&
-        archiveExists &&
+        jobId is string && jobId.size() > 0 &&
+        existsAfter(archivePath(jobId)) &&
         archivedJob.authorUID == request.auth.uid &&
         archivedJob.archiveStatus == "user_deleted" &&
         archivedJob.archivedBy == request.auth.uid &&

@@ -457,21 +457,37 @@ service cloud.firestore {
       let oldBalance = resource.data.get(
         "balance", resource.data.get("balanceOverride", 0)
       );
+      let autoReactionPath = reactionPath(archiveId, request.auth.uid);
       let isAutoArchive =
         archived.get("archiveStatus", "") == "archived" &&
-        archived.get("dislikes", 0) == 3;
+        archived.get("dislikes", 0) == 3 &&
+        archived.get("archivedBy", "") == request.auth.uid &&
+        existsAfter(autoReactionPath) &&
+        getAfter(autoReactionPath).data.get("type", "") == "dislike" &&
+        getAfter(autoReactionPath).data.get("uid", "") == request.auth.uid;
       let isManualArchive =
         archived.get("archiveStatus", "") == "user_deleted" &&
         archived.get("autoDeleted", true) == false &&
         archived.get("archivedBy", "") == request.auth.uid;
 
       return isSignedIn() &&
-        (request.auth.uid == userId ||
-          resource.data.get("uid", "") == request.auth.uid) &&
+        (
+          request.auth.uid == userId ||
+          resource.data.get("uid", "") == request.auth.uid ||
+          (isAutoArchive &&
+            archived.get("authorUID", "") ==
+              resource.data.get("uid", userId))
+        ) &&
         archiveId is string &&
         archiveId.size() > 0 &&
         existsAfter(aPath) &&
-        archived.authorUID == request.auth.uid &&
+        (
+          (isManualArchive &&
+            archived.authorUID == request.auth.uid) ||
+          (isAutoArchive &&
+            archived.authorUID ==
+              resource.data.get("uid", userId))
+        ) &&
         (isAutoArchive || isManualArchive) &&
         oldIds is list &&
         newIds is list &&
@@ -636,7 +652,10 @@ match /users/{userId} {
         (
           isSignedIn() &&
           exists(/databases/$(database)/documents/jobs/$(jobId)) &&
-          get(/databases/$(database)/documents/jobs/$(jobId)).data.authorUID == request.auth.uid
+          (
+            get(/databases/$(database)/documents/jobs/$(jobId)).data.authorUID == request.auth.uid ||
+            get(/databases/$(database)/documents/jobs/$(jobId)).data.get("dislikes", 0) == 2
+          )
         );
       allow create: if isAdmin() ||
         validArchiveCreate(jobId) ||

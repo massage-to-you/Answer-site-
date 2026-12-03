@@ -427,8 +427,10 @@ service cloud.firestore {
         request.resource.data.archivedAt.size() > 0 &&
         changed.hasOnly([
           "archived", "autoDeleted", "archivedReason", "archiveStatus",
-          "archivedAt", "archivedBy"
-        ]);
+          "archivedAt", "archivedBy", "failureEventId"
+        ]) &&
+        request.resource.data.failureEventId is string &&
+        request.resource.data.failureEventId.size() > 0;
     }
 
     // MY ANSWER EDIT: validate the user's paired profile/statistics update.
@@ -590,10 +592,13 @@ service cloud.firestore {
       let oldIds = resource.data.get("unsuccessfulJobIds", []);
       let newIds = request.resource.data.get("unsuccessfulJobIds", []);
       let failureId =
-        archived.get("failureTrackingId", "") is string &&
-        archived.get("failureTrackingId", "") != ""
-          ? archived.get("failureTrackingId", "")
-          : archiveId;
+        archived.get("failureEventId", "") is string &&
+        archived.get("failureEventId", "") != ""
+          ? archived.get("failureEventId", "")
+          : (archived.get("failureTrackingId", "") is string &&
+            archived.get("failureTrackingId", "") != ""
+              ? archived.get("failureTrackingId", "")
+              : archiveId);
       let nextUnsuccessful = resource.data.get("unsuccessfulAnswers", 0) + 1;
       let nextSuccessful =
         resource.data.get("submittedCount", 0) > nextUnsuccessful
@@ -607,8 +612,13 @@ service cloud.firestore {
         archiveId.size() > 0 &&
         existsAfter(aPath) &&
         archived.authorUID == request.auth.uid &&
-        archived.dislikes == 3 &&
-        archived.get("archiveStatus", "") == "archived" &&
+        (
+          (archived.dislikes == 3 &&
+            archived.get("archiveStatus", "") == "archived") ||
+          (archived.get("archiveStatus", "") == "user_deleted" &&
+            archived.get("archivedBy", "") == request.auth.uid &&
+            archived.get("archivedReason", "") == "User deleted")
+        ) &&
         oldIds is list &&
         newIds is list &&
         newIds.size() == oldIds.size() + 1 &&

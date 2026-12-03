@@ -1,0 +1,157 @@
+import { readFileSync } from "node:fs";
+import { beforeAll, afterAll, beforeEach, describe, it, expect } from "vitest";
+import {
+  initializeTestEnvironment,
+  assertSucceeds,
+  assertFails
+} from "@firebase/rules-unit-testing";
+import {
+  doc,
+  setDoc,
+  deleteDoc,
+  updateDoc,
+  runTransaction
+} from "firebase/firestore";
+
+const projectId = "demo-answer-site-delete-tests";
+const uid = "test-owner-uid";
+const jobId = "888888";
+const rules = readFileSync(new URL("../firestore.rules", import.meta.url), "utf8");
+
+let testEnv;
+
+async function seedBase() {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, "jobs", jobId), {
+      id: jobId,
+      authorUID: uid,
+      dislikes: 0,
+      answer: "test answer"
+    });
+    await setDoc(doc(db, "users", uid), {
+      uid,
+      submittedCount: 13,
+      unsuccessfulAnswers: 0,
+      deleteCount: 0,
+      successfulAnswers: 13,
+      successRate: 100,
+      unsuccessfulJobIdsV2: []
+    });
+  });
+}
+
+function archiveData(job) {
+  return {
+    ...job,
+    archived: true,
+    autoDeleted: false,
+    archivedReason: "User deleted",
+    archiveStatus: "user_deleted",
+    archivedAt: new Date().toISOString(),
+    archivedBy: uid
+  };
+}
+
+function profileUpdate() {
+  return {
+    unsuccessfulAnswers: 1,
+    deleteCount: 1,
+    unsuccessfulJobIdsV2: [jobId],
+    successfulAnswers: 12,
+    successRate: 92.31,
+    lastArchivedJobId: jobId,
+    updatedAt: new Date().toISOString()
+  };
+}
+
+beforeAll(async () => {
+  testEnv = await initializeTestEnvironment({
+    projectId,
+    firestore: { rules }
+  });
+});
+
+afterAll(async () => {
+  await testEnv.cleanup();
+});
+
+beforeEach(async () => {
+  await testEnv.clearFirestore();
+  await seedBase();
+});
+
+describe("Answer Site manual delete Firestore rules", () => {
+  it("isolates archive creation permission", async () => {
+    const db = testEnv.authenticatedContext(uid).firestore();
+    const jobSnap = await testEnv.withSecurityRulesDisabled((ctx) =>
+      ctx.firestore().doc(`jobs/${jobId}`).get()
+    );
+    await assertSucceeds(
+      setDoc(doc(db, "archivedJobs", jobId), archiveData(jobSnap.data()))
+    );
+  });
+
+  it("isolates job deletion permission when the matching archive exists", async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      const jobSnap = await doc(db, "jobs", jobId).get();
+      await setDoc(doc(db, "archivedJobs", jobId), archiveData(jobSnap.data()));
+    });
+
+    const db = testEnv.authenticatedContext(uid).firestore();
+    await assertSucceeds(deleteDoc(doc(db, "jobs", jobId)));
+  });
+
+  it("isolates user counter update permission when the matching archive exists", async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      const jobSnap = await doc(db, "jobs", jobId).get();
+      await setDoc(doc(db, "archivedJobs", jobId), archiveData(jobSnap.data()));
+    });
+
+    const db = testEnv.authenticatedContext(uid).firestore();
+    await assertSucceeds(updateDoc(doc(db, "users", uid), profileUpdate()));
+  });
+
+  it("allows the complete atomic archive + delete + counter transaction", async () => {
+    const db = testEnv.authenticatedContext(uid).firestore();
+    const jobRef = doc(db, "jobs", jobId);
+    const archiveRef = doc(db, "archivedJobs", jobId);
+    const userRef = doc(db, "users", uid);
+
+    await assertSucceeds(runTransaction(db, async (tx) => {
+      const jobSnap = await tx.get(jobRef);
+      const archiveSnap = await tx.get(archiveRef);
+      const userSnap = await tx.get(userRef);
+
+      if (!jobSnap.exists() || archiveSnap.exists() || !userSnap.exists()) {
+        throw new Error("Unexpected test fixture state");
+      }
+
+      tx.set(archiveRef, archiveData(jobSnap.data()));
+      tx.delete(jobRef);
+      tx.update(userRef, profileUpdate());
+    }));
+
+    const verifyDb = testEnv.withSecurityRulesDisabled((ctx) => ctx.firestore());
+    const [jobAfter, archiveAfter, userAfter] = await Promise.all([
+      verifyDb.then(db2 => doc(db2, "jobs", jobId).get()),
+      verifyDb.then(db2 => doc(db2, "archivedJobs", jobId).get()),
+      verifyDb.then(db2 => doc(db2, "users", uid).get())
+    ]);
+
+    expect(jobAfter.exists()).toBe(false);
+    expect(archiveAfter.exists()).toBe(true);
+    expect(userAfter.data().unsuccessfulAnswers).toBe(1);
+    expect(userAfter.data().deleteCount).toBe(1);
+    expect(userAfter.data().successfulAnswers).toBe(12);
+    expect(userAfter.data().successRate).toBe(92.31);
+    expect(userAfter.data().unsuccessfulJobIdsV2).toEqual([jobId]);
+  });
+
+  it("rejects a non-owner attempting to delete another user's job", async () => {
+    const otherDb = testEnv.authenticatedContext("not-the-owner").firestore();
+    await assertFails(deleteDoc(doc(otherDb, "jobs", jobId)));
+  });
+});

@@ -807,7 +807,7 @@ match /users/{userId} {
       );
       allow write: if isAdmin();
       match /global/{globalDocId} {
-        allow read: if isSignedIn();
+        allow read: if docId == "sessionControl" && isSignedIn();
         allow write: if isAdmin();
       }
     }

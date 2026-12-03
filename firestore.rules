@@ -431,154 +431,6 @@ service cloud.firestore {
         ]);
     }
 
-    // MY ANSWER EDIT: validate the user's paired profile/statistics update.
-    function validAnswerEditUserUpdate(userId) {
-      let jobId = request.resource.data.lastUpdatedJobId;
-      let job = getAfter(
-        /databases/$(database)/documents/jobs/$(jobId)
-      ).data;
-      let deduction = exists(settingsPath())
-        ? get(settingsPath()).data.get("deductionPerFail", 0)
-        : 0;
-      let oldBalance =
-        resource.data.get("balance", null) is number
-          ? resource.data.get("balance", 0)
-          : (resource.data.get("balanceOverride", null) is number
-              ? resource.data.get("balanceOverride", 0)
-              : 0);
-      let oldIds = resource.data.get("unsuccessfulJobIds", []);
-      let failureId =
-        job.get("failureTrackingId", "") is string &&
-        job.get("failureTrackingId", "") != ""
-          ? job.get("failureTrackingId", "")
-          : jobId;
-      let alreadyFailed =
-        oldIds is list && oldIds.hasAny([failureId]);
-      let unsuccessful =
-        (resource.data.get("unsuccessfulAnswers", 0) is number
-          ? resource.data.get("unsuccessfulAnswers", 0) : 0) +
-        (alreadyFailed ? 0 : 1);
-      let submitted =
-        resource.data.get("submittedCount", 0) is number
-          ? resource.data.get("submittedCount", 0) : 0;
-      let expectedBalance = alreadyFailed
-        ? oldBalance
-        : (oldBalance > deduction ? oldBalance - deduction : 0);
-
-      return isSignedIn() &&
-        request.auth.uid == userId &&
-        jobId is string &&
-        jobId.size() > 0 &&
-        job.authorUID == request.auth.uid &&
-        job.edited == true &&
-        job.lastUpdateEventId is string &&
-        job.lastUpdateEventId.size() > 0 &&
-        request.resource.data.lastAnswerUpdateEventId ==
-          job.lastUpdateEventId &&
-        request.resource.data.diff(resource.data)
-          .affectedKeys().hasOnly([
-            "unsuccessfulJobIds", "lastUpdatedJobId",
-            "lastAnswerUpdateEventId", "unsuccessfulAnswers",
-            "successfulAnswers", "successRate", "balance",
-            "balanceOverride", "updatedAt"
-          ]) &&
-        oldIds is list &&
-        submitted >= 0 &&
-        request.resource.data.unsuccessfulAnswers == unsuccessful &&
-        request.resource.data.successfulAnswers ==
-          (submitted > unsuccessful ? submitted - unsuccessful : 0) &&
-        request.resource.data.successRate is number &&
-        request.resource.data.successRate >=
-          (submitted > 0
-            ? ((submitted - unsuccessful > 0
-                ? submitted - unsuccessful : 0) / submitted * 100) - 0.01
-            : 0) &&
-        request.resource.data.successRate <=
-          (submitted > 0
-            ? ((submitted - unsuccessful > 0
-                ? submitted - unsuccessful : 0) / submitted * 100) + 0.01
-            : 0) &&
-        deduction is number &&
-        deduction >= 0 &&
-        oldBalance >= 0 &&
-        request.resource.data.balance is number &&
-        request.resource.data.balance >= expectedBalance - 0.01 &&
-        request.resource.data.balance <= expectedBalance + 0.01 &&
-        request.resource.data.unsuccessfulJobIds is list &&
-        request.resource.data.unsuccessfulJobIds.size() ==
-          oldIds.size() + (alreadyFailed ? 0 : 1) &&
-        request.resource.data.unsuccessfulJobIds.hasAll(oldIds) &&
-        request.resource.data.unsuccessfulJobIds.hasAny([failureId]) &&
-        (
-          resource.data.get("balanceOverride", null) is number
-          ? (
-              request.resource.data.balanceOverride is number &&
-              request.resource.data.balanceOverride >= expectedBalance - 0.01 &&
-              request.resource.data.balanceOverride <= expectedBalance + 0.01
-            )
-          : request.resource.data.get("balanceOverride", null) ==
-              resource.data.get("balanceOverride", null)
-        );
-    }
-
-    // Restore one missing failure ID from an already-updated job owned by the user.
-    function validFailureTrackingRepairUserUpdate(userId) {
-      let jobDocId = request.resource.data.lastFailureTrackingRepairJobDocId;
-      let jPath = /databases/$(database)/documents/jobs/$(jobDocId);
-      let job = get(jPath).data;
-      let failureId =
-        job.get("failureTrackingId", "") is string &&
-        job.get("failureTrackingId", "") != ""
-          ? job.get("failureTrackingId", "")
-          : jobDocId;
-
-      return isSignedIn() &&
-        request.auth.uid == userId &&
-        jobDocId is string &&
-        jobDocId.size() > 0 &&
-        exists(jPath) &&
-        job.authorUID == request.auth.uid &&
-        (job.get("edited", false) == true ||
-          job.get("editCount", 0) > 0) &&
-        resource.data.get("unsuccessfulJobIds", []) is list &&
-        request.resource.data.unsuccessfulJobIds is list &&
-        request.resource.data.unsuccessfulJobIds.size() ==
-          resource.data.get("unsuccessfulJobIds", []).size() + 1 &&
-        request.resource.data.unsuccessfulJobIds.hasAll(
-          resource.data.get("unsuccessfulJobIds", [])
-        ) &&
-        request.resource.data.unsuccessfulJobIds.hasAny([failureId]) &&
-        request.resource.data.diff(resource.data)
-          .affectedKeys().hasOnly([
-            "unsuccessfulJobIds",
-            "lastFailureTrackingRepairJobDocId"
-          ]);
-    }
-
-    // MY ANSWER EDIT: permit only the owner's paired, validated answer edit.
-    function validAnswerEditJobUpdate(jobId) {
-      let uPath = userPath(request.auth.uid);
-      let userAfter = getAfter(uPath).data;
-      let changed = request.resource.data.diff(resource.data)
-        .affectedKeys();
-      return isSignedIn() &&
-        resource.data.authorUID == request.auth.uid &&
-        request.resource.data.authorUID == resource.data.authorUID &&
-        changed.hasOnly([
-          "id", "jobId", "jobName", "answer", "image", "imageUrl",
-          "youtubeLink", "edited", "editCount", "failureTrackingId",
-          "lastUpdateEventId", "updatedAt"
-        ]) &&
-        request.resource.data.edited == true &&
-        request.resource.data.editCount ==
-          resource.data.get("editCount", 0) + 1 &&
-        request.resource.data.lastUpdateEventId is string &&
-        request.resource.data.lastUpdateEventId.size() > 0 &&
-        userAfter.lastUpdatedJobId == jobId &&
-        userAfter.lastAnswerUpdateEventId ==
-          request.resource.data.lastUpdateEventId;
-    }
-
     // Route user updates through exactly one validation branch.
     // This avoids evaluating every expensive branch for each profile write.
     // Verify the paired profile update after a job is permanently auto-archived.
@@ -656,10 +508,6 @@ service cloud.firestore {
               ? validAutoArchiveUserUpdate(userId)
             : changed.hasAny(["lastSubmittedJobId"])
               ? validPaidSubmissionUserUpdate(userId)
-            : changed.hasAny(["lastFailureTrackingRepairJobDocId"])
-              ? validFailureTrackingRepairUserUpdate(userId)
-            : changed.hasAny(["lastUpdatedJobId", "lastAnswerUpdateEventId"])
-              ? validAnswerEditUserUpdate(userId)
             : changed.hasAny(["withdrawnTotal"])
               ? (
                   changed.hasOnly([
@@ -714,8 +562,7 @@ match /users/{userId} {
       allow create: if isAdmin() ||
         validPaidSubmissionJobCreate(jobId);
 
-      allow update: if isAdmin() ||
-        validAnswerEditJobUpdate(jobId);
+      allow update: if isAdmin();
 
       allow delete: if isAdmin() ||
         (

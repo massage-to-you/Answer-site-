@@ -5471,10 +5471,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         if (String(job.authorUID || "") !== String(currentUser.uid)) throw new Error("You can only delete your own submitted answers.");
         // Keep stored ID types unchanged so the client calculation matches Firestore Rules.
         const oldIds = Array.isArray(user.unsuccessfulJobIds) ? [...user.unsuccessfulJobIds] : [];
+        // Match Firestore Rules exactly: any non-empty string is a valid stored ID,
+        // including whitespace-only values. Do not use trim() here.
         const failureId =
-          (typeof job.failureTrackingId === "string" && job.failureTrackingId.trim())
+          (typeof job.failureTrackingId === "string" && job.failureTrackingId.length > 0)
             ? job.failureTrackingId
-            : ((typeof job.id === "string" && job.id.trim()) ? job.id : String(jobId));
+            : ((typeof job.id === "string" && job.id.length > 0) ? job.id : String(jobId));
         const alreadyFailed = oldIds.some(id => id === failureId);
         const nextIds = alreadyFailed ? oldIds : [...oldIds, failureId];
         const submitted = user.submittedCount == null ? 0 : user.submittedCount;

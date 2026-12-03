@@ -3711,30 +3711,24 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (metaEl) metaEl.innerHTML = `Submitted Jobs: ${stats.submitted}<br>Unsuccessful Jobs (Updated/Deleted): ${stats.unsuccessful}<br>Successful Jobs: ${stats.successful}`;
     }
 
-    function buildUnsuccessfulProfileUpdate(userData, failureId, archiveId) {
-      // Preserve the exact stored Firestore list value types. Rules verify
-      // that every previous entry remains unchanged with newIds.hasAll(oldIds).
-      const oldIds = Array.isArray(userData.unsuccessfulJobIds)
-        ? [...userData.unsuccessfulJobIds] : [];
-      const id = String(failureId || archiveId || "").trim();
-      if (!id) throw new Error("Missing failure tracking ID.");
-      // Compare normalized text for duplicate detection without rewriting
-      // existing numeric/string IDs in the Firestore array.
+    function buildUnsuccessfulProfileUpdate(userData, jobId, archiveId) {
+      const oldIds = Array.isArray(userData.unsuccessfulJobIdsV2)
+        ? [...userData.unsuccessfulJobIdsV2] : [];
+      const id = String(jobId || archiveId || "").trim();
+      if (!id) throw new Error("Missing Job ID.");
       if (oldIds.some(value => String(value) === id)) return null;
 
       const submitted = Math.max(0, Number(userData.submittedCount || 0));
-      const nextCount = Math.min(
-        submitted,
-        Number(userData.unsuccessfulAnswers || 0) + 1
-      );
-      if (nextCount <= Number(userData.unsuccessfulAnswers || 0)) {
+      const previousCount = Math.max(0, Number(userData.unsuccessfulAnswers || 0));
+      const nextCount = previousCount + 1;
+      if (nextCount > submitted) {
         throw new Error("Unsuccessful count cannot exceed submitted jobs.");
       }
       const successful = Math.max(0, submitted - nextCount);
       return {
         unsuccessfulAnswers: nextCount,
         deleteCount: nextCount,
-        unsuccessfulJobIds: [...oldIds, id],
+        unsuccessfulJobIdsV2: [...oldIds, id],
         successfulAnswers: successful,
         successRate: submitted ? Number((successful / submitted * 100).toFixed(2)) : 0,
         lastArchivedJobId: String(archiveId || id),
@@ -5150,9 +5144,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         }
 
         const userData = userSnap.data() || {};
-        const failureId = String(job.failureTrackingId || normalizedJobId);
         const profileUpdate = buildUnsuccessfulProfileUpdate(
-          userData, failureId, normalizedJobId
+          userData, normalizedJobId, normalizedJobId
         );
 
         deletedJob = job;
@@ -5169,8 +5162,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         });
         transaction.delete(jobRef);
 
-        // A previously recorded failure ID must not increment the counter
-        // again. Otherwise save all counter fields atomically with the delete.
+        // A Job ID is recorded once in unsuccessfulJobIdsV2.
+        // Missing V2 arrays are initialized automatically on first delete.
         if (profileUpdate) {
           transaction.update(userRef, profileUpdate);
           updatedUserData = { ...userData, ...profileUpdate };

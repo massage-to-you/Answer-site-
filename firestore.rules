@@ -596,7 +596,7 @@ service cloud.firestore {
           ]);
     }
 
-    // One archive ID is counted once, whether manual or automatic.
+    // Manual delete and automatic archive paths are deliberately separated.
     function validArchiveFailureUserUpdate(userId) {
       let archiveId = request.resource.data.lastArchivedJobId;
       let aPath = archivePath(archiveId);
@@ -606,15 +606,54 @@ service cloud.firestore {
       let oldIdsV2 = resource.data.get("unsuccessfulJobIdsV2", []);
       let newIdsV2 = request.resource.data.get("unsuccessfulJobIdsV2", []);
 
-      return (
-        (
-          validArchiveFailureManualArchive(archived) &&
-          validManualFailureCounterV2(
-            archiveId, archived, oldIdsV2, newIdsV2
+      return archived.get("archiveStatus", "") == "user_deleted"
+        ? (
+            isSignedIn() &&
+            archiveId is string &&
+            archiveId.size() > 0 &&
+            archived.get("autoDeleted", true) == false &&
+            archived.get("archivedBy", "") == request.auth.uid &&
+            archived.get("authorUID", "") == request.auth.uid &&
+            oldIdsV2 is list &&
+            newIdsV2 is list &&
+            !oldIdsV2.hasAny([archiveId]) &&
+            newIdsV2.size() == oldIdsV2.size() + 1 &&
+            newIdsV2.hasAll(oldIdsV2) &&
+            newIdsV2.hasAny([archiveId]) &&
+            resource.data.get("submittedCount", 0) is number &&
+            resource.data.get("submittedCount", 0) >=
+              resource.data.get("unsuccessfulAnswers", 0) + 1 &&
+            request.resource.data.unsuccessfulAnswers ==
+              resource.data.get("unsuccessfulAnswers", 0) + 1 &&
+            request.resource.data.deleteCount ==
+              resource.data.get("unsuccessfulAnswers", 0) + 1 &&
+            request.resource.data.successfulAnswers ==
+              resource.data.get("submittedCount", 0) -
+              (resource.data.get("unsuccessfulAnswers", 0) + 1) &&
+            request.resource.data.successRate is number &&
+            request.resource.data.successRate >=
+              (
+                (
+                  resource.data.get("submittedCount", 0) -
+                  (resource.data.get("unsuccessfulAnswers", 0) + 1)
+                ) / resource.data.get("submittedCount", 1) * 100 - 0.01
+              ) &&
+            request.resource.data.successRate <=
+              (
+                (
+                  resource.data.get("submittedCount", 0) -
+                  (resource.data.get("unsuccessfulAnswers", 0) + 1)
+                ) / resource.data.get("submittedCount", 1) * 100 + 0.01
+              ) &&
+            request.resource.data.updatedAt is string &&
+            request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly([
+                "unsuccessfulAnswers", "deleteCount",
+                "unsuccessfulJobIdsV2", "successfulAnswers",
+                "successRate", "updatedAt", "lastArchivedJobId"
+              ])
           )
-        ) ||
-        (
-          validArchiveFailureAutoArchive(archiveId, archived) &&
+        : archived.get("archiveStatus", "") == "archived" &&
           (
             validBlindAutoFailureCounter(
               userId, archived, oldIds, newIds,
@@ -628,9 +667,7 @@ service cloud.firestore {
               archived.get("failureTrackingId", "") != ""
                 ? archived.get("failureTrackingId", "") : archiveId
             )
-          )
-        )
-      );
+          );
     }
 
     // Route user updates through exactly one validation branch.

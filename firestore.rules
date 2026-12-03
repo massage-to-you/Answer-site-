@@ -398,6 +398,69 @@ service cloud.firestore {
           get(jobPath).data.authorUID;
     }
 
+    // User-requested recoverable delete: preserve the original job in archivedJobs.
+    function validUserDeleteArchiveCreate(jobId) {
+      let jobPath = /databases/$(database)/documents/jobs/$(jobId);
+      let job = get(jobPath).data;
+      return isSignedIn() && exists(jobPath) &&
+        job.authorUID == request.auth.uid &&
+        request.resource.data.authorUID == job.authorUID &&
+        request.resource.data.archiveStatus == "user_deleted" &&
+        request.resource.data.archivedReason == "User deleted" &&
+        request.resource.data.archived == true &&
+        request.resource.data.autoDeleted == false &&
+        request.resource.data.archivedBy == request.auth.uid &&
+        request.resource.data.diff(job).affectedKeys().hasOnly([
+          "archived", "autoDeleted", "archivedReason", "archiveStatus",
+          "archivedAt", "archivedBy"
+        ]);
+    }
+
+    function validUserDeleteArchiveUserUpdate(userId) {
+      let jobId = request.resource.data.lastUserDeletedJobId;
+      let aPath = archivePath(jobId);
+      let archived = getAfter(aPath).data;
+      let deduction = exists(settingsPath()) ? get(settingsPath()).data.get("deductionPerFail", 0) : 0;
+      let oldIds = resource.data.get("unsuccessfulJobIds", []);
+      let failureId = archived.get("failureTrackingId", "") is string && archived.get("failureTrackingId", "") != ""
+        ? archived.get("failureTrackingId", "") : jobId;
+      let alreadyFailed = oldIds is list && oldIds.hasAny([failureId]);
+      let submitted = resource.data.get("submittedCount", 0);
+      let unsuccessful = resource.data.get("unsuccessfulAnswers", 0) + (alreadyFailed ? 0 : 1);
+      let successful = submitted > unsuccessful ? submitted - unsuccessful : 0;
+      let oldBalance = resource.data.get("balance", null) is number ? resource.data.get("balance", 0) :
+        (resource.data.get("balanceOverride", null) is number ? resource.data.get("balanceOverride", 0) : 0);
+      let expectedBalance = alreadyFailed ? oldBalance : (oldBalance > deduction ? oldBalance - deduction : 0);
+      return isSignedIn() && request.auth.uid == userId &&
+        jobId is string && jobId.size() > 0 && existsAfter(aPath) &&
+        archived.authorUID == request.auth.uid &&
+        archived.archiveStatus == "user_deleted" &&
+        archived.archivedBy == request.auth.uid &&
+        oldIds is list && submitted is number && submitted >= 0 &&
+        request.resource.data.unsuccessfulAnswers == unsuccessful &&
+        request.resource.data.successfulAnswers == successful &&
+        request.resource.data.successRate is number &&
+        request.resource.data.successRate >= (submitted > 0 ? successful / submitted * 100 - 0.01 : 0) &&
+        request.resource.data.successRate <= (submitted > 0 ? successful / submitted * 100 + 0.01 : 0) &&
+        deduction is number && deduction >= 0 && oldBalance >= 0 &&
+        request.resource.data.balance is number &&
+        request.resource.data.balance >= expectedBalance - 0.01 &&
+        request.resource.data.balance <= expectedBalance + 0.01 &&
+        request.resource.data.unsuccessfulJobIds is list &&
+        request.resource.data.unsuccessfulJobIds.size() == oldIds.size() + (alreadyFailed ? 0 : 1) &&
+        request.resource.data.unsuccessfulJobIds.hasAll(oldIds) &&
+        request.resource.data.unsuccessfulJobIds.hasAny([failureId]) &&
+        (resource.data.get("balanceOverride", null) is number
+          ? request.resource.data.balanceOverride is number &&
+            request.resource.data.balanceOverride >= expectedBalance - 0.01 &&
+            request.resource.data.balanceOverride <= expectedBalance + 0.01
+          : request.resource.data.get("balanceOverride", null) == resource.data.get("balanceOverride", null)) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          "unsuccessfulJobIds", "unsuccessfulAnswers", "successfulAnswers",
+          "successRate", "balance", "balanceOverride", "lastUserDeletedJobId", "updatedAt"
+        ]);
+    }
+
     // MY ANSWER EDIT: validate the user's paired profile/statistics update.
     function validAnswerEditUserUpdate(userId) {
       let jobId = request.resource.data.lastUpdatedJobId;
@@ -624,6 +687,8 @@ service cloud.firestore {
               ? validPaidSubmissionUserUpdate(userId)
             : changed.hasAny(["lastFailureTrackingRepairJobDocId"])
               ? validFailureTrackingRepairUserUpdate(userId)
+            : changed.hasAny(["lastUserDeletedJobId"])
+              ? validUserDeleteArchiveUserUpdate(userId)
             : changed.hasAny(["lastUpdatedJobId", "lastAnswerUpdateEventId"])
               ? validAnswerEditUserUpdate(userId)
             : changed.hasAny(["withdrawnTotal"])
@@ -689,10 +754,14 @@ match /users/{userId} {
       ) || (
         isSignedIn() &&
         existsAfter(archivePath(jobId)) &&
-        getAfter(archivePath(jobId)).data.dislikes == 3
-        &&
-        getAfter(archivePath(jobId)).data.archiveStatus
-          == "archived"
+        getAfter(archivePath(jobId)).data.dislikes == 3 &&
+        getAfter(archivePath(jobId)).data.archiveStatus == "archived"
+      ) || (
+        isSignedIn() &&
+        resource.data.authorUID == request.auth.uid &&
+        existsAfter(archivePath(jobId)) &&
+        getAfter(archivePath(jobId)).data.archiveStatus == "user_deleted" &&
+        getAfter(archivePath(jobId)).data.archivedBy == request.auth.uid
       );
 
       match /dislikes/{uid} {
@@ -725,7 +794,8 @@ match /users/{userId} {
     match /archivedJobs/{jobId} {
       allow read: if isAdmin();
       allow create: if isAdmin() ||
-        validArchiveCreate(jobId);
+        validArchiveCreate(jobId) ||
+        validUserDeleteArchiveCreate(jobId);
       allow update, delete: if isAdmin();
     }
 

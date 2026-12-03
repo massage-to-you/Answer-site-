@@ -401,16 +401,21 @@ service cloud.firestore {
     // User-requested recoverable delete: preserve the original job in archivedJobs.
     function validUserDeleteArchiveCreate(jobId) {
       let jobPath = /databases/$(database)/documents/jobs/$(jobId);
-      let job = get(jobPath).data;
-      return isSignedIn() && exists(jobPath) &&
+      let jobExists = exists(jobPath);
+      let job = jobExists ? get(jobPath).data : {};
+      let changed = request.resource.data.diff(job).affectedKeys();
+      return isSignedIn() &&
+        jobExists &&
         job.authorUID == request.auth.uid &&
-        request.resource.data.authorUID == job.authorUID &&
+        request.resource.data.authorUID == request.auth.uid &&
         request.resource.data.archiveStatus == "user_deleted" &&
         request.resource.data.archivedReason == "User deleted" &&
         request.resource.data.archived == true &&
         request.resource.data.autoDeleted == false &&
         request.resource.data.archivedBy == request.auth.uid &&
-        request.resource.data.diff(job).affectedKeys().hasOnly([
+        request.resource.data.archivedAt is string &&
+        request.resource.data.archivedAt.size() > 0 &&
+        changed.hasOnly([
           "archived", "autoDeleted", "archivedReason", "archiveStatus",
           "archivedAt", "archivedBy"
         ]);
@@ -418,39 +423,60 @@ service cloud.firestore {
 
     function validUserDeleteArchiveUserUpdate(userId) {
       let jobId = request.resource.data.lastUserDeletedJobId;
+      let aPath = archivePath(jobId);
+      let archiveExists = jobId is string &&
+        jobId.size() > 0 && existsAfter(aPath);
+      let archivedJob = archiveExists ? getAfter(aPath).data : {};
       let oldIds = resource.data.get("unsuccessfulJobIds", []);
-      let archivedJob = getAfter(archivePath(jobId)).data;
-      let failureId = archivedJob.get("failureTrackingId", "") is string &&
+      let failureId =
+        archivedJob.get("failureTrackingId", "") is string &&
         archivedJob.get("failureTrackingId", "") != ""
-        ? archivedJob.get("failureTrackingId", "")
-        : (archivedJob.get("id", "") is string &&
-          archivedJob.get("id", "") != "" ? archivedJob.get("id", "") : jobId);
-      let alreadyFailed = oldIds is list && oldIds.hasAny([failureId]);
+          ? archivedJob.get("failureTrackingId", "")
+          : (archivedJob.get("id", "") is string &&
+            archivedJob.get("id", "") != ""
+              ? archivedJob.get("id", "") : jobId);
+      let alreadyFailed =
+        oldIds is list && oldIds.hasAny([failureId]);
       let submitted = resource.data.get("submittedCount", 0);
-      let unsuccessful = resource.data.get("unsuccessfulAnswers", 0) + (alreadyFailed ? 0 : 1);
-      let successful = submitted > unsuccessful ? submitted - unsuccessful : 0;
+      let oldUnsuccessful = resource.data.get("unsuccessfulAnswers", 0);
+      let unsuccessful =
+        oldUnsuccessful is number
+          ? oldUnsuccessful + (alreadyFailed ? 0 : 1)
+          : (alreadyFailed ? 0 : 1);
+      let successful =
+        submitted is number && submitted > unsuccessful
+          ? submitted - unsuccessful : 0;
+      let expectedRate =
+        submitted is number && submitted > 0
+          ? successful / submitted * 100 : 0;
+
       return isSignedIn() &&
-        (request.auth.uid == userId || resource.data.get("uid", "") == request.auth.uid) &&
-        jobId is string && jobId.size() > 0 && existsAfter(archivePath(jobId)) &&
-        getAfter(archivePath(jobId)).data.authorUID == request.auth.uid &&
-        getAfter(archivePath(jobId)).data.archiveStatus == "user_deleted" &&
-        getAfter(archivePath(jobId)).data.archivedBy == request.auth.uid &&
-        oldIds is list && submitted is number && submitted >= 0 &&
+        (request.auth.uid == userId ||
+          resource.data.get("uid", "") == request.auth.uid) &&
+        archiveExists &&
+        archivedJob.authorUID == request.auth.uid &&
+        archivedJob.archiveStatus == "user_deleted" &&
+        archivedJob.archivedBy == request.auth.uid &&
+        oldIds is list &&
+        submitted is number && submitted >= 0 &&
+        (oldUnsuccessful is number || alreadyFailed) &&
         request.resource.data.unsuccessfulAnswers == unsuccessful &&
         request.resource.data.successfulAnswers == successful &&
         request.resource.data.successRate is number &&
-        request.resource.data.successRate >= (submitted > 0 ? successful / submitted * 100 - 0.01 : 0) &&
-        request.resource.data.successRate <= (submitted > 0 ? successful / submitted * 100 + 0.01 : 0) &&
+        request.resource.data.successRate >= expectedRate - 0.01 &&
+        request.resource.data.successRate <= expectedRate + 0.01 &&
         request.resource.data.unsuccessfulJobIds is list &&
-        request.resource.data.unsuccessfulJobIds.size() == oldIds.size() + (alreadyFailed ? 0 : 1) &&
+        request.resource.data.unsuccessfulJobIds.size() ==
+          oldIds.size() + (alreadyFailed ? 0 : 1) &&
         request.resource.data.unsuccessfulJobIds.hasAll(oldIds) &&
         request.resource.data.unsuccessfulJobIds.hasAny([failureId]) &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           "unsuccessfulJobIds", "unsuccessfulAnswers", "successfulAnswers",
           "successRate", "lastUserDeletedJobId", "updatedAt"
-        ]);
+        ]) &&
+        request.resource.data.lastUserDeletedJobId == jobId &&
+        request.resource.data.updatedAt is string;
     }
-
     // MY ANSWER EDIT: validate the user's paired profile/statistics update.
     function validAnswerEditUserUpdate(userId) {
       let jobId = request.resource.data.lastUpdatedJobId;
@@ -739,21 +765,21 @@ match /users/{userId} {
       allow update: if isAdmin() ||
         validAnswerEditJobUpdate(jobId);
 
-      allow delete: if isAdmin() || (
-        isSignedIn() &&
-        resource.data.authorUID == request.auth.uid
-      ) || (
-        isSignedIn() &&
-        existsAfter(archivePath(jobId)) &&
-        getAfter(archivePath(jobId)).data.dislikes == 3 &&
-        getAfter(archivePath(jobId)).data.archiveStatus == "archived"
-      ) || (
-        isSignedIn() &&
-        resource.data.authorUID == request.auth.uid &&
-        existsAfter(archivePath(jobId)) &&
-        getAfter(archivePath(jobId)).data.archiveStatus == "user_deleted" &&
-        getAfter(archivePath(jobId)).data.archivedBy == request.auth.uid
-      );
+      allow delete: if isAdmin() ||
+        (
+          isSignedIn() &&
+          existsAfter(archivePath(jobId)) &&
+          getAfter(archivePath(jobId)).data.dislikes == 3 &&
+          getAfter(archivePath(jobId)).data.archiveStatus == "archived"
+        ) ||
+        (
+          isSignedIn() &&
+          resource.data.authorUID == request.auth.uid &&
+          existsAfter(archivePath(jobId)) &&
+          getAfter(archivePath(jobId)).data.authorUID == request.auth.uid &&
+          getAfter(archivePath(jobId)).data.archiveStatus == "user_deleted" &&
+          getAfter(archivePath(jobId)).data.archivedBy == request.auth.uid
+        );
 
       match /dislikes/{uid} {
         allow read: if isAdmin() ||

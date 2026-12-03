@@ -603,8 +603,14 @@ service cloud.firestore {
       let archived = getAfter(aPath).data;
       let oldIdsV2 = resource.data.get("unsuccessfulJobIdsV2", []);
       let newIdsV2 = request.resource.data.get("unsuccessfulJobIdsV2", []);
+      let settings = exists(settingsPath()) ? get(settingsPath()).data : {};
+      let deduction = settings.get("deductionPerFail", 0);
+      let oldBalance = resource.data.get("balance",
+        resource.data.get("balanceOverride", 0));
+      let expectedBalance = oldBalance > deduction
+        ? oldBalance - deduction : 0;
 
-      // Keep manual-delete authorization narrow and independent from auto-delete.
+      // Manual delete atomically updates the wallet and unsuccessful counters.
       return isSignedIn() &&
         request.auth.uid == userId &&
         archiveId is string &&
@@ -620,6 +626,20 @@ service cloud.firestore {
         newIdsV2.size() == oldIdsV2.size() + 1 &&
         newIdsV2.hasAll(oldIdsV2) &&
         newIdsV2.hasAny([archiveId]) &&
+        deduction is number &&
+        deduction >= 0 &&
+        oldBalance is number &&
+        request.resource.data.get("balance", -1) is number &&
+        request.resource.data.balance >= expectedBalance - 0.01 &&
+        request.resource.data.balance <= expectedBalance + 0.01 &&
+        (
+          resource.data.get("balanceOverride", null) is number
+          ? request.resource.data.get("balanceOverride", null) is number &&
+            request.resource.data.balanceOverride >= expectedBalance - 0.01 &&
+            request.resource.data.balanceOverride <= expectedBalance + 0.01
+          : request.resource.data.get("balanceOverride", null) ==
+              resource.data.get("balanceOverride", null)
+        ) &&
         request.resource.data.get("unsuccessfulAnswers", -1) ==
           resource.data.get("unsuccessfulAnswers", 0) + 1 &&
         request.resource.data.get("deleteCount", -1) ==
@@ -639,7 +659,8 @@ service cloud.firestore {
           .hasOnly([
             "unsuccessfulAnswers", "deleteCount",
             "unsuccessfulJobIdsV2", "successfulAnswers",
-            "successRate", "updatedAt", "lastArchivedJobId"
+            "successRate", "balance", "balanceOverride",
+            "updatedAt", "lastArchivedJobId"
           ]);
     }
 

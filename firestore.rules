@@ -795,8 +795,21 @@ match /users/{userId} {
     }
 
     // SITE SETTINGS
+    // Signed-in users may read only the configuration documents used by the
+    // public app. All other settings documents remain admin-only.
     match /siteSettings/{docId} {
-      allow read: if isSignedIn();
+      allow read: if isAdmin() || (
+        isSignedIn() &&
+        docId in [
+          "home",
+          "jobForm",
+          "walletGateway",
+          "topUsers",
+          "renewAccount",
+          "notificationTemplates",
+          "sessionControl"
+        ]
+      );
       allow write: if isAdmin();
     }
 
@@ -885,8 +898,25 @@ match /users/{userId} {
     }
 
     // LOGIN HISTORY
+    // Users may create a record only for their own authenticated UID.
+    // Only the Admin may inspect, modify, or remove login history.
     match /loginHistory/{docId} {
-      allow create: if isSignedIn();
+      allow create: if isSignedIn() &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.keys().hasOnly([
+          "uid", "loginId", "ipAddress", "deviceId",
+          "browserDeviceId", "loginAt", "clientLoginAt"
+        ]) &&
+        request.resource.data.keys().hasAll([
+          "uid", "loginId", "ipAddress", "deviceId",
+          "browserDeviceId", "loginAt", "clientLoginAt"
+        ]) &&
+        request.resource.data.loginId is string &&
+        request.resource.data.ipAddress is string &&
+        request.resource.data.deviceId is string &&
+        request.resource.data.browserDeviceId is string &&
+        request.resource.data.loginAt is timestamp &&
+        request.resource.data.clientLoginAt is string;
       allow read, update, delete: if isAdmin();
     }
 

@@ -801,15 +801,18 @@ match /users/{userId} {
       allow read: if isAdmin() || (
         isSignedIn() &&
         docId in [
-          "home",
-          "jobForm",
-          "walletGateway",
-          "topUsers",
-          "renewAccount",
-          "notificationTemplates",
-          "sessionControl"
+          "home", "jobForm", "walletGateway",
+          "topUsers", "renewAccount", "notificationTemplates"
         ]
       );
+      allow write: if isAdmin();
+      match /global/{globalDocId} {
+        allow read: if isSignedIn();
+        allow write: if isAdmin();
+      }
+    }
+    match /sessionControlUsers/{uid} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == uid);
       allow write: if isAdmin();
     }
 
@@ -904,19 +907,21 @@ match /users/{userId} {
       allow create: if isSignedIn() &&
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.keys().hasOnly([
-          "uid", "loginId", "ipAddress", "deviceId",
-          "browserDeviceId", "loginAt", "clientLoginAt"
+          "uid", "loginId", "ipAddress", "deviceId", "browserDeviceId",
+          "deviceModel", "androidVersion", "platform", "loginAt", "clientLoginAt"
         ]) &&
         request.resource.data.keys().hasAll([
-          "uid", "loginId", "ipAddress", "deviceId",
-          "browserDeviceId", "loginAt", "clientLoginAt"
+          "uid", "loginId", "ipAddress", "deviceId", "loginAt"
         ]) &&
         request.resource.data.loginId is string &&
         request.resource.data.ipAddress is string &&
         request.resource.data.deviceId is string &&
-        request.resource.data.browserDeviceId is string &&
         request.resource.data.loginAt is timestamp &&
-        request.resource.data.clientLoginAt is string;
+        (!("browserDeviceId" in request.resource.data) || request.resource.data.browserDeviceId is string) &&
+        (!("deviceModel" in request.resource.data) || request.resource.data.deviceModel is string) &&
+        (!("androidVersion" in request.resource.data) || request.resource.data.androidVersion is string) &&
+        (!("platform" in request.resource.data) || request.resource.data.platform is string) &&
+        (!("clientLoginAt" in request.resource.data) || request.resource.data.clientLoginAt is string);
       allow read, update, delete: if isAdmin();
     }
 

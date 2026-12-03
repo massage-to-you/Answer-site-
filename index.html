@@ -1976,7 +1976,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     .answer-delete-actions button:active{transform:scale(.97)}
     .answer-delete-cancel{background:#18243b;color:#dbeafe}
     .answer-delete-ok{background:linear-gradient(135deg,#2563eb,#0ea5e9);color:#fff;border-color:rgba(56,189,248,.35)!important;box-shadow:0 5px 16px rgba(37,99,235,.22)}
-    .answer-delete-final{background:linear-gradient(135deg,#dc2626,#ef4444);color:#fff;border-color:rgba(248,113,113,.4)!important;box-shadow:0 5px 16px rgba(239,68,68,.2)}
+    .answer-delete-final{background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;border-color:rgba(74,222,128,.45)!important;box-shadow:0 5px 16px rgba(34,197,94,.22)}
     @keyframes answerDeleteFade{from{opacity:0}to{opacity:1}}
     @keyframes answerDeletePop{from{opacity:0;transform:translateY(9px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
     @media(prefers-reduced-motion:reduce){.answer-delete-backdrop,.answer-delete-dialog{animation:none}}
@@ -5112,13 +5112,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           preview.style.display = "none";
         }
 
-        savePendingJobReloadState(jobIdRaw, jobName);
         const postedOk = await showAnswerDeleteDialog({
           title:"Answer Posted!",
-          message:"Answer submitted successfully! Balance updated.\n\nPlease reload WorkUpJob\nJob ID: " + jobIdRaw + (jobName ? " · " + jobName : ""),
+          message:"Answer submitted successfully! Balance updated.",
           confirmText:"OK"
         });
-        if (postedOk) confirmAndReloadWorkUpJob();
+        // OK only closes the success message; no extra reload popup.
 
       } catch (err) {
         console.error("Atomic answer submission failed:", err);
@@ -5473,7 +5472,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         const submitted = Math.max(0, Number(user.submittedCount || 0));
         const unsuccessful = Math.max(0, Number(user.unsuccessfulAnswers || 0)) + (alreadyFailed ? 0 : 1);
         const successful = Math.max(0, submitted - unsuccessful);
-        transaction.set(archiveRef, {...job,id:String(jobId),archived:true,autoDeleted:false,archivedReason:"User deleted",archiveStatus:"user_deleted",archivedAt,archivedBy:currentUser.uid});
+        transaction.set(archiveRef, {...job,archived:true,autoDeleted:false,archivedReason:"User deleted",archiveStatus:"user_deleted",archivedAt,archivedBy:currentUser.uid});
         transaction.delete(jobRef);
         transaction.update(userRef, {
           unsuccessfulJobIds:nextIds,unsuccessfulAnswers:unsuccessful,successfulAnswers:successful,

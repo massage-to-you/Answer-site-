@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>Answer &amp; Earn</title>
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<style>
+  :root {
+    --bg: #f6f8fb;
+    --surface: #ffffff;
+    --surface-2: #f1f4f9;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --primary: #2563eb;
+    --primary-hover: #1d4ed8;
+    --primary-soft: #eff6ff;
+    --success: #059669;
+    --success-soft: #ecfdf5;
+    --danger: #dc2626;
+    --danger-soft: #fef2f2;
+    --warning: #d97706;
+    --warning-soft: #fffbeb;
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.06);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  .app-shell {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 20px 16px 64px;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 14px 18px;
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 18px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 17px;
+    letter-spacing: -0.02em;
+  }
+  .brand-badge {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: var(--primary);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    background: var(--surface-2);
+    color: var(--ink);
+    border: 1px solid var(--line);
+  }
+  .pill.balance {
+    background: var(--success-soft);
+    color: var(--success);
+    border-color: #a7f3d0;
+  }
+  .tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+  }
+  .tab-btn {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--muted);
+    padding: 9px 15px;
+    border-radius: var(--radius-md);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .tab-btn:hover { color: var(--ink); background: var(--surface-2); }
+  .tab-btn.active {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 18px;
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 14px;
+  }
+  .card-title {
+    margin: 0 0 6px;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .muted { color: var(--muted); font-size: 13px; }
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .stat-box {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    padding: 14px;
+  }
+  .stat-label { font-size: 12px; color: var(--muted); font-weight: 500; }
+  .stat-val { font-size: 20px; font-weight: 700; margin-top: 4px; }
+  .job-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 18px;
+    margin-bottom: 14px;
+    box-shadow: var(--shadow-sm);
+  }
+  .job-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  .job-title { margin: 0; font-size: 16px; font-weight: 700; }
+  .job-meta { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .edited-tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--warning-soft);
+    color: var(--warning);
+    border: 1px solid #fde68a;
+  }
+  .answer-text {
+    white-space: pre-wrap;
+    font-size: 14px;
+    color: var(--ink);
+    background: var(--surface-2);
+    padding: 12px 14px;
+    border-radius: var(--radius-md);
+    margin: 10px 0;
+  }
+  .job-media {
+    max-width: 100%;
+    max-height: 280px;
+    border-radius: var(--radius-md);
+    margin: 10px 0;
+    display: block;
+    border: 1px solid var(--line);
+  }
+  .job-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+  .btn {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    padding: 8px 13px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s ease;
+  }
+  .btn:hover { background: var(--surface-2); }
+  .btn-primary {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-danger {
+    background: var(--danger-soft);
+    color: var(--danger);
+    border-color: #fecaca;
+  }
+  .btn-danger:hover { background: #fee2e2; }
+  .btn-sm { padding: 6px 10px; font-size: 12px; }
+  .form-group { margin-bottom: 12px; }
+  .form-group label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 5px;
+  }
+  .form-control {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+    font-family: inherit;
+    background: #fff;
+    color: var(--ink);
+  }
+  .form-control:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+  }
+  textarea.form-control { min-height: 110px; resize: vertical; }
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 50;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    width: 100%;
+    max-width: 520px;
+    background: var(--surface);
+    border-radius: var(--radius-lg);
+    padding: 20px;
+    box-shadow: var(--shadow-md);
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+  .modal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .modal-title { margin: 0; font-size: 17px; font-weight: 700; }
+  .modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: var(--ink);
+    color: #fff;
+    padding: 11px 16px;
+    border-radius: var(--radius-md);
+    font-size: 13px;
+    font-weight: 500;
+    box-shadow: var(--shadow-md);
+    opacity: 0;
+    transform: translateY(8px);
+    transition: all 0.2s ease;
+    pointer-events: none;
+    z-index: 100;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .empty-state {
+    text-align: center;
+    padding: 36px 16px;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px dashed var(--line);
+    border-radius: var(--radius-lg);
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-badge">A</div>
+      <span>Answer &amp; Earn</span>
+    </div>
+    <div class="top-actions">
+      <div class="pill balance" id="header-balance">Balance: $0.00</div>
+      <div class="pill" id="header-user">Loading...</div>
+      <button class="btn btn-sm" id="logout-btn" type="button">Sign Out</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="feed-panel" type="button">All Answers</button>
+    <button class="tab-btn" data-tab="my-panel" type="button">My Answers</button>
+    <button class="tab-btn" data-tab="submit-panel" type="button">Submit Answer</button>
+    <button class="tab-btn" data-tab="profile-panel" type="button">Profile &amp; Wallet</button>
+  </div>
+
+  <div class="panel active" id="feed-panel">
+    <div id="feed-list"></div>
+  </div>
+
+  <div class="panel" id="my-panel">
+    <div id="my-answers-list"></div>
+  </div>
+
+  <div class="panel" id="submit-panel">
+    <div class="card">
+      <h2 class="card-title">Submit New Answer</h2>
+      <p class="muted">Provide a clear answer to earn reward.</p>
+      <form id="new-job-form">
+        <div class="form-group">
+          <label for="new-job-name">Question / Topic</label>
+          <input class="form-control" id="new-job-name" required type="text">
+        </div>
+        <div class="form-group">
+          <label for="new-job-answer">Your Answer</label>
+          <textarea class="form-control" id="new-job-answer" required></textarea>
+        </div>
+        <div class="form-group">
+          <label for="new-job-image">Image URL (optional)</label>
+          <input class="form-control" id="new-job-image" type="text">
+        </div>
+        <div class="form-group">
+          <label for="new-job-youtube">YouTube Link (optional)</label>
+          <input class="form-control" id="new-job-youtube" type="text">
+        </div>
+        <button class="btn btn-primary" type="submit">Submit Answer</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="panel" id="profile-panel">
+    <div class="stats-grid" id="profile-stats-grid"></div>
+    <div class="card">
+      <h2 class="card-title">Wallet &amp; Account</h2>
+      <p class="muted" id="wallet-summary"></p>
+      <div class="job-actions">
+        <button class="btn" id="renew-deposit-btn" type="button">Auto-Renew Deposit</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Answer Modal -->
+<div class="modal-backdrop" id="editAnswerModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 class="modal-title">Edit My Answer</h3>
+      <button class="btn btn-sm" id="close-edit-answer-modal" type="button">Close</button>
+    </div>
+    <form id="edit-answer-form">
+      <div class="form-group">
+        <label for="edit-answer-job-name">Question / Topic</label>
+        <input class="form-control" id="edit-answer-job-name" required type="text">
+      </div>
+      <div class="form-group">
+        <label for="edit-answer-text">Answer</label>
+        <textarea class="form-control" id="edit-answer-text" required></textarea>
+      </div>
+      <div class="form-group">
+        <label for="edit-answer-image">Image URL (optional)</label>
+        <input class="form-control" id="edit-answer-image" type="text">
+      </div>
+      <div class="form-group">
+        <label for="edit-answer-youtube">YouTube Link (optional)</label>
+        <input class="form-control" id="edit-answer-youtube" type="text">
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="cancel-edit-answer-btn" type="button">Cancel</button>
+        <button class="btn btn-primary" id="save-edit-answer-btn" type="submit">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Dislike Suggestion Modal -->
+<div class="modal-backdrop" id="dislikeModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 class="modal-title">Suggest Improvement</h3>
+      <button class="btn btn-sm" id="close-dislike-modal" type="button">Close</button>
+    </div>
+    <form id="dislike-form">
+      <div class="form-group">
+        <label for="dislike-suggestion-input">Why does this answer need improvement?</label>
+        <textarea class="form-control" id="dislike-suggestion-input" required></textarea>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="cancel-dislike-btn" type="button">Cancel</button>
+        <button class="btn btn-danger" type="submit">Submit Dislike</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const firebaseConfig = {
+    apiKey: "REPLACE_WITH_YOUR_API_KEY",
+    authDomain: "REPLACE_WITH_YOUR_AUTH_DOMAIN",
+    projectId: "REPLACE_WITH_YOUR_PROJECT_ID",
+    storageBucket: "REPLACE_WITH_YOUR_STORAGE_BUCKET",
+    messagingSenderId: "REPLACE_WITH_YOUR_SENDER_ID",
+    appId: "REPLACE_WITH_YOUR_APP_ID"
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  const auth = firebase.auth();
+  const db = firebase.firestore();
+
+  let currentUser = null;
+  let currentUserDocRef = null;
+  let currentUserData = {};
+  let allJobsCache = [];
+  let siteSettingsCache = { rewardPerSuccess: 0.1, deductionPerFail: 0.05 };
+  let editingJobId = null;
+  let dislikingJobId = null;
+  let isSavingEdit = false;
+
+  function showToast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(showToast._timer);
+    showToast._timer = setTimeout(() => el.classList.remove("show"), 2800);
+  }
+
+  function formatMoney(val) {
+    const num = Number(val || 0);
+    return "$" + num.toFixed(2);
+  }
+
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function computeUserStats(userData = {}, jobs = []) {
+    const uid = currentUser ? currentUser.uid : "";
+    const myJobs = jobs.filter(j => j.authorUID === uid);
+    const failedIds = Array.isArray(userData.unsuccessfulJobIds) ? userData.unsuccessfulJobIds : [];
+    const submittedCount = Math.max(Number(userData.submittedCount || 0), myJobs.length);
+    const failedCount = Math.min(submittedCount, failedIds.length);
+    const successfulAnswers = Math.max(0, submittedCount - failedCount);
+    const successRate = submittedCount > 0 ? (successfulAnswers / submittedCount) * 100 : 0;
+
+    return {
+      submittedCount,
+      successfulAnswers,
+      unsuccessfulAnswers: failedCount,
+      successRate
+    };
+  }
+
+  function getUserBalance(userData = {}) {
+    if (typeof userData.balanceOverride === "number") {
+      return Number(userData.balanceOverride);
+    }
+    if (typeof userData.balance === "number") {
+      return Number(userData.balance);
+    }
+    return 0;
+  }
+
+  function renderProfileStatsUI(stats) {
+    const grid = document.getElementById("profile-stats-grid");
+    if (!grid) return;
+    grid.innerHTML = `
+      <div class="stat-box"><div class="stat-label">Submitted</div><div class="stat-val">${stats.submittedCount}</div></div>
+      <div class="stat-box"><div class="stat-label">Successful</div><div class="stat-val">${stats.successfulAnswers}</div></div>
+      <div class="stat-box"><div class="stat-label">Unsuccessful</div><div class="stat-val">${stats.unsuccessfulAnswers}</div></div>
+      <div class="stat-box"><div class="stat-label">Success Rate</div><div class="stat-val">${stats.successRate.toFixed(1)}%</div></div>
+    `;
+  }
+
+  function renderUserWallets() {
+    const bal = getUserBalance(currentUserData);
+    const dep = Number(currentUserData.depositBalance || 0);
+    const status = currentUserData.status || "active";
+    const validUntil = currentUserData.validUntil || "N/A";
+
+    const headerBal = document.getElementById("header-balance");
+    if (headerBal) headerBal.textContent = "Balance: " + formatMoney(bal);
+
+    const summary = document.getElementById("wallet-summary");
+    if (summary) {
+      summary.textContent = `Balance: ${formatMoney(bal)} | Deposit Balance: ${formatMoney(dep)} | Status: ${status} | Valid Until: ${validUntil}`;
+    }
+  }
+
+  function renderJobCard(job, isMine) {
+    const likes = Number(job.likes || 0);
+    const dislikes = Number(job.dislikes || 0);
+    const editedBadge = job.edited ? `<span class="edited-tag">Edited (${job.editCount || 1})</span>` : "";
+    const imgHtml = job.imageUrl
+      ? `<img class="job-media" src="${escapeHtml(job.imageUrl)}" alt="Answer attachment">`
+      : "";
+    const ytHtml = job.youtubeLink
+      ? `<div class="muted">Video: <a href="${escapeHtml(job.youtubeLink)}" target="_blank" rel="noopener noreferrer">${escapeHtml(job.youtubeLink)}</a></div>`
+      : "";
+
+    const actionButtons = isMine
+      ? `<button class="btn btn-sm btn-primary" onclick="openEditAnswerModal('${escapeHtml(job.id)}')" type="button">Edit My Answer</button>`
+      : `
+        <button class="btn btn-sm" onclick="reactToJob('${escapeHtml(job.id)}', 'like')" type="button">Like (${likes})</button>
+        <button class="btn btn-sm btn-danger" onclick="openDislikeModal('${escapeHtml(job.id)}')" type="button">Dislike (${dislikes})</button>
+      `;
+
+    return `
+      <div class="job-card">
+        <div class="job-header">
+          <div>
+            <h3 class="job-title">${escapeHtml(job.jobName || "Untitled Answer")}</h3>
+            <div class="job-meta">Author: ${escapeHtml(job.authorName || job.authorLoginId || "Member")} • ${escapeHtml(job.createdAtLabel || "")}</div>
+          </div>
+          ${editedBadge}
+        </div>
+        <div class="answer-text">${escapeHtml(job.answer || "")}</div>
+        ${imgHtml}
+        ${ytHtml}
+        <div class="job-actions">${actionButtons}</div>
+      </div>
+    `;
+  }
+
+  function renderFeeds() {
+    const feedEl = document.getElementById("feed-list");
+    const myEl = document.getElementById("my-answers-list");
+    const uid = currentUser ? currentUser.uid : "";
+
+    if (feedEl) {
+      feedEl.innerHTML = allJobsCache.length
+        ? allJobsCache.map(j => renderJobCard(j, false)).join("")
+        : `<div class="empty-state">No answers available yet.</div>`;
+    }
+
+    if (myEl) {
+      const mine = allJobsCache.filter(j => j.authorUID === uid);
+      myEl.innerHTML = mine.length
+        ? mine.map(j => renderJobCard(j, true)).join("")
+        : `<div class="empty-state">You have not submitted any answers yet.</div>`;
+    }
+
+    renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
+    renderUserWallets();
+  }
+
+  async function resolveUserDocRef(user) {
+    const directRef = db.collection("users").doc(user.uid);
+    const directSnap = await directRef.get();
+    if (directSnap.exists) return directRef;
+
+    const qSnap = await db.collection("users").where("uid", "==", user.uid).limit(1).get();
+    if (!qSnap.empty) return qSnap.docs[0].ref;
+
+    return directRef;
+  }
+
+  function findJobById(jobId) {
+    return allJobsCache.find(j => j.id === jobId) || null;
+  }
+
+  window.openEditAnswerModal = function(jobId) {
+    const job = findJobById(jobId);
+    if (!job) {
+      showToast("Answer not found.");
+      return;
+    }
+    editingJobId = job.id;
+    document.getElementById("edit-answer-job-name").value = job.jobName || "";
+    document.getElementById("edit-answer-text").value = job.answer || "";
+    document.getElementById("edit-answer-image").value = job.imageUrl || job.image || "";
+    document.getElementById("edit-answer-youtube").value = job.youtubeLink || "";
+    document.getElementById("editAnswerModal").classList.add("open");
+  };
+
+  function closeEditAnswerModal() {
+    editingJobId = null;
+    document.getElementById("editAnswerModal").classList.remove("open");
+  }
+
+  window.openDislikeModal = function(jobId) {
+    dislikingJobId = jobId;
+    document.getElementById("dislike-suggestion-input").value = "";
+    document.getElementById("dislikeModal").classList.add("open");
+  };
+
+  function closeDislikeModal() {
+    dislikingJobId = null;
+    document.getElementById("dislikeModal").classList.remove("open");
+  }
+
+  async function updateFirestoreJob(jobId, updatedFields) {
+    if (!currentUser || !currentUserDocRef) {
+      throw new Error("User session not ready.");
+    }
+
+    const jobRef = db.collection("jobs").doc(jobId);
+    const updateEventId = "upd_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+
+    await db.runTransaction(async (tx) => {
+      const [jobSnap, userSnap] = await Promise.all([
+        tx.get(jobRef),
+        tx.get(currentUserDocRef)
+      ]);
+
+      if (!jobSnap.exists) {
+        throw new Error("Answer no longer exists.");
+      }
+      if (!userSnap.exists) {
+        throw new Error("User profile not found.");
+      }
+
+      const jobData = jobSnap.data();
+      const userData = userSnap.data();
+
+      if (jobData.authorUID !== currentUser.uid) {
+        throw new Error("You can only edit your own answers.");
+      }
+
+      const nextEditCount = Number(jobData.editCount || 0) + 1;
+      const failureTrackingId =
+        typeof jobData.failureTrackingId === "string" && jobData.failureTrackingId.trim()
+          ? jobData.failureTrackingId.trim()
+          : jobSnap.id;
+
+      const oldFailedIds = Array.isArray(userData.unsuccessfulJobIds)
+        ? [...userData.unsuccessfulJobIds]
+        : [];
+      const alreadyFailed = oldFailedIds.includes(failureTrackingId);
+      const nextFailedIds = alreadyFailed
+        ? oldFailedIds
+        : [...oldFailedIds, failureTrackingId];
+
+      const submittedCount = Number(userData.submittedCount || 0);
+      const nextUnsuccessful = nextFailedIds.length;
+      const nextSuccessful = Math.max(0, submittedCount - nextUnsuccessful);
+      const nextSuccessRate = submittedCount > 0
+        ? Number(((nextSuccessful / submittedCount) * 100).toFixed(2))
+        : 0;
+
+      const currentBal = getUserBalance(userData);
+
+      tx.update(jobRef, {
+        ...updatedFields,
+        edited: true,
+        editCount: nextEditCount,
+        failureTrackingId,
+        lastUpdateEventId: updateEventId,
+        updatedAt: new Date().toISOString()
+      });
+
+      const userUpdatePayload = {
+        unsuccessfulJobIds: nextFailedIds,
+        unsuccessfulAnswers: nextUnsuccessful,
+        successfulAnswers: nextSuccessful,
+        successRate: nextSuccessRate,
+        balance: Number(currentBal),
+        lastUpdatedJobId: jobSnap.id,
+        lastAnswerUpdateEventId: updateEventId,
+        updatedAt: new Date().toISOString()
+      };
+
+      if (typeof userData.balanceOverride === "number") {
+        userUpdatePayload.balanceOverride = Number(currentBal);
+      }
+
+      tx.update(currentUserDocRef, userUpdatePayload);
+    });
+
+    const refreshedUser = await currentUserDocRef.get();
+    if (refreshedUser.exists) {
+      currentUserData = refreshedUser.data();
+    }
+
+    renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
+    renderUserWallets();
+    return true;
+  }
+
+  async function saveEditedAnswer(e) {
+    e.preventDefault();
+    if (isSavingEdit || !editingJobId) return;
+
+    const jobName = document.getElementById("edit-answer-job-name").value.trim();
+    const answer = document.getElementById("edit-answer-text").value.trim();
+    const imageVal = document.getElementById("edit-answer-image").value.trim();
+    const youtubeLink = document.getElementById("edit-answer-youtube").value.trim();
+
+    if (!jobName || !answer) {
+      showToast("Topic and answer are required.");
+      return;
+    }
+
+    const saveBtn = document.getElementById("save-edit-answer-btn");
+    isSavingEdit = true;
+    saveBtn.disabled = true;
+    saveBtn.textContent = "Saving...";
+
+    try {
+      const didUpdate = await updateFirestoreJob(editingJobId, {
+        jobName,
+        answer,
+        image: imageVal,
+        imageUrl: imageVal,
+        youtubeLink
+      });
+
+      if (didUpdate) {
+        closeEditAnswerModal();
+        showToast("Answer updated successfully!");
+      }
+    } catch (err) {
+      console.error("Answer update failed:", err);
+      showToast(err?.message || "Answer update failed. Please try again.");
+    } finally {
+      isSavingEdit = false;
+      saveBtn.disabled = false;
+      saveBtn.textContent = "Save Changes";
+    }
+  }
+
+  window.reactToJob = async function(jobId, type) {
+    if (!currentUser || type !== "like") return;
+    const jobRef = db.collection("jobs").doc(jobId);
+    const reactionRef = jobRef.collection("reactions").doc(currentUser.uid);
+
+    try {
+      await db.runTransaction(async (tx) => {
+        const [jobSnap, rxSnap] = await Promise.all([tx.get(jobRef), tx.get(reactionRef)]);
+        if (!jobSnap.exists) throw new Error("Answer not found.");
+        if (rxSnap.exists) throw new Error("You already reacted to this answer.");
+
+        const currentLikes = Number(jobSnap.data().likes || 0);
+        tx.set(reactionRef, { uid: currentUser.uid, type: "like" });
+        tx.update(jobRef, {
+          likes: currentLikes + 1,
+          updatedAt: new Date().toISOString()
+        });
+      });
+      showToast("Liked answer!");
+    } catch (err) {
+      showToast(err?.message || "Could not like answer.");
+    }
+  };
+
+  document.getElementById("dislike-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!currentUser || !dislikingJobId) return;
+
+    const suggestion = document.getElementById("dislike-suggestion-input").value.trim();
+    if (!suggestion) return;
+
+    const jobId = dislikingJobId;
+    const jobRef = db.collection("jobs").doc(jobId);
+    const reactionRef = jobRef.collection("reactions").doc(currentUser.uid);
+
+    try {
+      await db.runTransaction(async (tx) => {
+        const [jobSnap, rxSnap] = await Promise.all([tx.get(jobRef), tx.get(reactionRef)]);
+        if (!jobSnap.exists) throw new Error("Answer not found.");
+        if (rxSnap.exists) throw new Error("You already reacted to this answer.");
+
+        const jobData = jobSnap.data();
+        const currentDislikes = Number(jobData.dislikes || 0);
+        const nextDislikes = currentDislikes + 1;
+        const suggestions = Array.isArray(jobData.dislikeSuggestions)
+          ? [...jobData.dislikeSuggestions, suggestion]
+          : [suggestion];
+
+        tx.set(reactionRef, { uid: currentUser.uid, type: "dislike" });
+
+        if (nextDislikes >= 3) {
+          const archiveRef = db.collection("archivedJobs").doc(jobId);
+          tx.set(archiveRef, {
+            ...jobData,
+            id: jobId,
+            dislikes: 3,
+            dislikeSuggestions: suggestions,
+            archiveStatus: "archived",
+            archivedReason: "3 dislikes",
+            archivedAt: new Date().toISOString()
+          });
+          tx.delete(jobRef);
+        } else {
+          tx.update(jobRef, {
+            dislikes: nextDislikes,
+            dislikeSuggestions: suggestions,
+            updatedAt: new Date().toISOString()
+          });
+        }
+      });
+
+      closeDislikeModal();
+      showToast("Dislike submitted.");
+    } catch (err) {
+      showToast(err?.message || "Could not submit dislike.");
+    }
+  });
+
+  document.getElementById("new-job-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!currentUser || !currentUserDocRef) return;
+
+    const jobName = document.getElementById("new-job-name").value.trim();
+    const answer = document.getElementById("new-job-answer").value.trim();
+    const imageVal = document.getElementById("new-job-image").value.trim();
+    const youtubeLink = document.getElementById("new-job-youtube").value.trim();
+
+    if (!jobName || !answer) return;
+
+    const jobId = "job_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+    const jobRef = db.collection("jobs").doc(jobId);
+
+    try {
+      await db.runTransaction(async (tx) => {
+        const userSnap = await tx.get(currentUserDocRef);
+        if (!userSnap.exists) throw new Error("User profile missing.");
+
+        const userData = userSnap.data();
+        const reward = Number(siteSettingsCache.rewardPerSuccess || 0);
+        const oldSubmitted = Number(userData.submittedCount || 0);
+        const nextSubmitted = oldSubmitted + 1;
+        const failedIds = Array.isArray(userData.unsuccessfulJobIds) ? userData.unsuccessfulJobIds : [];
+        const failedCount = Math.min(nextSubmitted, failedIds.length);
+        const nextSuccessful = nextSubmitted - failedCount;
+        const nextSuccessRate = Number(((nextSuccessful / nextSubmitted) * 100).toFixed(2));
+        const oldBalance = getUserBalance(userData);
+        const finalBalance = Number((oldBalance + reward).toFixed(4));
+
+        tx.set(jobRef, {
+          id: jobId,
+          jobId,
+          jobName,
+          answer,
+          image: imageVal,
+          imageUrl: imageVal,
+          youtubeLink,
+          authorUID: currentUser.uid,
+          authorName: userData.name || currentUser.email || "Member",
+          authorLoginId: userData.loginId || "",
+          likes: 0,
+          dislikes: 0,
+          dislikeSuggestions: [],
+          edited: false,
+          editCount: 0,
+          createdAtLabel: new Date().toLocaleString(),
+          createdAt: new Date().toISOString()
+        });
+
+        const userUpdate = {
+          submittedCount: nextSubmitted,
+          successfulAnswers: nextSuccessful,
+          successRate: nextSuccessRate,
+          balance: finalBalance,
+          lastSubmittedJobId: jobId,
+          updatedAt: new Date().toISOString()
+        };
+        if (typeof userData.balanceOverride === "number") {
+          userUpdate.balanceOverride = finalBalance;
+        }
+        tx.update(currentUserDocRef, userUpdate);
+      });
+
+      e.target.reset();
+      showToast("Answer submitted!");
+    } catch (err) {
+      showToast(err?.message || "Failed to submit answer.");
+    }
+  });
+
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById(btn.dataset.tab).classList.add("active");
+    });
+  });
+
+  document.getElementById("close-edit-answer-modal").addEventListener("click", closeEditAnswerModal);
+  document.getElementById("cancel-edit-answer-btn").addEventListener("click", closeEditAnswerModal);
+  document.getElementById("edit-answer-form").addEventListener("submit", saveEditedAnswer);
+
+  document.getElementById("close-dislike-modal").addEventListener("click", closeDislikeModal);
+  document.getElementById("cancel-dislike-btn").addEventListener("click", closeDislikeModal);
+
+  document.getElementById("logout-btn").addEventListener("click", () => auth.signOut());
+
+  auth.onAuthStateChanged(async (user) => {
+    if (!user) {
+      currentUser = null;
+      document.getElementById("header-user").textContent = "Signed Out";
+      return;
+    }
+
+    currentUser = user;
+    currentUserDocRef = await resolveUserDocRef(user);
+    document.getElementById("header-user").textContent = user.email || user.uid.slice(0, 8);
+
+    const homeSettingsSnap = await db.collection("siteSettings").doc("home").get();
+    if (homeSettingsSnap.exists) {
+      siteSettingsCache = { ...siteSettingsCache, ...homeSettingsSnap.data() };
+    }
+
+    currentUserDocRef.onSnapshot((snap) => {
+      if (snap.exists) {
+        currentUserData = snap.data();
+        renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
+        renderUserWallets();
+      }
+    });
+
+    db.collection("jobs").orderBy("createdAt", "desc").onSnapshot((snap) => {
+      allJobsCache = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      renderFeeds();
+    });
+  });
+</script>
+</body>
+</html>

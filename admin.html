@@ -1854,95 +1854,64 @@ $("deleteClosedTicketsBtn").addEventListener("click",async()=>{
 
 async function loadSessionControl(){
  try{
-  const snap=await getDoc(doc(db,"siteSettings","sessionControl"));
-  sessionState=snap.exists()?snap.data():{globalLogoutAt:"",globalLogoutReason:"",userLogouts:{}};
-  sessionState.userLogouts=sessionState.userLogouts||{};
+  const rootRef=doc(db,"siteSettings","sessionControl");
+  const oldSnap=await getDoc(rootRef);
+  const old=oldSnap.exists()?oldSnap.data():{};
+  const oldFlags=old.userLogouts||{};
+  for(const [uid,flag] of Object.entries(oldFlags)){
+   if(uid && flag && typeof flag==="object"){
+    await setDoc(doc(db,"sessionControlUsers",uid),{
+     forceLogoutAt:String(flag.forceLogoutAt||""),reason:String(flag.reason||""),updatedAt:new Date().toISOString()
+    },{merge:true});
+   }
+  }
+  const globalData={globalLogoutAt:String(old.globalLogoutAt||""),globalLogoutReason:String(old.globalLogoutReason||""),updatedAt:new Date().toISOString()};
+  await setDoc(doc(db,"siteSettings","sessionControl","global","state"),globalData,{merge:true});
+  await setDoc(rootRef,globalData);
+  const allFlags=await getDocs(collection(db,"sessionControlUsers"));
+  sessionState={...globalData,userLogouts:{}};
+  allFlags.docs.forEach(d=>{const v=d.data()||{};if(v.forceLogoutAt)sessionState.userLogouts[d.id]=v;});
   renderSessionControl();
- }catch(e){
-  $("sessionFlagsBox").textContent="Could not load session control: "+(e.code||e.message);
- }
+ }catch(e){$("sessionFlagsBox").textContent="Could not load session control: "+(e.code||e.message);}
 }
-async function saveUserLogoutFlag(uid, flag, ts){
- const ref=doc(db,"siteSettings","sessionControl");
- try{
-  await firestoreMod.updateDoc(ref,{[`userLogouts.${uid}`]:flag,updatedAt:ts});
- }catch(err){
-  if(err?.code!=="not-found")throw err;
-  const allFlags={...(sessionState.userLogouts||{}),[uid]:flag};
-  await firestoreMod.setDoc(ref,{userLogouts:allFlags,updatedAt:ts},{merge:true});
- }
+async function saveUserLogoutFlag(uid,flag,ts){
+ await setDoc(doc(db,"sessionControlUsers",uid),{
+  forceLogoutAt:String(flag.forceLogoutAt||""),reason:String(flag.reason||""),updatedAt:ts
+ },{merge:true});
 }
 function renderSessionControl(){
- const gAt=sessionState.globalLogoutAt;
- const uMap=sessionState.userLogouts||{};
- const activeUsers=Object.entries(uMap).filter(([,v])=>v && v.forceLogoutAt);
+ const gAt=sessionState.globalLogoutAt,uMap=sessionState.userLogouts||{};
+ const activeUsers=Object.entries(uMap).filter(([,v])=>v&&v.forceLogoutAt);
  $("sessionStatusSummary").textContent=gAt?"GLOBAL LOGOUT ACTIVE":`${activeUsers.length} USER FLAGS`;
  $("sessionFlagsBox").innerHTML=`
-  <div class="detail" style="margin-bottom:8px">
-   <small>GLOBAL LOGOUT TIMESTAMP</small>
-   <strong>${gAt?esc(bdDate(gAt)):"Not active"}</strong>
-   <div class="small" style="margin-top:4px">Reason: ${esc(sessionState.globalLogoutReason||"—")}</div>
-  </div>
-  ${activeUsers.length?activeUsers.map(([uid,info])=>{
-   const u=users.find(x=>x.id===uid);
-   return `<div class="detail" style="margin-bottom:6px"><small>USER: ${esc(u?loginOf(u):uid)} (${esc(uid)})</small><strong>Logged out at ${esc(bdDate(info.forceLogoutAt))}</strong><div class="small">Reason: ${esc(info.reason||"—")}</div></div>`;
-  }).join(""):'<div class="small">No per-user force-logout flags active.</div>'}
+  <div class="detail" style="margin-bottom:8px"><small>GLOBAL LOGOUT TIMESTAMP</small><strong>${gAt?esc(bdDate(gAt)):"Not active"}</strong><div class="small" style="margin-top:4px">Reason: ${esc(sessionState.globalLogoutReason||"—")}</div></div>
+  ${activeUsers.length?activeUsers.map(([uid,info])=>{const u=users.find(x=>x.id===uid);return `<div class="detail" style="margin-bottom:6px"><small>USER: ${esc(u?loginOf(u):uid)} (${esc(uid)})</small><strong>Logged out at ${esc(bdDate(info.forceLogoutAt))}</strong><div class="small">Reason: ${esc(info.reason||"—")}</div></div>`;}).join(""):'<div class="small">No per-user force-logout flags active.</div>'}
  `;
 }
 $("forceLogoutSelectedBtn").addEventListener("click",async()=>{
-  const loginId=$("logoutTargetLoginId").value.trim().toLowerCase();
-  if(!loginId){toast("Enter the user's Login ID first.");return;}
-  const target=users.find(u=>String(u.loginId||"").trim().toLowerCase()===loginId);
-  // User document ID is the Firebase Authentication UID.
-  const uid=String(target?.id||"").trim();
-  if(!target||!uid||uid===ADMIN_UID){toast("No matching user found. Check the exact Login ID.");return;}
-  const reason=$("logoutSingleReason").value.trim()||"Forced logout by administrator";
-  try{
-   const ts=new Date().toISOString();
-   await saveUserLogoutFlag(uid,{forceLogoutAt:ts,reason},ts);
-   await logAction("Force logged out user",`${loginOf(target)} / ${uid} (${reason})`);
-   await loadSessionControl();toast("Force logout signal sent for "+loginOf(target)+".");
-  }catch(e){toast("Failed: "+(e.code||e.message))}
- });
- $("clearLogoutSelectedBtn").addEventListener("click",async()=>{
-  const loginId=$("logoutTargetLoginId").value.trim().toLowerCase();
-  if(!loginId){toast("Enter the user's Login ID first.");return;}
-  const target=users.find(u=>String(u.loginId||"").trim().toLowerCase()===loginId);
-  // User document ID is the Firebase Authentication UID.
-  const uid=String(target?.id||"").trim();
-  if(!target||!uid){toast("No matching user found. Check the exact Login ID.");return;}
-  try{
-   await saveUserLogoutFlag(uid,{forceLogoutAt:"",reason:""},new Date().toISOString());
-   await logAction("Cleared user logout flag",loginOf(target));
-   await loadSessionControl();toast("User logout flag cleared.");
-  }catch(e){toast("Failed: "+(e.code||e.message))}
- });
+ const loginId=$("logoutTargetLoginId").value.trim().toLowerCase();if(!loginId){toast("Enter the user's Login ID first.");return;}
+ const target=users.find(u=>String(u.loginId||"").trim().toLowerCase()===loginId),uid=String(target?.id||"").trim();
+ if(!target||!uid||uid===ADMIN_UID){toast("No matching user found. Check the exact Login ID.");return;}
+ const reason=$("logoutSingleReason").value.trim()||"Forced logout by administrator";
+ try{const ts=new Date().toISOString();await saveUserLogoutFlag(uid,{forceLogoutAt:ts,reason},ts);await logAction("Force logged out user",`${loginOf(target)} / ${uid} (${reason})`);await loadSessionControl();toast("Force logout signal sent for "+loginOf(target)+".");}
+ catch(e){toast("Failed: "+(e.code||e.message));}
+});
+$("clearLogoutSelectedBtn").addEventListener("click",async()=>{
+ const loginId=$("logoutTargetLoginId").value.trim().toLowerCase();if(!loginId){toast("Enter the user's Login ID first.");return;}
+ const target=users.find(u=>String(u.loginId||"").trim().toLowerCase()===loginId),uid=String(target?.id||"").trim();
+ if(!target||!uid){toast("No matching user found. Check the exact Login ID.");return;}
+ try{await saveUserLogoutFlag(uid,{forceLogoutAt:"",reason:""},new Date().toISOString());await logAction("Cleared user logout flag",loginOf(target));await loadSessionControl();toast("User logout flag cleared.");}
+ catch(e){toast("Failed: "+(e.code||e.message));}
+});
 $("forceLogoutAllBtn").addEventListener("click",async()=>{
  if(!await websiteConfirm("Force logout ALL users on the website immediately?","Force Logout All Users"))return;
  const reason=$("logoutAllReason").value.trim()||"Session reset by administrator";
- try{
-  const ts=new Date().toISOString();
-  await setDoc(doc(db,"siteSettings","sessionControl"),{
-   globalLogoutAt:ts,
-   globalLogoutReason:reason,
-   updatedAt:ts
-  },{merge:true});
-  await logAction("Force logged out ALL users",reason);
-  await loadSessionControl();
-  toast("Global logout triggered for all users.");
- }catch(e){toast("Failed: "+(e.code||e.message))}
+ try{const ts=new Date().toISOString(),data={globalLogoutAt:ts,globalLogoutReason:reason,updatedAt:ts};await setDoc(doc(db,"siteSettings","sessionControl","global","state"),data,{merge:true});await setDoc(doc(db,"siteSettings","sessionControl"),data);await logAction("Force logged out ALL users",reason);await loadSessionControl();toast("Global logout triggered for all users.");}
+ catch(e){toast("Failed: "+(e.code||e.message));}
 });
 $("clearLogoutAllBtn").addEventListener("click",async()=>{
- try{
-  await setDoc(doc(db,"siteSettings","sessionControl"),{
-   globalLogoutAt:"",
-   globalLogoutReason:"",
-   updatedAt:new Date().toISOString()
-  },{merge:true});
-  await logAction("Reset global logout flag","Cleared");
-  await loadSessionControl();
-  toast("Global logout flag reset.");
- }catch(e){toast("Failed: "+(e.code||e.message))}
+ try{const ts=new Date().toISOString(),data={globalLogoutAt:"",globalLogoutReason:"",updatedAt:ts};await setDoc(doc(db,"siteSettings","sessionControl","global","state"),data,{merge:true});await setDoc(doc(db,"siteSettings","sessionControl"),data);await logAction("Reset global logout flag","Cleared");await loadSessionControl();toast("Global logout flag reset.");}
+ catch(e){toast("Failed: "+(e.code||e.message));}
 });
 $("refreshSessionsBtn").addEventListener("click",loadSessionControl);
 

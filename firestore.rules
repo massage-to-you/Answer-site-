@@ -559,6 +559,43 @@ service cloud.firestore {
           ]);
     }
 
+    // New manual-delete counter: Job IDs are tracked independently in V2.
+    // The array may be absent on legacy user documents; it is treated as [].
+    function validManualFailureCounterV2(archiveId, archived, oldIds, newIds) {
+      let nextCount = resource.data.get("unsuccessfulAnswers", 0) + 1;
+      let submitted = resource.data.get("submittedCount", 0);
+      let nextSuccessful = submitted > nextCount ? submitted - nextCount : 0;
+
+      return isSignedIn() &&
+        archiveId is string &&
+        archiveId.size() > 0 &&
+        validArchiveFailureManualArchive(archived) &&
+        archived.get("authorUID", "") == request.auth.uid &&
+        oldIds is list &&
+        newIds is list &&
+        !oldIds.hasAny([archiveId]) &&
+        newIds.size() == oldIds.size() + 1 &&
+        newIds.hasAll(oldIds) &&
+        newIds.hasAny([archiveId]) &&
+        submitted is number &&
+        submitted >= nextCount &&
+        request.resource.data.unsuccessfulAnswers == nextCount &&
+        request.resource.data.deleteCount == nextCount &&
+        request.resource.data.successfulAnswers == nextSuccessful &&
+        request.resource.data.successRate is number &&
+        request.resource.data.successRate >=
+          (submitted > 0 ? nextSuccessful / submitted * 100 - 0.01 : 0) &&
+        request.resource.data.successRate <=
+          (submitted > 0 ? nextSuccessful / submitted * 100 + 0.01 : 0) &&
+        request.resource.data.updatedAt is string &&
+        request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly([
+            "unsuccessfulAnswers", "deleteCount",
+            "unsuccessfulJobIdsV2", "successfulAnswers",
+            "successRate", "updatedAt", "lastArchivedJobId"
+          ]);
+    }
+
     // One archive ID is counted once, whether manual or automatic.
     function validArchiveFailureUserUpdate(userId) {
       let archiveId = request.resource.data.lastArchivedJobId;
@@ -566,21 +603,32 @@ service cloud.firestore {
       let archived = existsAfter(aPath) ? getAfter(aPath).data : {};
       let oldIds = resource.data.get("unsuccessfulJobIds", []);
       let newIds = request.resource.data.get("unsuccessfulJobIds", []);
-      let failureId =
-        archived.get("failureTrackingId", "") is string &&
-        archived.get("failureTrackingId", "") != ""
-          ? archived.get("failureTrackingId", "")
-          : archiveId;
+      let oldIdsV2 = resource.data.get("unsuccessfulJobIdsV2", []);
+      let newIdsV2 = request.resource.data.get("unsuccessfulJobIdsV2", []);
 
       return (
-        validBlindAutoFailureCounter(
-          userId, archived, oldIds, newIds, failureId
+        (
+          validArchiveFailureManualArchive(archived) &&
+          validManualFailureCounterV2(
+            archiveId, archived, oldIdsV2, newIdsV2
+          )
         ) ||
-        validManualFailureCounter(
-          archiveId, archived, oldIds, newIds, failureId
-        ) ||
-        validNormalArchiveFailureUpdate(
-          userId, archiveId, archived, oldIds, newIds, failureId
+        (
+          validArchiveFailureAutoArchive(archiveId, archived) &&
+          (
+            validBlindAutoFailureCounter(
+              userId, archived, oldIds, newIds,
+              archived.get("failureTrackingId", "") is string &&
+              archived.get("failureTrackingId", "") != ""
+                ? archived.get("failureTrackingId", "") : archiveId
+            ) ||
+            validNormalArchiveFailureUpdate(
+              userId, archiveId, archived, oldIds, newIds,
+              archived.get("failureTrackingId", "") is string &&
+              archived.get("failureTrackingId", "") != ""
+                ? archived.get("failureTrackingId", "") : archiveId
+            )
+          )
         )
       );
     }

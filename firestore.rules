@@ -527,6 +527,38 @@ service cloud.firestore {
           ]);
     }
 
+    // Manual delete count update is intentionally independent of wallet fields.
+    // This prevents unrelated balance/legacy-field formats from blocking counts.
+    function validManualFailureCounter(archiveId, archived, oldIds, newIds, failureId) {
+      let nextCount = resource.data.get("unsuccessfulAnswers", 0) + 1;
+      let submitted = resource.data.get("submittedCount", 0);
+      let nextSuccessful = submitted > nextCount ? submitted - nextCount : 0;
+
+      return isSignedIn() &&
+        archiveId is string &&
+        archiveId.size() > 0 &&
+        validArchiveFailureManualArchive(archived) &&
+        archived.get("authorUID", "") == request.auth.uid &&
+        validArchiveFailureIdChange(oldIds, newIds, failureId) &&
+        submitted is number &&
+        submitted >= nextCount &&
+        request.resource.data.unsuccessfulAnswers == nextCount &&
+        request.resource.data.deleteCount == nextCount &&
+        request.resource.data.successfulAnswers == nextSuccessful &&
+        request.resource.data.successRate is number &&
+        request.resource.data.successRate >=
+          (submitted > 0 ? nextSuccessful / submitted * 100 - 0.01 : 0) &&
+        request.resource.data.successRate <=
+          (submitted > 0 ? nextSuccessful / submitted * 100 + 0.01 : 0) &&
+        request.resource.data.updatedAt is string &&
+        request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly([
+            "unsuccessfulAnswers", "deleteCount",
+            "unsuccessfulJobIds", "successfulAnswers",
+            "successRate", "updatedAt", "lastArchivedJobId"
+          ]);
+    }
+
     // One archive ID is counted once, whether manual or automatic.
     function validArchiveFailureUserUpdate(userId) {
       let archiveId = request.resource.data.lastArchivedJobId;
@@ -543,6 +575,9 @@ service cloud.firestore {
       return (
         validBlindAutoFailureCounter(
           userId, archived, oldIds, newIds, failureId
+        ) ||
+        validManualFailureCounter(
+          archiveId, archived, oldIds, newIds, failureId
         ) ||
         validNormalArchiveFailureUpdate(
           userId, archiveId, archived, oldIds, newIds, failureId

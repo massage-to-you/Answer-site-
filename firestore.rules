@@ -349,39 +349,6 @@ service cloud.firestore {
         ]);
     }
 
-    // REACTION UPDATE
-    function validReactionJobUpdate(jobId) {
-      let rPath = reactionPath(jobId, request.auth.uid);
-      let r = getAfter(rPath).data;
-
-      return isSignedIn() &&
-        existsAfter(rPath) &&
-        !exists(rPath) &&
-        r.uid == request.auth.uid &&
-        (
-          (r.type == "like" &&
-            request.resource.data.get("likes", 0) ==
-              resource.data.get("likes", 0) + 1 &&
-            request.resource.data.diff(resource.data)
-              .affectedKeys().hasOnly(["likes",
-              "updatedAt"])) ||
-          (r.type == "dislike" &&
-            request.resource.data.get("dislikes", 0) ==
-              resource.data.get("dislikes", 0) + 1 &&
-            request.resource.data.get("dislikes", 0) < 3
-            &&
-            request.resource.data.get("dislikeSuggestions",
-              []).size() ==
-              resource.data.get("dislikeSuggestions",
-                []).size() + 1 &&
-            request.resource.data.diff(resource.data)
-              .affectedKeys().hasOnly([
-                "dislikes", "dislikedBy",
-                "dislikeSuggestions", "updatedAt"
-              ]))
-        );
-    }
-
     // ARCHIVE CREATION
     function validArchiveCreate(jobId) {
       let jobPath =
@@ -431,56 +398,43 @@ service cloud.firestore {
         ]);
     }
 
-    // Validate the paired statistics update for manual delete or
-    // automatic 3-dislike archive. Each failure ID may be counted once.
-    function validArchiveFailureUserUpdate(userId) {
-      let archiveId = request.resource.data.lastArchivedJobId;
-      let aPath = archivePath(archiveId);
-      let archived = existsAfter(aPath) ? getAfter(aPath).data : {};
-      let deduction = exists(settingsPath())
-        ? get(settingsPath()).data.get("deductionPerFail", 0)
-        : 0;
-      let oldIds = resource.data.get("unsuccessfulJobIds", []);
-      let newIds = request.resource.data.get("unsuccessfulJobIds", []);
-      let failureId =
-        archived.get("failureTrackingId", "") is string &&
-        archived.get("failureTrackingId", "") != ""
-          ? archived.get("failureTrackingId", "")
-          : archiveId;
-      let nextUnsuccessful =
-        resource.data.get("unsuccessfulAnswers", 0) + 1;
-      let submitted = resource.data.get("submittedCount", 0);
-      let nextSuccessful =
-        submitted > nextUnsuccessful
-          ? submitted - nextUnsuccessful
-          : 0;
-      let oldBalance = resource.data.get(
-        "balance", resource.data.get("balanceOverride", 0)
-      );
-      let autoReactionPath = reactionPath(archiveId, request.auth.uid);
-      let isAutoArchive =
-        archived.get("archiveStatus", "") == "archived" &&
+    // ARCHIVE FAILURE VALIDATION HELPERS
+    // Keep each function below Firestore's 10-let variable limit.
+
+    function validArchiveFailureAutoArchive(archiveId, archived) {
+      let rPath = reactionPath(archiveId, request.auth.uid);
+      return archived.get("archiveStatus", "") == "archived" &&
         archived.get("dislikes", 0) == 3 &&
         archived.get("archivedBy", "") == request.auth.uid &&
-        existsAfter(autoReactionPath) &&
-        getAfter(autoReactionPath).data.get("type", "") == "dislike" &&
-        getAfter(autoReactionPath).data.get("uid", "") == request.auth.uid;
-      let isManualArchive =
-        archived.get("archiveStatus", "") == "user_deleted" &&
+        existsAfter(rPath) &&
+        getAfter(rPath).data.get("type", "") == "dislike" &&
+        getAfter(rPath).data.get("uid", "") == request.auth.uid;
+    }
+
+    function validArchiveFailureManualArchive(archived) {
+      return archived.get("archiveStatus", "") == "user_deleted" &&
         archived.get("autoDeleted", true) == false &&
         archived.get("archivedBy", "") == request.auth.uid;
+    }
 
-      let isBlindAutoCounterUpdate =
-        isSignedIn() &&
-        isAutoArchive &&
-        archived.get("authorUID", "") ==
-          resource.data.get("uid", userId) &&
-        oldIds is list &&
+    function validArchiveFailureIdChange(oldIds, newIds, failureId) {
+      return oldIds is list &&
         newIds is list &&
         !oldIds.hasAny([failureId]) &&
         newIds.size() == oldIds.size() + 1 &&
         newIds.hasAll(oldIds) &&
-        newIds.hasAny([failureId]) &&
+        newIds.hasAny([failureId]);
+    }
+
+    // Auto-delete may update the author's private profile without reading it.
+    function validBlindAutoFailureCounter(userId, archived, oldIds, newIds, failureId) {
+      return isSignedIn() &&
+        validArchiveFailureAutoArchive(
+          request.resource.data.lastArchivedJobId, archived
+        ) &&
+        archived.get("authorUID", "") ==
+          resource.data.get("uid", userId) &&
+        validArchiveFailureIdChange(oldIds, newIds, failureId) &&
         request.resource.data.unsuccessfulAnswers ==
           resource.data.get("unsuccessfulAnswers", 0) + 1 &&
         request.resource.data.deleteCount ==
@@ -491,33 +445,50 @@ service cloud.firestore {
             "unsuccessfulAnswers", "deleteCount",
             "unsuccessfulJobIds", "lastArchivedJobId", "updatedAt"
           ]);
+    }
 
-      return isBlindAutoCounterUpdate || (
-        isSignedIn() &&
+    function validNormalArchiveFailureUpdate(
+      userId, archiveId, archived, oldIds, newIds, failureId
+    ) {
+      let submitted = resource.data.get("submittedCount", 0);
+      let nextUnsuccessful =
+        resource.data.get("unsuccessfulAnswers", 0) + 1;
+      let nextSuccessful =
+        submitted > nextUnsuccessful ? submitted - nextUnsuccessful : 0;
+      let deduction = exists(settingsPath())
+        ? get(settingsPath()).data.get("deductionPerFail", 0)
+        : 0;
+      let oldBalance = resource.data.get(
+        "balance", resource.data.get("balanceOverride", 0)
+      );
+
+      return isSignedIn() &&
         (
           request.auth.uid == userId ||
           resource.data.get("uid", "") == request.auth.uid ||
-          (isAutoArchive &&
+          (
+            validArchiveFailureAutoArchive(archiveId, archived) &&
             archived.get("authorUID", "") ==
-              resource.data.get("uid", userId))
+              resource.data.get("uid", userId)
+          )
         ) &&
         archiveId is string &&
         archiveId.size() > 0 &&
-        existsAfter(aPath) &&
         (
-          (isManualArchive &&
-            archived.authorUID == request.auth.uid) ||
-          (isAutoArchive &&
-            archived.authorUID ==
-              resource.data.get("uid", userId))
+          (
+            validArchiveFailureManualArchive(archived) &&
+            archived.authorUID == request.auth.uid
+          ) ||
+          (
+            validArchiveFailureAutoArchive(archiveId, archived) &&
+            archived.authorUID == resource.data.get("uid", userId)
+          )
         ) &&
-        (isAutoArchive || isManualArchive) &&
-        oldIds is list &&
-        newIds is list &&
-        !oldIds.hasAny([failureId]) &&
-        newIds.size() == oldIds.size() + 1 &&
-        newIds.hasAll(oldIds) &&
-        newIds.hasAny([failureId]) &&
+        (
+          validArchiveFailureAutoArchive(archiveId, archived) ||
+          validArchiveFailureManualArchive(archived)
+        ) &&
+        validArchiveFailureIdChange(oldIds, newIds, failureId) &&
         submitted is number &&
         submitted >= 0 &&
         nextUnsuccessful <= submitted &&
@@ -553,7 +524,29 @@ service cloud.firestore {
             "unsuccessfulJobIds", "successfulAnswers",
             "successRate", "balance", "balanceOverride",
             "updatedAt", "lastArchivedJobId"
-          ])
+          ]);
+    }
+
+    // One archive ID is counted once, whether manual or automatic.
+    function validArchiveFailureUserUpdate(userId) {
+      let archiveId = request.resource.data.lastArchivedJobId;
+      let aPath = archivePath(archiveId);
+      let archived = existsAfter(aPath) ? getAfter(aPath).data : {};
+      let oldIds = resource.data.get("unsuccessfulJobIds", []);
+      let newIds = request.resource.data.get("unsuccessfulJobIds", []);
+      let failureId =
+        archived.get("failureTrackingId", "") is string &&
+        archived.get("failureTrackingId", "") != ""
+          ? archived.get("failureTrackingId", "")
+          : archiveId;
+
+      return (
+        validBlindAutoFailureCounter(
+          userId, archived, oldIds, newIds, failureId
+        ) ||
+        validNormalArchiveFailureUpdate(
+          userId, archiveId, archived, oldIds, newIds, failureId
+        )
       );
     }
 

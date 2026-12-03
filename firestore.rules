@@ -58,12 +58,21 @@ service cloud.firestore {
 
     // JOB SUBMISSION: VERIFY JOB CREATION
     function validPaidSubmissionJobCreate(jobId) {
-      let uPath = userPath(request.auth.uid);
+      // The user's profile may be stored under a document ID that differs
+      // from the Firebase Auth UID. The client supplies that path, and Rules
+      // verify that the profile belongs to the signed-in Auth account.
+      let userDocId = request.resource.data.authorUserDocId;
+      let uPath =
+        /databases/$(database)/documents/users/$(userDocId);
       let u = getAfter(uPath).data;
 
       return isSignedIn() &&
+        userDocId is string &&
+        userDocId.size() > 0 &&
         exists(uPath) &&
         existsAfter(uPath) &&
+        (userDocId == request.auth.uid ||
+          get(uPath).data.get("uid", "") == request.auth.uid) &&
         request.resource.data.authorUID ==
           request.auth.uid &&
         request.resource.data.id == jobId &&
@@ -153,7 +162,8 @@ service cloud.firestore {
         : {};
 
       return isSignedIn() &&
-        request.auth.uid == userId &&
+        (request.auth.uid == userId ||
+          resource.data.get("uid", "") == request.auth.uid) &&
         jobId is string &&
         jobId.size() > 0 &&
         request.resource.data.diff(resource.data)

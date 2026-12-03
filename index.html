@@ -5128,23 +5128,36 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const userRef = doc(db, "users", currentUserDocId || currentUser.uid);
       const archivedAt = new Date().toISOString();
       let deletedJob = null;
+      let updatedUserData = null;
+      let alreadyCounted = false;
 
-      // Critical operation: archive the job and remove it from the live jobs
-      // collection together. A profile-statistics failure must never cancel
-      // an otherwise valid deletion.
+      // Keep the archive, live-job deletion, and profile statistics in one
+      // transaction. Firestore Rules can then validate the archive through
+      // getAfter() while the user's counters are being changed.
       await runTransaction(db, async (transaction) => {
+        // All transaction reads must happen before any writes.
         const jobSnap = await transaction.get(jobRef);
         const archiveSnap = await transaction.get(archiveRef);
+        const userSnap = await transaction.get(userRef);
 
         if (!jobSnap.exists()) throw new Error("This answer is no longer available.");
         if (archiveSnap.exists()) throw new Error("An archive record already exists for this answer.");
+        if (!userSnap.exists()) throw new Error("Your user profile could not be found.");
 
         const job = jobSnap.data() || {};
         if (String(job.authorUID || "") !== String(currentUser.uid)) {
           throw new Error("You can only delete your own submitted answers.");
         }
 
+        const userData = userSnap.data() || {};
+        const failureId = String(job.failureTrackingId || normalizedJobId);
+        const profileUpdate = buildUnsuccessfulProfileUpdate(
+          userData, failureId, normalizedJobId
+        );
+
         deletedJob = job;
+        alreadyCounted = !profileUpdate;
+
         transaction.set(archiveRef, {
           ...job,
           archived: true,
@@ -5155,37 +5168,18 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           archivedBy: currentUser.uid
         });
         transaction.delete(jobRef);
+
+        // A previously recorded failure ID must not increment the counter
+        // again. Otherwise save all counter fields atomically with the delete.
+        if (profileUpdate) {
+          transaction.update(userRef, profileUpdate);
+          updatedUserData = { ...userData, ...profileUpdate };
+        } else {
+          updatedUserData = userData;
+        }
       });
 
-      // Update unsuccessful statistics only after the deletion is committed.
-      // If this secondary update is rejected, keep the deletion successful
-      // and report the statistics issue separately.
-      let statisticsUpdated = true;
-      let statisticsErrorDetails = "";
-      try {
-        const userSnap = await getDoc(userRef);
-        if (!userSnap.exists()) throw new Error("Your user profile could not be found.");
-
-        const failureId = String(deletedJob?.failureTrackingId || normalizedJobId);
-        const profileUpdate = buildUnsuccessfulProfileUpdate(
-          userSnap.data() || {}, failureId, normalizedJobId
-        );
-
-        if (profileUpdate) {
-          await updateDoc(userRef, profileUpdate);
-          currentUserData = { ...(userSnap.data() || {}), ...profileUpdate };
-        } else {
-          currentUserData = userSnap.data() || currentUserData;
-        }
-      } catch (statsError) {
-        statisticsUpdated = false;
-        statisticsErrorDetails = [
-          statsError?.code || "unknown-error",
-          statsError?.message || String(statsError)
-        ].join(": ");
-        console.error("Job deleted, but unsuccessful statistics update failed:", statsError);
-      }
-
+      currentUserData = updatedUserData || currentUserData;
       allJobsCache = allJobsCache.filter(item =>
         String(item.docId || item.id) !== normalizedJobId
       );
@@ -5194,7 +5188,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       renderUserWallets();
       if (document.getElementById("searchInput")?.value.trim()) triggerSearch();
 
-      return { statisticsUpdated, statisticsErrorDetails };
+      return {
+        statisticsUpdated: true,
+        statisticsAlreadyCounted: alreadyCounted,
+        statisticsErrorDetails: ""
+      };
     }
     function showAnswerDeleteDialog({title,message,confirmText="OK",cancelText="",danger=false}={}) {
       return new Promise(resolve => {

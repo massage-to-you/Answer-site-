@@ -3762,7 +3762,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         : existingIds;
       if (keyStr && existingIds.includes(keyStr)) return;
       const submitted = Math.max(0, Number(userSnapData.submittedCount || 0));
-      const nextUnsuccessful = Math.min(submitted, Math.max(Number(userSnapData.unsuccessfulAnswers || 0) + 1, uniqueIds.length));
+      const nextUnsuccessful = Math.max(0, Number(userSnapData.unsuccessfulAnswers || 0)) + 1;
       const successful = Math.max(0, submitted - nextUnsuccessful);
       const hasBalanceOverride = userSnapData.balanceOverride !== undefined && userSnapData.balanceOverride !== null && userSnapData.balanceOverride !== "";
       const deduction = Math.max(0, Number(siteSettingsCache.deductionPerFail || 0));
@@ -4862,9 +4862,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             suggestedAnswer: suggestion,
             createdAt: reactionTime
           });
+          const failureEventId = `three-dislikes:${docId}:${reactionTime}`;
           batch.set(doc(db, "archivedJobs", docId), {
             ...jobData,
             id: docId,
+            failureEventId,
             dislikes: nextDislikes,
             dislikeSuggestions: suggestions,
             archived: true,
@@ -4878,7 +4880,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           await batch.commit();
 
           try {
-            await recordUnsuccessfulJobForUser(authorUid, String(jobData.authorLoginId || jobData.loginId || ""), jobData.failureTrackingId || docId, docId);
+            await recordUnsuccessfulJobForUser(authorUid, String(jobData.authorLoginId || jobData.loginId || ""), failureEventId, docId);
           } catch (profileError) {
             console.warn("Unsuccessful count awaits Firestore permission update:", profileError);
           }
@@ -5459,9 +5461,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const jobRef = doc(db, "jobs", String(jobId));
       const archiveRef = doc(db, "archivedJobs", String(jobId));
       const archivedAt = new Date().toISOString();
+      const failureEventId = `user-delete:${String(jobId)}:${Date.now()}`;
+      let deletedJob = null;
 
-      // Keep the delete atomic: archive first, then remove the live job.
-      // No user-profile/statistics write is needed for hiding it from My Answer.
+      // First complete the archive + delete atomically. Profile accounting is a
+      // separate step so a statistics permission issue can never cancel deletion.
       await runTransaction(db, async (transaction) => {
         const jobSnap = await transaction.get(jobRef);
         const archiveSnap = await transaction.get(archiveRef);
@@ -5473,9 +5477,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         if (String(job.authorUID || "") !== String(currentUser.uid)) {
           throw new Error("You can only delete your own submitted answers.");
         }
+        deletedJob = job;
 
         transaction.set(archiveRef, {
           ...job,
+          failureEventId,
           archived: true,
           autoDeleted: false,
           archivedReason: "User deleted",
@@ -5486,6 +5492,19 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         transaction.delete(jobRef);
       });
 
+      let statsUpdated = true;
+      try {
+        await recordUnsuccessfulJobForUser(
+          currentUser.uid,
+          String(currentUserData.loginId || currentUser.email?.split("@")[0] || ""),
+          failureEventId,
+          String(jobId)
+        );
+      } catch (profileError) {
+        statsUpdated = false;
+        console.warn("Answer was deleted, but unsuccessful accounting needs retry:", profileError);
+      }
+
       allJobsCache = allJobsCache.filter(item =>
         String(item.docId || item.id) !== String(jobId)
       );
@@ -5493,6 +5512,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
       renderUserWallets();
       if (document.getElementById("searchInput")?.value.trim()) triggerSearch();
+      return statsUpdated;
     }
     function showAnswerDeleteDialog({title,message,confirmText="OK",cancelText="",danger=false}={}) {
       return new Promise(resolve => {
@@ -5539,7 +5559,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       });
       if(!confirmed)return;
       deleteBtn.disabled = true;
-      try { await softDeleteMyAnswer(jobId); showToast("Answer deleted and archived. Unsuccessful count updated."); }
+      try {
+        const statsUpdated = await softDeleteMyAnswer(jobId);
+        showToast(statsUpdated
+          ? "Answer deleted and archived. Unsuccessful count and balance updated."
+          : "Answer deleted and archived. Stats update needs Admin review.");
+      }
       catch (error) { console.error("My answer soft-delete failed:",error); showToast("Delete failed: "+(error?.code||error?.message||String(error))); }
       finally { deleteBtn.disabled = false; }
     });

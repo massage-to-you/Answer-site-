@@ -229,8 +229,11 @@
         } catch (_) {}
         $("uid").setAttribute("autocomplete", "username");
         $("password").setAttribute("autocomplete", "current-password");
+        let telegramSupportUrl = "";
         async function loadTelegramSupportLink() {
           const telegramButton = $("telegramLink");
+          telegramButton.hidden = false;
+          telegramButton.href = "#";
           try {
             const settingsSnap = await getDoc(doc(db, "siteSettings", "home"));
             const contacts = settingsSnap.exists() && Array.isArray(settingsSnap.data().supportContacts)
@@ -240,18 +243,25 @@
               const url = String(contact.url || "").trim();
               return contact.visible !== false && (label.includes("telegram") || /^https?:\/\/(t\.me|telegram\.me)\//i.test(url));
             });
-            const url = String(telegram?.url || "").trim();
-            const parsed = url ? new URL(url) : null;
+            const rawUrl = String(telegram?.url || "").trim();
+            const parsed = rawUrl ? new URL(rawUrl) : null;
             if (parsed && parsed.protocol === "https:" && ["t.me","telegram.me","www.t.me","www.telegram.me"].includes(parsed.hostname.toLowerCase())) {
-              telegramButton.href = parsed.href;
+              telegramSupportUrl = parsed.href;
+              telegramButton.href = telegramSupportUrl;
             } else {
-              telegramButton.hidden = true;
+              telegramSupportUrl = "";
             }
           } catch (error) {
             console.warn("Could not load Telegram support contact:", error);
-            telegramButton.hidden = true;
+            telegramSupportUrl = "";
           }
         }
+        $("telegramLink").addEventListener("click", event => {
+          if (!telegramSupportUrl) {
+            event.preventDefault();
+            showStatus("Telegram support link is not configured. Please contact the administrator.", "error");
+          }
+        });
         loadTelegramSupportLink();
 
         $("togglePassword").addEventListener("click", () => {

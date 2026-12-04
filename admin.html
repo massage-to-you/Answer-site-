@@ -7,6 +7,7 @@
 <title>Answer Site | Admin Panel</title>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css">
 <style>
 .field>label { color:#38bdf8 !important; font-weight:800; }
 
@@ -161,8 +162,12 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
 .admin-crop-modal{position:fixed;inset:0;z-index:9999;background:#020617eF;display:none;align-items:center;justify-content:center;padding:14px}
 .admin-crop-modal.open{display:flex}
 .admin-crop-card{width:min(100%,560px);background:#111a30;border:1px solid #38bdf8;border-radius:16px;padding:14px;box-shadow:0 18px 55px #000b}
-.admin-crop-stage{width:100%;height:min(62vh,420px);background:#020617;overflow:hidden;display:flex;align-items:center;justify-content:center}
-.admin-crop-stage img{display:block;max-width:100%;max-height:100%}
+.admin-crop-stage{position:relative;width:100%;height:min(62vh,420px);min-height:240px;background:#020617;overflow:hidden;display:block;touch-action:none}
+.admin-crop-stage>img{display:block;max-width:100%;max-height:100%}
+.admin-crop-stage .cropper-container{width:100%!important;height:100%!important}
+.admin-crop-stage .cropper-view-box{outline:2px solid #38bdf8;outline-color:#38bdf8}
+.admin-crop-stage .cropper-line,.admin-crop-stage .cropper-point{background-color:#38bdf8}
+.admin-crop-stage .cropper-face{background:transparent}
 .admin-crop-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:12px}
 .admin-crop-actions button{padding:10px 16px;border:0;border-radius:9px;font-weight:700}
 .admin-crop-actions .cancel{background:#334155;color:#fff}.admin-crop-actions .apply{background:#0ea5e9;color:#00111b}
@@ -2141,7 +2146,33 @@ function renderJobs(){const q=$("jobSearch").value.toLowerCase().trim(),list=job
 $("jobSearch").addEventListener("input",renderJobs);$("refreshJobs").addEventListener("click",loadJobs);$("refreshDislikedJobs")?.addEventListener("click",loadJobs);
 let adminJobCropper=null;
 function closeAdminJobCrop(){ $("adminJobCropModal").classList.remove("open"); if(adminJobCropper){adminJobCropper.destroy();adminJobCropper=null;} }
-$("jobImageFile").addEventListener("change",e=>{const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith("image/")){toast("Please select an image.");e.target.value="";return;}const reader=new FileReader();reader.onload=()=>{$("adminJobCropImage").src=reader.result;$("adminJobCropModal").classList.add("open");if(adminJobCropper)adminJobCropper.destroy();if(!window.Cropper){toast("Image crop tool is unavailable. Try again.");closeAdminJobCrop();return;}adminJobCropper=new window.Cropper($("adminJobCropImage"),{aspectRatio:16/9,viewMode:1,dragMode:"move",cropBoxMovable:false,cropBoxResizable:false,zoomable:true,zoomOnWheel:true,zoomOnTouch:true,autoCropArea:0.82,background:false, guides:false,center:true,highlight:true,rotatable:false,toggleDragModeOnDblclick:false});};reader.readAsDataURL(file);});
+$("jobImageFile").addEventListener("change",e=>{
+ const file=e.target.files?.[0];if(!file)return;
+ if(!file.type.startsWith("image/")){toast("Please select an image.");e.target.value="";return;}
+ if(!window.Cropper){toast("Image crop tool is unavailable. Try again.");e.target.value="";return;}
+ const reader=new FileReader();
+ reader.onload=async()=>{
+  const img=$("adminJobCropImage");
+  closeAdminJobCrop();
+  img.src=reader.result;
+  try{await img.decode();}catch(_){}
+  if(!img.naturalWidth){toast("Image could not be loaded. Please select it again.");return;}
+  $("adminJobCropModal").classList.add("open");
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  if(adminJobCropper){adminJobCropper.destroy();adminJobCropper=null;}
+  adminJobCropper=new window.Cropper(img,{
+   aspectRatio:16/9,viewMode:1,dragMode:"move",
+   cropBoxMovable:false,cropBoxResizable:false,
+   zoomable:true,zoomOnWheel:true,zoomOnTouch:true,
+   autoCropArea:0.82,background:false,guides:true,
+   center:true,highlight:true,rotatable:false,
+   toggleDragModeOnDblclick:false, responsive:true,
+   ready(){this.cropper?.setAspectRatio?.(16/9);}
+  });
+ };
+ reader.onerror=()=>toast("Could not read the selected image.");
+ reader.readAsDataURL(file);
+});
 $("cancelJobCrop").addEventListener("click",closeAdminJobCrop);$("cancelJobCrop2").addEventListener("click",closeAdminJobCrop);
 $("applyJobCrop").addEventListener("click",()=>{if(!adminJobCropper)return;const canvas=adminJobCropper.getCroppedCanvas({width:640,height:360,imageSmoothingEnabled:true,imageSmoothingQuality:"high"});if(!canvas){toast("Could not crop image.");return;}const dataUrl=canvas.toDataURL("image/jpeg",0.55);if(dataUrl.length>700*1024){toast("Image is too large. Choose another image.");return;}$("jobImage").value=dataUrl;$("jobImagePreview").src=dataUrl;$("jobImagePreview").style.display="block";closeAdminJobCrop();toast("16:9 image applied.");});
 $("addJobBtn").addEventListener("click",()=>openJobForm());

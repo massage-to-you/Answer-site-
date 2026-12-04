@@ -4606,6 +4606,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const rawQuery = (document.getElementById("searchInput").value || "").trim();
       const resultsSection = document.getElementById("sec-results");
       const container = document.getElementById("resultContainer");
+      if (window.__answerResultRateUnsubscribers) {
+        window.__answerResultRateUnsubscribers.forEach(unsub => {
+          try { unsub(); } catch (_) {}
+        });
+      }
+      window.__answerResultRateUnsubscribers = [];
 
       if (!rawQuery) {
         resultsSection.classList.remove("search-active");
@@ -4630,13 +4636,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       }
 
       // Realtime listeners are attached after result cards are rendered.
-      if (window.__answerResultRateUnsubscribers) {
-        window.__answerResultRateUnsubscribers.forEach(unsub => {
-          try { unsub(); } catch (_) {}
-        });
-      }
-      window.__answerResultRateUnsubscribers = [];
-
       container.innerHTML = matches.map(j => {
         const jobId = j.jobId || j.id;
         const jobName = j.jobName || "Untitled Job";
@@ -4646,7 +4645,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         const dislikes = Math.max(Number(j.dislikes || 0), Array.isArray(j.dislikeSuggestions) ? j.dislikeSuggestions.length : 0);
         const sender = j.authorLoginId || j.authorUID || "User";
         const senderUid = String(j.authorUID || "").trim();
-        const senderSuccessRate = null;
 
         return `
           <div class="result-card">

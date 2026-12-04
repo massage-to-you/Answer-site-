@@ -4412,6 +4412,9 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
     function openSidebar() {
       if (isCurrentUserExpired) return;
+      // Hide the separate native WorkUp WebViews immediately, before the
+      // drawer starts scrolling, so they cannot paint over the menu.
+      try { if (window.AnswerNativeBridge) window.AnswerNativeBridge.setMenuOpen(true); } catch (_) {}
       sidebar.classList.add("active");
       overlay.classList.add("active");
       document.body.classList.add("menu-open");
@@ -4421,6 +4424,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       sidebar.classList.remove("active");
       overlay.classList.remove("active");
       document.body.classList.remove("menu-open");
+      // Reposition native WorkUp surfaces after the drawer has closed.
+      try { if (window.AnswerNativeBridge) window.AnswerNativeBridge.setMenuOpen(false); } catch (_) {}
     }
 
     document.getElementById("hamburgerBtn").addEventListener("click", openSidebar);

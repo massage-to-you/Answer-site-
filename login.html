@@ -432,6 +432,15 @@
             localStorage.setItem(SESSION_KEY, String(Date.now()));
 
             showStatus("Login successful. Opening your account...", "success");
+            // Ask Android's Autofill service to save the accepted username/password.
+            // This is a native Autofill prompt, not storage of the password by this website.
+            try {
+              if (window.AnswerNativeBridge && typeof window.AnswerNativeBridge.loginSucceeded === "function") {
+                window.AnswerNativeBridge.loginSucceeded();
+              }
+            } catch (autofillError) {
+              console.warn("Native password save prompt was unavailable:", autofillError);
+            }
             window.location.replace("index.html");
           } catch (error) {
             console.error("Firebase login error:", error);

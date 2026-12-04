@@ -738,7 +738,7 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
  <div class="field"><label>FULL NAME</label><input id="editName"></div>
  <div class="field"><label>VALID UNTIL</label><input id="editValidity" type="date"></div>
  <div class="field"><label>DEPOSIT BALANCE (ADMIN CONTROLLED)</label><input id="editDepositBalance" type="number" step="0.01" min="0"></div>
- <div class="field"><label>DIRECT BALANCE OVERRIDE (OPTIONAL)</label><input id="editBalanceOverride" type="number" step="0.01" min="0"></div>
+ <div class="field"><label>USER BALANCE (BDT)</label><input id="editBalanceOverride" type="number" step="0.01" min="0" required></div>
  <div class="field"><label>SUBMITTED JOBS</label><input id="editSubmitted" type="number" min="0"></div>
  <div class="field"><label>DELETED JOBS</label><input id="editDeleted" type="number" min="0"></div>
  <div class="field"><label>SUCCESSFUL JOBS (ADMIN EDITABLE)</label><input id="editSuccess" type="number" min="0" step="1"></div>
@@ -1423,7 +1423,7 @@ function openProfile(id){
  $("editName").value=u.name||"";
  $("editValidity").value=u.validUntil||"";
  $("editDepositBalance").value=Number(u.depositBalance??0).toFixed(2);
- $("editBalanceOverride").value=(u.balanceOverride!==undefined && u.balanceOverride!==null && u.balanceOverride!=="")?Number(u.balanceOverride).toFixed(2):"";
+ $("editBalanceOverride").value=Number(calcBalanceOf(u)).toFixed(2);
  $("editSubmitted").value=u.submittedCount??0;
  $("editDeleted").value=u.deletedCount??0;
  const profileSubmitted=Math.max(0,Number(u.submittedCount??0));
@@ -1450,10 +1450,9 @@ $("saveProfileBtn").addEventListener("click",async()=>{
  const currentUser=users.find(u=>u.id===selectedUserId)||{};
  const name=$("editName").value.trim(),validUntil=$("editValidity").value;
  const depositVal=Number($("editDepositBalance").value);
- const overrideRaw=$("editBalanceOverride").value.trim();
- const overrideVal=overrideRaw===""?null:Number(overrideRaw);
+ const balanceVal=Number($("editBalanceOverride").value);
  const nums=["editSubmitted","editDeleted","editSuccess"].map(id=>Number($(id).value));
- if(!name||!Number.isFinite(depositVal)||depositVal<0||(overrideVal!==null && (!Number.isFinite(overrideVal)||overrideVal<0))||nums.some(n=>!Number.isSafeInteger(n)||n<0)){
+ if(!name||!Number.isFinite(depositVal)||depositVal<0||!Number.isFinite(balanceVal)||balanceVal<0||nums.some(n=>!Number.isSafeInteger(n)||n<0)){
   toast("Enter a valid name, non-negative balances, and valid whole numbers.");
   return;
  }
@@ -1463,9 +1462,7 @@ $("saveProfileBtn").addEventListener("click",async()=>{
   return;
  }
  const success=successInput,fail=submitted-success,rate=submitted?Number((success/submitted*100).toFixed(2)):0;
- const syncedBal=overrideVal!==null
-    ? Math.max(0,Number(overrideVal))
-    : calcBalanceOf({...currentUser,balance:undefined,balanceOverride:null},submitted,fail);
+ const syncedBal=Math.max(0,Number(balanceVal.toFixed(2)));
  const knownFailureIds=[...new Set([
   ...(Array.isArray(currentUser.unsuccessfulJobIds)?currentUser.unsuccessfulJobIds:[]),
   ...(Array.isArray(currentUser.unsuccessfulJobIdsV2)?currentUser.unsuccessfulJobIdsV2:[])
@@ -1480,8 +1477,8 @@ $("saveProfileBtn").addEventListener("click",async()=>{
    name,
    validUntil,
    depositBalance:Number(depositVal.toFixed(2)),
-   balance:Number(syncedBal.toFixed(2)),
-   balanceOverride:overrideVal===null?null:Number(overrideVal.toFixed(2)),
+   balance:syncedBal,
+   balanceOverride:null,
    submittedCount:submitted,
    deletedCount:deleted,
    successfulAnswers:success,

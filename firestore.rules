@@ -798,7 +798,9 @@ match /users/{userId} {
     // Signed-in users may read only the configuration documents used by the
     // public app. All other settings documents remain admin-only.
     match /siteSettings/{docId} {
-      allow read: if isAdmin() || (
+      // Public login page may read only the isolated support-contact document.
+      // All writes remain admin-only.
+      allow read: if docId == "publicSupportContacts" || isAdmin() || (
         isSignedIn() &&
         docId in [
           "home", "jobForm", "walletGateway",

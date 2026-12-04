@@ -4629,32 +4629,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         return;
       }
 
-      const userSuccessById = new Map();
-      await Promise.all([...new Set(matches.map(j => String(j.authorUID || "").trim()).filter(Boolean))].map(async uid => {
-        try {
-          let profileSnap = await getDoc(doc(db, "users", uid));
-          if (!profileSnap.exists()) {
-            const login = matches.find(j => String(j.authorUID || "").trim() === uid)?.authorLoginId;
-            if (login) {
-              const profileQuery = await getDocs(query(collection(db, "users"), where("loginId", "==", login), limit(1)));
-              if (!profileQuery.empty) profileSnap = profileQuery.docs[0];
-            }
-          }
-          if (profileSnap?.exists?.()) {
-            const profile = profileSnap.data() || {};
-            const submitted = Math.max(0, Number(profile.submittedCount || 0));
-            const ids = [...new Set((Array.isArray(profile.unsuccessfulJobIds) ? profile.unsuccessfulJobIds : []).map(String))];
-            const failures = ids.filter(id => {
-              const live = allJobsCache.find(item => String(item.failureTrackingId || item.id || "") === id);
-              return !live || live.edited === true || Number(live.editCount || 0) > 0;
-            }).length;
-            const successful = Math.max(0, submitted - Math.min(submitted, failures));
-            userSuccessById.set(uid, submitted ? Math.round(successful / submitted * 100) : 0);
-          }
-        } catch (profileError) {
-          console.warn("Could not load result submitter success rate:", profileError);
-        }
-      }));
+      // Realtime listeners are attached after result cards are rendered.
+      if (window.__answerResultRateUnsubscribers) {
+        window.__answerResultRateUnsubscribers.forEach(unsub => {
+          try { unsub(); } catch (_) {}
+        });
+      }
+      window.__answerResultRateUnsubscribers = [];
 
       container.innerHTML = matches.map(j => {
         const jobId = j.jobId || j.id;
@@ -4665,7 +4646,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         const dislikes = Math.max(Number(j.dislikes || 0), Array.isArray(j.dislikeSuggestions) ? j.dislikeSuggestions.length : 0);
         const sender = j.authorLoginId || j.authorUID || "User";
         const senderUid = String(j.authorUID || "").trim();
-        const senderSuccessRate = userSuccessById.has(senderUid) ? userSuccessById.get(senderUid) : null;
+        const senderSuccessRate = null;
 
         return `
           <div class="result-card">
@@ -4673,7 +4654,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             <div class="result-details">
               <span class="job-id-tag">Job ID: ${escapeHtml(jobId)}</span>
               <h3>${escapeHtml(jobName)}</h3>
-              <div class="result-sender"><i class="fa-solid fa-user-check"></i><span class="result-sender-prefix">Submitted by:</span><span class="result-sender-login">${escapeHtml(sender)}</span>${senderSuccessRate !== null ? `<span class="result-user-success"><span>Success Rate:</span><span class="result-success-pie" style="--success-angle:${senderSuccessRate}%"></span><span class="result-success-percent">${senderSuccessRate}%</span></span>` : ""}</div>
+              <div class="result-sender"><i class="fa-solid fa-user-check"></i><span class="result-sender-prefix">Submitted by:</span><span class="result-sender-login">${escapeHtml(sender)}</span>${senderUid ? `<span class="result-user-success" data-result-rate-for="${escapeHtml(senderUid)}"><span>Success Rate:</span><span class="result-success-pie" style="--success-angle:0%"></span><span class="result-success-percent">…</span></span>` : ""}</div>
               <div class="answer-container">
                 <span class="correct-answer-label">Correct Answer:</span>
                 <div class="answer-text">${escapeHtml(ansText)}</div>
@@ -4690,6 +4671,56 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           </div>
         `;
       }).join("");
+
+      const rateAuthors = new Map();
+      matches.forEach(job => {
+        const uid = String(job.authorUID || "").trim();
+        if (uid && !rateAuthors.has(uid)) rateAuthors.set(uid, String(job.authorLoginId || "").trim());
+      });
+      rateAuthors.forEach((loginId, authorUid) => {
+        const applyRate = profile => {
+          const submittedFromJobs = allJobsCache.filter(job =>
+            String(job.authorUID || "").trim() === authorUid ||
+            (loginId && String(job.authorLoginId || job.loginId || "").trim().toLowerCase() === loginId.toLowerCase())
+          ).length;
+          const submitted = Math.max(Number(profile?.submittedCount || 0), submittedFromJobs);
+          const rawFailureIds = [
+            ...(Array.isArray(profile?.unsuccessfulJobIds) ? profile.unsuccessfulJobIds : []),
+            ...(Array.isArray(profile?.unsuccessfulJobIdsV2) ? profile.unsuccessfulJobIdsV2 : [])
+          ].map(String);
+          const failuresFromIds = [...new Set(rawFailureIds)].filter(id => {
+            const live = allJobsCache.find(item => String(item.failureTrackingId || item.id || "") === id);
+            return !live || live.edited === true || Number(live.editCount || 0) > 0;
+          }).length;
+          const unsuccessful = Math.min(submitted, Math.max(
+            Number(profile?.unsuccessfulAnswers || 0), failuresFromIds
+          ));
+          const rate = submitted > 0 ? Math.round(((submitted - unsuccessful) / submitted) * 100) : 0;
+          container.querySelectorAll("[data-result-rate-for]").forEach(el => {
+            if (el.getAttribute("data-result-rate-for") !== authorUid) return;
+            const pie = el.querySelector(".result-success-pie");
+            const percent = el.querySelector(".result-success-percent");
+            if (pie) pie.style.setProperty("--success-angle", rate + "%");
+            if (percent) percent.textContent = rate + "%";
+          });
+        };
+        const profileRef = doc(db, "users", authorUid);
+        const unsubscribe = onSnapshot(profileRef, snap => {
+          if (snap.exists()) {
+            applyRate(snap.data() || {});
+          } else if (loginId) {
+            const fallbackUnsub = onSnapshot(
+              query(collection(db, "users"), where("loginId", "==", loginId), limit(1)),
+              qSnap => {
+                if (!qSnap.empty) applyRate(qSnap.docs[0].data() || {});
+              },
+              error => console.warn("Result submitter live rate listener failed:", error)
+            );
+            window.__answerResultRateUnsubscribers.push(fallbackUnsub);
+          }
+        }, error => console.warn("Result submitter live rate listener failed:", error));
+        window.__answerResultRateUnsubscribers.push(unsubscribe);
+      });
     };
 
     async function copyTextToClipboard(value) {

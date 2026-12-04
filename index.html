@@ -2368,7 +2368,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         </div>
 
         <div class="support-grid">
-          <a id="support-telegram-link" href="https://t.me/your_support_username" target="_blank" rel="noopener noreferrer" class="support-channel-card">
+          <a id="support-telegram-link" href="https://t.me/your_support_username" target="_self" rel="noopener noreferrer" class="support-channel-card">
             <i class="fa-brands fa-telegram"></i>
             <strong style="font-size:14px;">Telegram</strong>
             <span style="font-size:12px; color:var(--text-muted);">Fast Updates & Help</span>
@@ -4162,7 +4162,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           if (contactsWrap) {
             const contacts = Array.isArray(data.supportContacts) ? data.supportContacts.filter(c => c && c.visible !== false && c.url) : [];
             contactsWrap.innerHTML = contacts.map(c => `
-              <a href="${escapeHtml(c.url)}" target="_blank" rel="noopener noreferrer" class="support-channel-card">
+              <a href="${escapeHtml(c.url)}" target="_self" rel="noopener noreferrer" class="support-channel-card">
                 <i class="fa-solid fa-headset"></i>
                 <strong style="font-size:14px;">${escapeHtml(c.label || c.name || "Support")}</strong>
                 <span style="font-size:12px; color:var(--text-muted);">${escapeHtml(c.description || "Open Contact")}</span>
@@ -4681,7 +4681,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
               ${dislikes > 0 && Array.isArray(j.dislikeSuggestions) && j.dislikeSuggestions.length ? `<div class="answer-container"><span class="correct-answer-label">Suggested Answer:</span>${j.dislikeSuggestions.slice(0, 2).map(s => `<div class="answer-text"><b>${escapeHtml(s.loginId || s.uid || "User")}:</b> ${escapeHtml(s.suggestedAnswer || "")}</div>`).join("")}</div>` : ""}
               <div class="card-actions">
                 <button type="button" class="copy-btn" onclick="copyAnswerText(decodeURIComponent('${encodeURIComponent(ansText)}'))"><i class="fa-regular fa-copy"></i> Copy Answer</button>
-                ${ytLink ? `<a href="${escapeHtml(ytLink)}" target="_blank" rel="noopener noreferrer" class="yt-btn"><i class="fa-brands fa-youtube"></i> Watch Video</a>` : ""}
+                ${ytLink ? `<a href="${escapeHtml(ytLink)}" target="_self" rel="noopener noreferrer" class="yt-btn"><i class="fa-brands fa-youtube"></i> Watch Video</a>` : ""}
                 <button type="button" class="dislike-btn" onclick="openDislikeModal(decodeURIComponent('${encodeURIComponent(j.id)}'), decodeURIComponent('${encodeURIComponent(jobId)}'), decodeURIComponent('${encodeURIComponent(jobName)}'))">
                   <i class="fa-solid fa-thumbs-down"></i> Dislike <span class="dislike-count-badge">${dislikes}/3</span>
                 </button>

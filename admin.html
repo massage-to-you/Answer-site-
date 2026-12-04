@@ -849,6 +849,8 @@ const successRateOf=u=>{
  return submitted?Number((successful/submitted*100).toFixed(2)):0;
 };
 const calcBalanceOf=(u,submittedOverride=null,failOverride=null)=>{
+ const saved=Number(u.balance);
+ if(u.balance!==undefined && u.balance!==null && u.balance!=="" && Number.isFinite(saved))return Math.max(0,saved);
  if(u.balanceOverride!==undefined && u.balanceOverride!==null && u.balanceOverride!==""){
   const ov=Number(u.balanceOverride);
   if(Number.isFinite(ov))return Math.max(0,ov);
@@ -1461,7 +1463,9 @@ $("saveProfileBtn").addEventListener("click",async()=>{
   return;
  }
  const success=successInput,fail=submitted-success,rate=submitted?Number((success/submitted*100).toFixed(2)):0;
- const syncedBal=calcBalanceOf({...currentUser,balanceOverride:overrideVal},submitted,fail);
+ const syncedBal=overrideVal!==null
+    ? Math.max(0,Number(overrideVal))
+    : calcBalanceOf({...currentUser,balance:undefined,balanceOverride:null},submitted,fail);
  const knownFailureIds=[...new Set([
   ...(Array.isArray(currentUser.unsuccessfulJobIds)?currentUser.unsuccessfulJobIds:[]),
   ...(Array.isArray(currentUser.unsuccessfulJobIdsV2)?currentUser.unsuccessfulJobIdsV2:[])

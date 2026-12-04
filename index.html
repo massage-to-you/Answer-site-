@@ -3685,23 +3685,27 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     }
 
     function computeUserStats(uData, jobsList = []) {
-      const uid = currentUser?.uid || "";
-      const loginId = (uData?.loginId || "").toLowerCase();
-      const submittedFromJobs = jobsList.filter(j => {
-        const jUid = String(j.authorUID || "");
-        const jLogin = String(j.authorLoginId || j.loginId || "").toLowerCase();
-        return (uid && jUid === uid) || (loginId && (jLogin === loginId || jUid.toLowerCase() === loginId));
-      }).length;
-      const submitted = Math.max(Number(uData?.submittedCount || 0), submittedFromJobs);
+      // The Firestore profile is authoritative; do not overwrite Admin-edited counts
+      // by recounting historical Job documents.
+      const submittedValue = Number(uData?.submittedCount);
+      const submitted = Number.isFinite(submittedValue) && uData?.submittedCount !== "" && uData?.submittedCount !== null
+        ? Math.max(0, submittedValue)
+        : jobsList.filter(j => {
+            const uid = currentUser?.uid || "";
+            const loginId = String(uData?.loginId || "").toLowerCase();
+            const jUid = String(j.authorUID || "");
+            const jLogin = String(j.authorLoginId || j.loginId || "").toLowerCase();
+            return (uid && jUid === uid) || (loginId && (jLogin === loginId || jUid.toLowerCase() === loginId));
+          }).length;
       const failedIds = Array.isArray(uData?.unsuccessfulJobIds) ? uData.unsuccessfulJobIds.map(String) : [];
-      // Ignore stale failure IDs that currently point to a live, never-updated submission.
-      // A job is unsuccessful only after an actual update or auto-delete.
-      const confirmedFailedIds = [...new Set(failedIds)].filter(failureId => {
-        const liveJob = jobsList.find(j => String(j.failureTrackingId || j.id || "") === failureId);
-        return !liveJob || liveJob.edited === true || Number(liveJob.editCount || 0) > 0;
-      });
-      const unsuccessful = Math.max(confirmedFailedIds.length, Math.max(0, Number(uData?.unsuccessfulAnswers || 0)));
-      const successful = Math.max(0, submitted - unsuccessful);
+      const unsuccessfulValue = Number(uData?.unsuccessfulAnswers);
+      const unsuccessful = Number.isFinite(unsuccessfulValue) && uData?.unsuccessfulAnswers !== "" && uData?.unsuccessfulAnswers !== null
+        ? Math.max(0, Math.min(submitted, unsuccessfulValue))
+        : Math.max(0, Math.min(submitted, new Set(failedIds).size));
+      const successfulValue = Number(uData?.successfulAnswers);
+      const successful = Number.isFinite(successfulValue) && uData?.successfulAnswers !== "" && uData?.successfulAnswers !== null
+        ? Math.max(0, Math.min(submitted, successfulValue))
+        : Math.max(0, submitted - unsuccessful);
       const rate = submitted > 0 ? Math.round((successful / submitted) * 100) : 0;
       return { submitted, unsuccessful, successful, rate };
     }
@@ -3910,9 +3914,15 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       await Promise.all(rankedUsers.map(async item => {
         try {
           let snap = item.uid ? await getDoc(doc(db, "users", String(item.uid))) : null;
-          if ((!snap || !snap.exists()) && item.loginId) {
-            const found = await getDocs(query(collection(db, "users"), where("loginId", "==", String(item.loginId)), limit(1)));
-            snap = found.empty ? null : found.docs[0];
+          // Resolve Top Users records whether they store Firebase UID or login ID.
+          const profileKeys = [...new Set([item.loginId, item.uid].filter(Boolean).map(v => String(v).trim()).filter(Boolean))];
+          if (!snap?.exists?.()) {
+            for (const key of profileKeys) {
+              const byLogin = await getDocs(query(collection(db, "users"), where("loginId", "==", key), limit(1)));
+              if (!byLogin.empty) { snap = byLogin.docs[0]; break; }
+              const byUid = await getDocs(query(collection(db, "users"), where("uid", "==", key), limit(1)));
+              if (!byUid.empty) { snap = byUid.docs[0]; break; }
+            }
           }
           if (snap?.exists?.()) {
             const profile = snap.data() || {};
@@ -3920,15 +3930,14 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             item.loginId = profile.loginId || profile.uid || item.loginId || item.uid || "User";
             item.submittedCount = submitted;
             const failIds = [...new Set((Array.isArray(profile.unsuccessfulJobIds) ? profile.unsuccessfulJobIds : []).map(String))];
-            const failCount = Math.min(submitted, Math.max(
-              failIds.length,
-              Number(profile.unsuccessfulAnswers || profile.deleteCount || 0)
+            const rawFail = Number(profile.unsuccessfulAnswers ?? profile.deleteCount);
+            const failCount = Math.max(0, Math.min(submitted,
+              Number.isFinite(rawFail) ? rawFail : failIds.length
             ));
+            const rawSuccess = Number(profile.successfulAnswers);
             const successfulCount = Math.max(0, Math.min(
               submitted,
-              Number.isFinite(Number(profile.successfulAnswers))
-                ? Number(profile.successfulAnswers)
-                : submitted - failCount
+              Number.isFinite(rawSuccess) ? rawSuccess : submitted - failCount
             ));
             // Use the authoritative balance saved in the user profile.
             // Do not reconstruct an Admin-edited balance from stale failure IDs.

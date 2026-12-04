@@ -1466,6 +1466,11 @@ $("saveProfileBtn").addEventListener("click",async()=>{
   ...(Array.isArray(currentUser.unsuccessfulJobIds)?currentUser.unsuccessfulJobIds:[]),
   ...(Array.isArray(currentUser.unsuccessfulJobIdsV2)?currentUser.unsuccessfulJobIdsV2:[])
  ].map(String))].slice(0,fail);
+ // Keep future submit/failure calculations aligned even when Admin raises
+ // the unsuccessful count beyond the number of real tracked Job IDs.
+ while(knownFailureIds.length<fail){
+  knownFailureIds.push("__admin_adjusted_failure_"+selectedUserId+"_"+(knownFailureIds.length+1));
+ }
  try{
   await updateDoc(doc(db,"users",selectedUserId),{
    name,

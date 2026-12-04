@@ -3920,19 +3920,30 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             item.loginId = profile.loginId || profile.uid || item.loginId || item.uid || "User";
             item.submittedCount = submitted;
             const failIds = [...new Set((Array.isArray(profile.unsuccessfulJobIds) ? profile.unsuccessfulJobIds : []).map(String))];
-            const failCount = Math.min(submitted, failIds.length);
-            const successfulCount = Math.max(0, submitted - failCount);
-            const reward = Number(siteSettingsCache.rewardPerSuccess || 0);
-            const deduction = Number(siteSettingsCache.deductionPerFail || 0);
-            item.balance = profile.balanceOverride !== undefined && profile.balanceOverride !== null && profile.balanceOverride !== ""
-              ? Math.max(0, Number(profile.balanceOverride) || 0)
-              : Math.max(0, successfulCount * reward - failCount * deduction);
+            const failCount = Math.min(submitted, Math.max(
+              failIds.length,
+              Number(profile.unsuccessfulAnswers || profile.deleteCount || 0)
+            ));
+            const successfulCount = Math.max(0, Math.min(
+              submitted,
+              Number.isFinite(Number(profile.successfulAnswers))
+                ? Number(profile.successfulAnswers)
+                : submitted - failCount
+            ));
+            // Use the authoritative balance saved in the user profile.
+            // Do not reconstruct an Admin-edited balance from stale failure IDs.
+            const liveBalance = Number(profile.balance);
+            item.balance = Number.isFinite(liveBalance)
+              ? Math.max(0, liveBalance)
+              : (profile.balanceOverride !== undefined && profile.balanceOverride !== null && profile.balanceOverride !== ""
+                  ? Math.max(0, Number(profile.balanceOverride) || 0)
+                  : Math.max(0, successfulCount * Number(siteSettingsCache.rewardPerSuccess || 0) - failCount * Number(siteSettingsCache.deductionPerFail || 0)));
             const ids = failIds;
             const failures = ids.filter(id => {
               const live = allJobsCache.find(job => String(job.failureTrackingId || job.id || "") === id);
               return !live || live.edited === true || Number(live.editCount || 0) > 0;
             }).length;
-            item.successfulJobs = Math.max(0, submitted - Math.min(submitted, failures));
+            item.successfulJobs = successfulCount;
           } else item.successfulJobs = 0;
         } catch (err) { console.warn("Top user success count unavailable:", err); }
       }));

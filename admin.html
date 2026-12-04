@@ -2085,7 +2085,7 @@ $("adminNotificationsList").addEventListener("click",async e=>{
 $("refreshNotificationsBtn")?.addEventListener("click",renderAdminNotifications);
 
 let topUsersUnsubs=[];
-function autoTopPayload(){return users.map(u=>{const submitted=Math.max(0,Number(u.submittedCount??u.submittedJobs??0)||0);const success=Math.max(0,Math.min(submitted,Number(u.successfulAnswers??u.successfulJobs??0)||0));const bal=Number(u.balance??u.balanceOverride??0);return {uid:u.id,loginId:loginOf(u),name:u.name||"",submittedCount:submitted,submittedJobs:submitted,successfulJobs:success,balance:Number.isFinite(bal)?Math.max(0,bal):0};}).sort((a,b)=>b.successfulJobs-a.successfulJobs);}
+function autoTopPayload(){return users.map(u=>{const submitted=Math.max(0,Number(u.submittedCount??u.submittedJobs??0)||0);const success=Math.max(0,Math.min(submitted,Number(u.successfulAnswers??u.successfulJobs??0)||0));const bal=Number(u.balance??u.balanceOverride??0);return {uid:u.id,loginId:loginOf(u),name:u.name||"",submittedCount:submitted,submittedJobs:submitted,successfulJobs:success,balance:Number.isFinite(bal)?Math.max(0,bal):0};}).sort((a,b)=>(b.balance-a.balance)||(b.successfulJobs-a.successfulJobs));}
 async function persistAutoTopUsers(){try{await setDoc(doc(db,"siteSettings","topUsers"),{autoUsers:autoTopPayload(),autoUpdatedAt:new Date().toISOString()},{merge:true});}catch(e){console.warn("Auto Top Users sync failed",e);}}
 function renderAutoTopUsers(){
  const sort=$("autoTopSort")?.value||"desc";

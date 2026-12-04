@@ -212,7 +212,8 @@
           updateDoc,
           collection,
           addDoc,
-          serverTimestamp
+          serverTimestamp,
+          onSnapshot
         } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
         const INTERNAL_EMAIL_DOMAIN = "@answer-site.test";
@@ -230,39 +231,44 @@
         $("uid").setAttribute("autocomplete", "username");
         $("password").setAttribute("autocomplete", "current-password");
         let telegramSupportUrl = "";
-        async function loadTelegramSupportLink() {
+        function applyLoginTelegramContact(settingsData) {
           const telegramButton = $("telegramLink");
-          telegramButton.hidden = false;
-          telegramButton.href = "#";
+          const contacts = Array.isArray(settingsData?.supportContacts) ? settingsData.supportContacts : [];
+          const telegram = contacts.find(contact => {
+            const label = String(contact?.label || contact?.name || "").trim().toLowerCase();
+            const raw = String(contact?.url || "").trim();
+            let host = "";
+            try { host = new URL(raw).hostname.toLowerCase(); } catch (_) {}
+            return contact?.visible !== false &&
+              (label.includes("telegram") || ["t.me","www.t.me","telegram.me","www.telegram.me"].includes(host));
+          });
+          const rawUrl = String(telegram?.url || "").trim();
           try {
-            const settingsSnap = await getDoc(doc(db, "siteSettings", "home"));
-            const contacts = settingsSnap.exists() && Array.isArray(settingsSnap.data().supportContacts)
-              ? settingsSnap.data().supportContacts : [];
-            const telegram = contacts.find(contact => {
-              const label = String(contact.label || contact.name || "").toLowerCase();
-              const url = String(contact.url || "").trim();
-              return contact.visible !== false && (label.includes("telegram") || /^https?:\/\/(t\.me|telegram\.me)\//i.test(url));
-            });
-            const rawUrl = String(telegram?.url || "").trim();
-            const parsed = rawUrl ? new URL(rawUrl) : null;
-            if (parsed && parsed.protocol === "https:" && ["t.me","telegram.me","www.t.me","www.telegram.me"].includes(parsed.hostname.toLowerCase())) {
-              telegramSupportUrl = parsed.href;
-              telegramButton.href = telegramSupportUrl;
-            } else {
-              telegramSupportUrl = "";
-            }
-          } catch (error) {
-            console.warn("Could not load Telegram support contact:", error);
+            const parsed = new URL(rawUrl);
+            telegramSupportUrl = parsed.protocol === "https:" &&
+              ["t.me","www.t.me","telegram.me","www.telegram.me"].includes(parsed.hostname.toLowerCase())
+              ? parsed.href : "";
+          } catch (_) {
             telegramSupportUrl = "";
           }
+          telegramButton.hidden = false;
+          telegramButton.href = telegramSupportUrl || "#";
+          telegramButton.setAttribute("aria-disabled", telegramSupportUrl ? "false" : "true");
         }
+        // Keep the login button synchronized with Admin Panel changes, not just
+        // the settings value that happened to exist when this page first opened.
+        onSnapshot(doc(db, "siteSettings", "home"), snap => {
+          applyLoginTelegramContact(snap.exists() ? snap.data() : {});
+        }, error => {
+          console.warn("Could not listen to Telegram support settings:", error);
+          applyLoginTelegramContact({});
+        });
         $("telegramLink").addEventListener("click", event => {
           if (!telegramSupportUrl) {
             event.preventDefault();
-            showStatus("Telegram support link is not configured. Please contact the administrator.", "error");
+            showStatus("Telegram support link is not configured in Admin Panel.", "error");
           }
         });
-        loadTelegramSupportLink();
 
         $("togglePassword").addEventListener("click", () => {
           const input = $("password");

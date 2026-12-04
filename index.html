@@ -1077,8 +1077,8 @@
     .top-users-group-title i{font-size:14px}
     .top-user-row{display:flex;align-items:center;gap:11px;padding:12px 10px;margin-top:7px;border:1px solid rgba(148,163,184,.14);border-radius:11px;background:rgba(255,255,255,.025);min-width:0}
     .top-user-number{width:31px;height:31px;flex:0 0 31px;display:grid;place-items:center;border-radius:9px;background:rgba(56,189,248,.12);color:var(--neon-blue);font-weight:900;font-size:13px}
-    .top-user-identity{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}.top-user-identity strong{font-size:13px;color:var(--text-main);overflow-wrap:anywhere}.top-user-identity small{font-size:10px;color:var(--text-muted)}
-    .top-user-value{font-size:11px;font-weight:800;color:var(--success);white-space:nowrap}.top-user-value small{font-weight:600;color:var(--text-muted)}
+    .top-user-identity{display:flex;flex:1 1 auto;min-width:0;align-items:center}.top-user-identity strong{font-size:13px;color:var(--text-main);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+    .top-user-balance{display:flex;flex:0 0 auto;align-items:center;gap:5px;margin-left:auto;white-space:nowrap}.top-user-balance strong{font-size:13px;font-weight:800;color:var(--success);font-variant-numeric:tabular-nums}.top-user-balance small{font-size:10px;font-weight:600;color:var(--text-muted)}
     .top-users-empty{padding:20px;text-align:center;color:var(--text-muted);background:var(--bg-dark);border:1px dashed var(--border-color);border-radius:12px}
     .ticket-profile-alert{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;margin:4px 0 17px;border-radius:11px;border:1px solid rgba(56,189,248,.32);background:rgba(14,116,144,.12);color:var(--text-main);font-size:12px;line-height:1.65}.ticket-profile-alert i{color:var(--neon-blue);margin-top:2px;flex:0 0 auto}.ticket-profile-alert strong{color:var(--neon-blue)}
     @media(max-width:420px){.top-user-row{gap:8px;padding:10px 8px}.top-user-value{font-size:10px}}
@@ -3940,10 +3940,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
                   <div class="top-user-number rank-${rank <= 3 ? rank : "other"}">${medal}</div>
                   <div class="top-user-identity">
                     <strong>${escapeHtml(label)}</strong>
-                    <small>${escapeHtml(count)} submitted jobs</small>
                   </div>
-                  <div class="top-user-stats"><strong>${escapeHtml(Number(u.successfulJobs||0))}</strong><small>Successful</small></div>
-                  <div class="top-user-balance"><strong>৳${escapeHtml(balance)}</strong><small>Balance</small></div>
+                  <div class="top-user-balance">
+                    <strong>৳${escapeHtml(balance)}</strong>
+                    <small>Balance</small>
+                  </div>
                 </div>
               `;
             }).join("")}

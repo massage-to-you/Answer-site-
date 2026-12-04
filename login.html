@@ -257,7 +257,7 @@
         }
         // Keep the login button synchronized with Admin Panel changes, not just
         // the settings value that happened to exist when this page first opened.
-        onSnapshot(doc(db, "siteSettings", "home"), snap => {
+        onSnapshot(doc(db, "siteSettings", "publicSupportContacts"), snap => {
           applyLoginTelegramContact(snap.exists() ? snap.data() : {});
         }, error => {
           console.warn("Could not listen to Telegram support settings:", error);

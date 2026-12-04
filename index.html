@@ -3923,7 +3923,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       };
       const liveManual = manual.map(normalize).filter(item => item.profileFound);
       const liveAuto = auto.map(normalize).filter(item => item.profileFound)
-        .sort((a,b) => Number(b.successfulJobs||0)-Number(a.successfulJobs||0));
+        .sort((a,b) => (Number(b.balance||0)-Number(a.balance||0)) || (Number(b.successfulJobs||0)-Number(a.successfulJobs||0)));
       const renderGroup = (title, icon, items) => {
         if (!items.length) return "";
         return `

@@ -741,8 +741,8 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
  <div class="field"><label>DIRECT BALANCE OVERRIDE (OPTIONAL)</label><input id="editBalanceOverride" type="number" step="0.01" min="0"></div>
  <div class="field"><label>SUBMITTED JOBS</label><input id="editSubmitted" type="number" min="0"></div>
  <div class="field"><label>DELETED JOBS</label><input id="editDeleted" type="number" min="0"></div>
- <div class="field"><label>SUCCESSFUL ANSWERS (AUTO = SUBMITTED − UNSUCCESSFUL)</label><input id="editSuccess" type="number" min="0" disabled></div>
- <div class="field"><label>UNSUCCESSFUL ANSWERS</label><input id="editFail" type="number" min="0"></div>
+ <div class="field"><label>SUCCESSFUL JOBS (ADMIN EDITABLE)</label><input id="editSuccess" type="number" min="0" step="1"></div>
+ <div class="field"><label>UNSUCCESSFUL JOBS (AUTO CALCULATED)</label><input id="editFail" type="number" min="0" disabled></div>
 </div>
 <div class="actions"><button class="btn" id="saveProfileBtn">Save Profile &amp; Balance</button><button class="btn secondary" id="toggleProfileStatus">Deactivate User</button></div><div class="small" id="profileStatus"></div>
 <div class="subhead">User Job Answers</div><div id="userJobsList" class="small">Loading...</div>
@@ -1424,8 +1424,11 @@ function openProfile(id){
  $("editBalanceOverride").value=(u.balanceOverride!==undefined && u.balanceOverride!==null && u.balanceOverride!=="")?Number(u.balanceOverride).toFixed(2):"";
  $("editSubmitted").value=u.submittedCount??0;
  $("editDeleted").value=u.deletedCount??0;
- $("editSuccess").value=Math.max(0,Number(u.submittedCount??0)-Number(u.unsuccessfulAnswers??0));
- $("editFail").value=Array.isArray(u.unsuccessfulJobIds)?new Set(u.unsuccessfulJobIds.map(String)).size:(u.unsuccessfulAnswers??0);
+ const profileSubmitted=Math.max(0,Number(u.submittedCount??0));
+ const profileFail=Math.max(0,Number(u.unsuccessfulAnswers??0));
+ const profileSuccess=Math.min(profileSubmitted,Math.max(0,Number(u.successfulAnswers??(profileSubmitted-profileFail))));
+ $("editSuccess").value=profileSuccess;
+ $("editFail").value=Math.max(0,profileSubmitted-profileSuccess);
  $("profileStatus").textContent="";
  $("toggleProfileStatus").textContent=blocked(u)?"Activate User":"Deactivate User";
  $("toggleProfileStatus").className="btn "+(blocked(u)?"success":"danger");
@@ -1436,9 +1439,9 @@ function openProfile(id){
  openModal("profileModal");
 }
 
-function updateCalculatedSuccess(){const submitted=Math.max(0,Number($("editSubmitted").value)||0),fail=Math.max(0,Number($("editFail").value)||0);$("editSuccess").value=Math.max(0,submitted-fail);}
-$("editSubmitted").addEventListener("input",updateCalculatedSuccess);
-$("editFail").addEventListener("input",updateCalculatedSuccess);
+function updateCalculatedFailure(){const submitted=Math.max(0,Number($("editSubmitted").value)||0),success=Math.max(0,Number($("editSuccess").value)||0);$("editFail").value=Math.max(0,submitted-Math.min(submitted,success));}
+$("editSubmitted").addEventListener("input",updateCalculatedFailure);
+$("editSuccess").addEventListener("input",updateCalculatedFailure);
 
 $("saveProfileBtn").addEventListener("click",async()=>{
  if(!selectedUserId)return;
@@ -1447,13 +1450,22 @@ $("saveProfileBtn").addEventListener("click",async()=>{
  const depositVal=Number($("editDepositBalance").value);
  const overrideRaw=$("editBalanceOverride").value.trim();
  const overrideVal=overrideRaw===""?null:Number(overrideRaw);
- const nums=["editSubmitted","editDeleted","editFail"].map(id=>Number($(id).value));
+ const nums=["editSubmitted","editDeleted","editSuccess"].map(id=>Number($(id).value));
  if(!name||!Number.isFinite(depositVal)||depositVal<0||(overrideVal!==null && (!Number.isFinite(overrideVal)||overrideVal<0))||nums.some(n=>!Number.isSafeInteger(n)||n<0)){
   toast("Enter a valid name, non-negative balances, and valid whole numbers.");
   return;
  }
- const [submitted,deleted,fail]=nums,success=Math.max(0,submitted-fail),rate=submitted?Number((success/submitted*100).toFixed(2)):0;
+ const [submitted,deleted,successInput]=nums;
+ if(successInput>submitted){
+  toast("Successful jobs cannot be greater than submitted jobs.");
+  return;
+ }
+ const success=successInput,fail=submitted-success,rate=submitted?Number((success/submitted*100).toFixed(2)):0;
  const syncedBal=calcBalanceOf({...currentUser,balanceOverride:overrideVal},submitted,fail);
+ const knownFailureIds=[...new Set([
+  ...(Array.isArray(currentUser.unsuccessfulJobIds)?currentUser.unsuccessfulJobIds:[]),
+  ...(Array.isArray(currentUser.unsuccessfulJobIdsV2)?currentUser.unsuccessfulJobIdsV2:[])
+ ].map(String))].slice(0,fail);
  try{
   await updateDoc(doc(db,"users",selectedUserId),{
    name,
@@ -1466,14 +1478,15 @@ $("saveProfileBtn").addEventListener("click",async()=>{
    successfulAnswers:success,
    unsuccessfulAnswers:fail,
    deleteCount:fail,
-   unsuccessfulJobIds:fail===0?[]:(Array.isArray(currentUser.unsuccessfulJobIds)?currentUser.unsuccessfulJobIds.map(String).slice(0,fail):[]),
+   unsuccessfulJobIds:knownFailureIds,
+   unsuccessfulJobIdsV2:knownFailureIds,
    successRate:rate,
    updatedAt:new Date().toISOString()
   });
-  await logAction("Updated user profile & wallet",`${loginOf(currentUser)} | Deposit: ${depositVal.toFixed(2)} | Balance: ${syncedBal.toFixed(2)}`);
+  await logAction("Updated user profile, job counts & wallet",`${loginOf(currentUser)} | Submitted: ${submitted} | Successful: ${success} | Unsuccessful: ${fail} | Deposit: ${depositVal.toFixed(2)} | Balance: ${syncedBal.toFixed(2)}`);
   await loadUsers();
   openProfile(selectedUserId);
-  toast("Profile & deposit balance updated.");
+  toast("Profile and job counts updated.");
  }catch(e){toast("Save failed: "+(e.code||e.message))}
 });
 

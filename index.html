@@ -3907,49 +3907,24 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     async function renderTopUsersList(topData = {}) {
       const box = document.getElementById("topUsersList");
       if (!box) return;
-      const manual = Array.isArray(topData.users) ? topData.users : [];
-      const auto = Array.isArray(topData.autoUsers) ? topData.autoUsers : [];
-      const rankedUsers = [...manual, ...auto];
-      await Promise.all(rankedUsers.map(async item => {
-        item.profileFound = false;
-        try {
-          let snap = item.uid ? await getDoc(doc(db, "users", String(item.uid))) : null;
-          // Resolve Top Users records whether they store Firebase UID or login ID.
-          const profileKeys = [...new Set([item.loginId, item.uid].filter(Boolean).map(v => String(v).trim()).filter(Boolean))];
-          if (!snap?.exists?.()) {
-            for (const key of profileKeys) {
-              const byLogin = await getDocs(query(collection(db, "users"), where("loginId", "==", key), limit(1)));
-              if (!byLogin.empty) { snap = byLogin.docs[0]; break; }
-              const byUid = await getDocs(query(collection(db, "users"), where("uid", "==", key), limit(1)));
-              if (!byUid.empty) { snap = byUid.docs[0]; break; }
-            }
-          }
-          if (!snap?.exists?.()) return;
-          const profile = snap.data() || {};
-          const submitted = Math.max(0, Number(profile.submittedCount || 0));
-          const rawFail = Number(profile.unsuccessfulAnswers ?? profile.deleteCount ?? 0);
-          const failCount = Math.max(0, Math.min(submitted, Number.isFinite(rawFail) ? rawFail : 0));
-          const rawSuccess = Number(profile.successfulAnswers);
-          const successfulCount = Math.max(0, Math.min(submitted,
-            Number.isFinite(rawSuccess) ? rawSuccess : submitted - failCount));
-          const rawBalance = Number(profile.balance);
-          const fallbackBalance = Number(profile.balanceOverride);
-          item.loginId = profile.loginId || profile.uid || item.loginId || item.uid || "User";
-          item.submittedCount = submitted;
-          item.successfulJobs = successfulCount;
-          item.balance = profile.balance !== undefined && profile.balance !== null && profile.balance !== "" && Number.isFinite(rawBalance)
-            ? Math.max(0, rawBalance)
-            : (profile.balanceOverride !== undefined && profile.balanceOverride !== null && profile.balanceOverride !== "" && Number.isFinite(fallbackBalance)
-                ? Math.max(0, fallbackBalance) : 0);
-          item.profileFound = true;
-        } catch (err) { console.warn("Top user profile unavailable:", err); }
-      }));
-      // Never display stale counters or balances from the Top Users settings document.
-      const liveManual = manual.filter(item => item.profileFound);
-      const liveAuto = auto.filter(item => item.profileFound);
-
-      auto.sort((a,b)=>Number(b.successfulJobs||0)-Number(a.successfulJobs||0));
-      const renderGroup = (title, icon, items, isManual) => {
+      // The public Top Users settings document contains only safe leaderboard fields.
+      // Do not read other users' private profile documents from a normal user session.
+      const manual = Array.isArray(topData.users) ? topData.users.map(item => ({...item})) : [];
+      const auto = Array.isArray(topData.autoUsers) ? topData.autoUsers.map(item => ({...item})) : [];
+      const normalize = item => {
+        const submitted = Math.max(0, Number(item.submittedCount ?? item.submittedJobs ?? 0) || 0);
+        const rawSuccess = Number(item.successfulJobs ?? item.successfulAnswers ?? 0);
+        item.submittedCount = submitted;
+        item.successfulJobs = Math.max(0, Math.min(submitted, Number.isFinite(rawSuccess) ? rawSuccess : 0));
+        const rawBalance = Number(item.balance ?? 0);
+        item.balance = Number.isFinite(rawBalance) ? Math.max(0, rawBalance) : 0;
+        item.profileFound = Boolean(item.uid || item.loginId);
+        return item;
+      };
+      const liveManual = manual.map(normalize).filter(item => item.profileFound);
+      const liveAuto = auto.map(normalize).filter(item => item.profileFound)
+        .sort((a,b) => Number(b.successfulJobs||0)-Number(a.successfulJobs||0));
+      const renderGroup = (title, icon, items) => {
         if (!items.length) return "";
         return `
           <div class="top-users-group">
@@ -3957,7 +3932,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             ${items.map((u, idx) => {
               const rank = Number(u.rank || (idx + 1));
               const label = u.loginId || u.uid || "User";
-              const count = u.submittedCount ?? u.submittedJobs ?? 0;
+              const count = u.submittedCount ?? 0;
               const balance = Number(u.balance || 0).toFixed(2);
               const medal = rank <= 3 ? "👑" : String(rank);
               return `
@@ -3967,19 +3942,18 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
                     <strong>${escapeHtml(label)}</strong>
                     <small>${escapeHtml(count)} submitted jobs</small>
                   </div>
-                  <div class="top-user-value"><strong>${escapeHtml(balance)} BDT</strong><small>balance</small></div>
+                  <div class="top-user-stats"><strong>${escapeHtml(Number(u.successfulJobs||0))}</strong><small>Successful</small></div>
+                  <div class="top-user-balance"><strong>৳${escapeHtml(balance)}</strong><small>Balance</small></div>
                 </div>
               `;
             }).join("")}
           </div>
         `;
       };
-
-      const html = (topData.showManualUsers !== false ? renderGroup("Admin Selected Top Users", "fa-gem", liveManual, true) : "") +
-                   (topData.showAutoUsers !== false ? renderGroup("Live Successful Ranking", "fa-chart-line", liveAuto.slice(0, 10), false) : "");
+      const html = (topData.showManualUsers !== false ? renderGroup("Admin Selected Top Users", "fa-gem", liveManual) : "") +
+                   (topData.showAutoUsers !== false ? renderGroup("Live Successful Ranking", "fa-chart-line", liveAuto.slice(0, 10)) : "");
       box.innerHTML = html || '<div class="top-users-empty">No Top Users available right now.</div>';
     }
-
     async function loadTopUsersView() {
       try {
         const snap = await getDoc(doc(db, "siteSettings", "topUsers"));

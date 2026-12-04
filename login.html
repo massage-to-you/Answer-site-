@@ -442,16 +442,34 @@
             localStorage.setItem(SESSION_KEY, String(Date.now()));
 
             showStatus("Login successful. Opening your account...", "success");
-            // Ask Android's Autofill service to save the accepted username/password.
-            // This is a native Autofill prompt, not storage of the password by this website.
+            // Keep the login form alive until Android has processed Autofill.commit().
+            // The native APK calls this callback after commit; browsers without the
+            // native bridge continue immediately.
+            let accountRedirected = false;
+            const continueToAccount = () => {
+              if (accountRedirected) return;
+              accountRedirected = true;
+              window.location.replace("index.html");
+            };
+            window.answerNativeAutofillCommitted = continueToAccount;
+
+            let nativeAutofillRequested = false;
             try {
-              if (window.AnswerNativeBridge && typeof window.AnswerNativeBridge.loginSucceeded === "function") {
+              if (window.AnswerNativeBridge &&
+                  typeof window.AnswerNativeBridge.loginSucceeded === "function") {
+                nativeAutofillRequested = true;
                 window.AnswerNativeBridge.loginSucceeded();
               }
             } catch (autofillError) {
               console.warn("Native password save prompt was unavailable:", autofillError);
             }
-            window.location.replace("index.html");
+
+            if (nativeAutofillRequested) {
+              // Safety fallback in case the Android bridge callback is unavailable.
+              window.setTimeout(continueToAccount, 1200);
+            } else {
+              continueToAccount();
+            }
           } catch (error) {
             console.error("Firebase login error:", error);
 

@@ -3909,9 +3909,9 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (!box) return;
       const manual = Array.isArray(topData.users) ? topData.users : [];
       const auto = Array.isArray(topData.autoUsers) ? topData.autoUsers : [];
-      await loadAllJobs();
       const rankedUsers = [...manual, ...auto];
       await Promise.all(rankedUsers.map(async item => {
+        item.profileFound = false;
         try {
           let snap = item.uid ? await getDoc(doc(db, "users", String(item.uid))) : null;
           // Resolve Top Users records whether they store Firebase UID or login ID.
@@ -3924,38 +3924,29 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
               if (!byUid.empty) { snap = byUid.docs[0]; break; }
             }
           }
-          if (snap?.exists?.()) {
-            const profile = snap.data() || {};
-            const submitted = Math.max(0, Number(profile.submittedCount || 0));
-            item.loginId = profile.loginId || profile.uid || item.loginId || item.uid || "User";
-            item.submittedCount = submitted;
-            const failIds = [...new Set((Array.isArray(profile.unsuccessfulJobIds) ? profile.unsuccessfulJobIds : []).map(String))];
-            const rawFail = Number(profile.unsuccessfulAnswers ?? profile.deleteCount);
-            const failCount = Math.max(0, Math.min(submitted,
-              Number.isFinite(rawFail) ? rawFail : failIds.length
-            ));
-            const rawSuccess = Number(profile.successfulAnswers);
-            const successfulCount = Math.max(0, Math.min(
-              submitted,
-              Number.isFinite(rawSuccess) ? rawSuccess : submitted - failCount
-            ));
-            // Use the authoritative balance saved in the user profile.
-            // Do not reconstruct an Admin-edited balance from stale failure IDs.
-            const liveBalance = Number(profile.balance);
-            item.balance = Number.isFinite(liveBalance)
-              ? Math.max(0, liveBalance)
-              : (profile.balanceOverride !== undefined && profile.balanceOverride !== null && profile.balanceOverride !== ""
-                  ? Math.max(0, Number(profile.balanceOverride) || 0)
-                  : Math.max(0, successfulCount * Number(siteSettingsCache.rewardPerSuccess || 0) - failCount * Number(siteSettingsCache.deductionPerFail || 0)));
-            const ids = failIds;
-            const failures = ids.filter(id => {
-              const live = allJobsCache.find(job => String(job.failureTrackingId || job.id || "") === id);
-              return !live || live.edited === true || Number(live.editCount || 0) > 0;
-            }).length;
-            item.successfulJobs = successfulCount;
-          } else item.successfulJobs = 0;
-        } catch (err) { console.warn("Top user success count unavailable:", err); }
+          if (!snap?.exists?.()) return;
+          const profile = snap.data() || {};
+          const submitted = Math.max(0, Number(profile.submittedCount || 0));
+          const rawFail = Number(profile.unsuccessfulAnswers ?? profile.deleteCount ?? 0);
+          const failCount = Math.max(0, Math.min(submitted, Number.isFinite(rawFail) ? rawFail : 0));
+          const rawSuccess = Number(profile.successfulAnswers);
+          const successfulCount = Math.max(0, Math.min(submitted,
+            Number.isFinite(rawSuccess) ? rawSuccess : submitted - failCount));
+          const rawBalance = Number(profile.balance);
+          const fallbackBalance = Number(profile.balanceOverride);
+          item.loginId = profile.loginId || profile.uid || item.loginId || item.uid || "User";
+          item.submittedCount = submitted;
+          item.successfulJobs = successfulCount;
+          item.balance = profile.balance !== undefined && profile.balance !== null && profile.balance !== "" && Number.isFinite(rawBalance)
+            ? Math.max(0, rawBalance)
+            : (profile.balanceOverride !== undefined && profile.balanceOverride !== null && profile.balanceOverride !== "" && Number.isFinite(fallbackBalance)
+                ? Math.max(0, fallbackBalance) : 0);
+          item.profileFound = true;
+        } catch (err) { console.warn("Top user profile unavailable:", err); }
       }));
+      // Never display stale counters or balances from the Top Users settings document.
+      const liveManual = manual.filter(item => item.profileFound);
+      const liveAuto = auto.filter(item => item.profileFound);
 
       auto.sort((a,b)=>Number(b.successfulJobs||0)-Number(a.successfulJobs||0));
       const renderGroup = (title, icon, items, isManual) => {
@@ -3984,8 +3975,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         `;
       };
 
-      const html = (topData.showManualUsers !== false ? renderGroup("Admin Selected Top Users", "fa-gem", manual, true) : "") +
-                   (topData.showAutoUsers !== false ? renderGroup("Live Successful Ranking", "fa-chart-line", auto.slice(0, 10), false) : "");
+      const html = (topData.showManualUsers !== false ? renderGroup("Admin Selected Top Users", "fa-gem", liveManual, true) : "") +
+                   (topData.showAutoUsers !== false ? renderGroup("Live Successful Ranking", "fa-chart-line", liveAuto.slice(0, 10), false) : "");
       box.innerHTML = html || '<div class="top-users-empty">No Top Users available right now.</div>';
     }
 

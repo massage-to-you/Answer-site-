@@ -2582,6 +2582,11 @@ updatedAt:new Date().toISOString()
  };
  try{
   await setDoc(doc(db,"siteSettings","home"),data,{merge:true});
+  // Publish only support contacts for the unauthenticated login page.
+  await setDoc(doc(db,"siteSettings","publicSupportContacts"),{
+   supportContacts,
+   updatedAt:new Date().toISOString()
+  },{merge:true});
   homeRates={rewardPerSuccess:data.rewardPerSuccess,deductionPerFail:data.deductionPerFail,depositRenewCost:data.depositRenewCost};
   renderUsers();
   renderDashUsers();

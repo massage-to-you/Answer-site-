@@ -2091,6 +2091,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       </div>
     </div>
 
+      <div id="demoTopUsersShortcut" style="display:none;margin:10px 0;"><button type="button" class="primary-btn" style="width:100%;background:linear-gradient(135deg,#0f766e,#0891b2);" onclick="switchView('top-users', null)"><i class="fa-solid fa-trophy"></i> View Top Users</button></div>
       <div id="homeImageBanner" class="home-image-banner" style="display:none"><img id="homeImageBannerImg" src="" alt="Home banner"></div>
 
       <!-- Scrolling Headline -->
@@ -2114,6 +2115,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       </div>
 
       <!-- Search Bar -->
+      <div id="demoModeInstructions" style="display:none;margin:10px 0 12px;padding:12px 14px;border:1px solid rgba(56,189,248,.4);border-radius:12px;background:rgba(14,116,144,.13);color:#e0f2fe;font-size:13px;line-height:1.6;"><strong style="color:#7dd3fc;">DEMO MODE INSTRUCTIONS</strong><br>Enter Job ID <strong>123456</strong> in the search bar below to explore the search results. Demo access is read-only.</div>
       <div class="search-wrapper" id="sec-search">
         <input
           type="text"
@@ -2602,6 +2604,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     const JOB_RELOAD_POPUP_STORAGE_KEY = "answer_site_pending_job_reload_v1";
 
     let currentUser = null;
+    let isDemoMode = false;
     let currentUserDocId = null;
     let currentUserData = {};
     let isCurrentUserExpired = false;
@@ -4335,6 +4338,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       }
 
       currentUser = user;
+      isDemoMode = !!user.isAnonymous;
       startTopUsersListeners();
       loadSeenNotifications();
       const authSignInTime = user.metadata?.lastSignInTime;
@@ -4346,8 +4350,58 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const renewSnap = await getDoc(doc(db,"siteSettings","renewAccount"));
       if(renewSnap.exists()) renewAccountSettingsCache={...renewAccountSettingsCache,...renewSnap.data(),methods:renewSnap.data().methods||{}};
       applyRenewAccountSettings();
-      startNotificationsListener();
-      startSessionControlListener();
+
+      if (isDemoMode) {
+        currentUserDocId = null;
+        currentUserData = {
+          uid: user.uid, loginId: "demo01", name: "Demo User",
+          balance: 100, balanceOverride: 100, depositBalance: 100,
+          status: "active", validUntil: "Demo Mode",
+          submittedCount: 0, successfulAnswers: 0
+        };
+        applyHomeLayoutAndTheme(siteSettingsCache.homeLayout || {});
+        document.body.classList.add("demo-mode");
+        const setDisplay = (id, value) => {
+          const el = document.getElementById(id);
+          if (el) el.style.display = value;
+        };
+        setDisplay("hamburgerBtn", "none");
+        setDisplay("sidebar", "none");
+        setDisplay("drawerOverlay", "none");
+        setDisplay("headerNotifBellBtn", "none");
+        setDisplay("adminHeaderLinkBtn", "none");
+        setDisplay("demoModeInstructions", "block");
+        setDisplay("demoTopUsersShortcut", "block");
+        setDisplay("sec-post-shortcut", "none");
+        setDisplay("sec-windows", "none");
+        setDisplay("walletStrip", "grid");
+        setDisplay("homeBalanceBox", "block");
+        setDisplay("homeDepositBox", "block");
+        ["ui-win1-frame", "ui-win2-frame"].forEach(id => {
+          const frame = document.getElementById(id);
+          if (frame) frame.src = "about:blank";
+        });
+        const uidBadge = document.getElementById("ui-user-uid");
+        if (uidBadge) uidBadge.textContent = "ID: demo01";
+        const profileId = document.getElementById("prof-uid-pass");
+        if (profileId) profileId.value = "Login ID: demo01";
+        const validity = document.getElementById("prof-validity");
+        if (validity) validity.value = "Demo Mode";
+        renderUserWallets();
+        setDisplay("walletStrip", "grid");
+        setDisplay("homeBalanceBox", "block");
+        setDisplay("homeDepositBox", "block");
+        await loadAllJobs();
+        document.body.style.visibility = "visible";
+        hideSmoothReloadSpinner();
+        signalNativePageReady();
+        return;
+      }
+
+      if (!isDemoMode) {
+        startNotificationsListener();
+        startSessionControlListener();
+      }
 
       let userData = {};
       try {
@@ -4471,6 +4525,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     overlay.addEventListener("click", closeSidebar);
 
     window.handleMenuNav = function(viewName, navBtnEl) {
+      if (isDemoMode && !["home", "top-users"].includes(viewName)) {
+        window.uiAlert("This feature is unavailable in Demo Mode.", "Demo Mode");
+        return;
+      }
       if (isCurrentUserExpired && viewName !== "renew") {
         showToast("Account expired. Please complete renewal.");
         switchView("renew", document.getElementById("nav-renew"));
@@ -4481,6 +4539,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     };
 
     window.switchView = function(viewName, navBtnEl) {
+      if (isDemoMode && !["home", "top-users"].includes(viewName)) {
+        window.uiAlert("This feature is unavailable in Demo Mode.", "Demo Mode");
+        return;
+      }
       if (isCurrentUserExpired && viewName !== "renew") {
         viewName = "renew";
         navBtnEl = document.getElementById("nav-renew");
@@ -4525,6 +4587,24 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       }
       switchView("home", document.querySelector('.nav-item[data-view="home"]'));
     };
+
+
+    // Demo mode permits only search, answer copying, Top Users, and returning home.
+    document.addEventListener("click", event => {
+      if (!isDemoMode) return;
+      const target = event.target instanceof Element ? event.target : event.target?.parentElement;
+      if (!target) return;
+      if (target.closest("#demoTopUsersShortcut, #searchInput, .search-btn, #resultContainer .copy-btn, .back-home-btn")) return;
+      if (target.closest("#resultContainer .dislike-btn")) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        window.uiAlert("Dislike is disabled in Demo Mode.", "Demo Mode");
+        return;
+      }
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      window.uiAlert("This feature is unavailable in Demo Mode.", "Demo Mode");
+    }, true);
 
     function syncExpandedWindowLock() {
       const expandedCard = document.querySelector(".window-card.expanded");
@@ -4780,6 +4860,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     };
 
     window.openDislikeModal = function(docId, displayJobId, jobName) {
+      if (isDemoMode) {
+        window.uiAlert("Dislike is disabled in Demo Mode.", "Demo Mode");
+        return;
+      }
       if (!currentUser) {
         showToast("Please log in first.");
         return;

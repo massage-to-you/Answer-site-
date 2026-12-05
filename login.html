@@ -508,13 +508,15 @@
           try {
             const credential = await signInAnonymously(auth);
             const userAgent = navigator.userAgent || "";
-            await addDoc(collection(db, "demoLoginHistory"), {
+            // Demo entry must not wait for the separate history write.
+            // Firestore logging is best-effort and cannot block demo access.
+            addDoc(collection(db, "demoLoginHistory"), {
               uid: credential.user.uid,
               loginId: "demo01",
               platform: /Android/i.test(userAgent) ? "Android" : (navigator.platform || "Web"),
               loginAt: serverTimestamp(),
               clientLoginAt: new Date().toISOString()
-            });
+            }).catch(error => console.warn("Demo login history could not be saved:", error));
             window.location.replace("index.html?demo=1");
           } catch (error) {
             console.error("Demo login failed:", error);

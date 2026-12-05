@@ -3952,7 +3952,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         `;
       };
       const html = (topData.showManualUsers !== false ? renderGroup("Admin Selected Top Users", "fa-gem", liveManual) : "") +
-                   (topData.showAutoUsers !== false ? renderGroup("Live Successful Ranking", "fa-chart-line", liveAuto.slice(0, 10)) : "");
+                   (topData.showAutoUsers !== false ? renderGroup("Live Successful Ranking", "fa-chart-line", liveAuto.slice(0, 5)) : "");
       box.innerHTML = html || '<div class="top-users-empty">No Top Users available right now.</div>';
     }
     async function loadTopUsersView() {

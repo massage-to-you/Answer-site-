@@ -197,6 +197,10 @@
     }
 
     .header-reload-btn{width:36px;height:36px;flex:0 0 36px;border:1px solid var(--border-color);border-radius:10px;background:rgba(56,189,248,.10);color:var(--neon-blue);display:inline-flex;align-items:center;justify-content:center;font-size:15px;cursor:pointer;transition:transform .25s ease,background .25s ease,box-shadow .25s ease}
+    .demo-login-page-btn{display:none;align-items:center;justify-content:center;gap:6px;padding:8px 11px;border:1px solid rgba(56,189,248,.38);border-radius:10px;background:linear-gradient(135deg,rgba(37,99,235,.22),rgba(8,145,178,.16));color:#7dd3fc;text-decoration:none;font-size:12px;font-weight:800;white-space:nowrap}
+    .demo-login-page-btn.visible{display:inline-flex}
+    .demo-login-page-btn:active{transform:scale(.97)}
+
     .header-reload-btn:hover{transform:rotate(35deg);background:var(--primary-blue);color:#fff;box-shadow:0 0 18px var(--blue-glow)}
     .header-reload-btn:active{transform:rotate(180deg) scale(.94)}
     .uid-badge {
@@ -2001,6 +2005,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       <a href="admin.html" class="admin-nav-btn" id="adminHeaderLinkBtn" title="Open Admin Panel">
         <i class="fa-solid fa-user-shield"></i> Admin
       </a>
+      <a href="login.html" class="demo-login-page-btn" id="demoLoginPageBtn" title="Go to Login Page"><i class="fa-solid fa-right-to-bracket"></i><span>Login</span></a>
       <button type="button" class="header-reload-btn" id="siteReloadBtn" onclick="window.location.reload()" title="Reload current page" aria-label="Reload current page"><i class="fa-solid fa-rotate-right"></i></button>
       <div class="uid-badge" id="ui-user-uid">UID: 1234</div>
     </div>
@@ -4380,6 +4385,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         };
         applyHomeLayoutAndTheme(siteSettingsCache.homeLayout || {});
         document.body.classList.add("demo-mode");
+        document.getElementById("demoLoginPageBtn")?.classList.add("visible");
         const setDisplay = (id, value) => {
           const el = document.getElementById(id);
           if (el) el.style.display = value;
@@ -4617,7 +4623,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (!target) return;
       // Let the header's own actions run in Demo Mode: the brand returns
       // to Home, while the reload button uses its normal page-reload handler.
-      if (target.closest("#ui-site-title, #siteReloadBtn, #demoTopUsersShortcut, #searchInput, .search-btn, #resultContainer .copy-btn, .back-home-btn, #homeInfoPanels, #uiDialogBackdrop")) return;
+      if (target.closest("#ui-site-title, #siteReloadBtn, #demoLoginPageBtn, #demoTopUsersShortcut, #searchInput, .search-btn, #resultContainer .copy-btn, .back-home-btn, #homeInfoPanels, #uiDialogBackdrop")) return;
       if (target.closest("#resultContainer .dislike-btn")) {
         event.preventDefault();
         event.stopImmediatePropagation();

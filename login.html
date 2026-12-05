@@ -183,6 +183,7 @@
             <button class="login-btn" id="loginButton" type="submit">
               <span id="loginButtonText">LOGIN TO ACCOUNT</span> <i class="fa-solid fa-arrow-right-to-bracket"></i>
             </button>
+            <button class="login-btn" id="demoLoginButton" type="button" style="margin-top:10px;background:linear-gradient(135deg,#0f766e,#0891b2);"><span>TRY DEMO MODE</span> <i class="fa-solid fa-eye"></i></button>
             <div id="status" class="status" role="status" aria-live="polite"></div>
           </form>
 
@@ -203,6 +204,7 @@
         import { auth, db } from "./firebase.js";
         import {
           signInWithEmailAndPassword,
+          signInAnonymously,
           onAuthStateChanged,
           signOut
         } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
@@ -495,6 +497,31 @@
             loginInProgress = false;
             button.disabled = false;
             buttonText.textContent = "LOGIN TO ACCOUNT";
+          }
+        });
+
+        $("demoLoginButton").addEventListener("click", async () => {
+          const button = $("demoLoginButton");
+          button.disabled = true;
+          button.innerHTML = '<span>OPENING DEMO...</span> <i class="fa-solid fa-spinner fa-spin"></i>';
+          showStatus("Opening the read-only demo...", "success");
+          try {
+            const credential = await signInAnonymously(auth);
+            const userAgent = navigator.userAgent || "";
+            await addDoc(collection(db, "demoLoginHistory"), {
+              uid: credential.user.uid,
+              loginId: "demo01",
+              platform: /Android/i.test(userAgent) ? "Android" : (navigator.platform || "Web"),
+              loginAt: serverTimestamp(),
+              clientLoginAt: new Date().toISOString()
+            });
+            window.location.replace("index.html?demo=1");
+          } catch (error) {
+            console.error("Demo login failed:", error);
+            if (auth.currentUser) await signOut(auth).catch(() => {});
+            showStatus("Demo could not be opened: " + (error?.code || error?.message || "Unknown error"), "error");
+            button.disabled = false;
+            button.innerHTML = '<span>TRY DEMO MODE</span> <i class="fa-solid fa-eye"></i>';
           }
         });
       </script>

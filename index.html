@@ -4605,7 +4605,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (!isDemoMode) return;
       const target = event.target instanceof Element ? event.target : event.target?.parentElement;
       if (!target) return;
-      if (target.closest("#demoTopUsersShortcut, #searchInput, .search-btn, #resultContainer .copy-btn, .back-home-btn")) return;
+      if (target.closest("#demoTopUsersShortcut, #searchInput, .search-btn, #resultContainer .copy-btn, .back-home-btn, #homeInfoPanels, #uiDialogBackdrop")) return;
       if (target.closest("#resultContainer .dislike-btn")) {
         event.preventDefault();
         event.stopImmediatePropagation();

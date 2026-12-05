@@ -325,6 +325,12 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
      <div class="table-wrap"><table><thead><tr><th>DATE &amp; TIME</th><th>LOGIN ID</th><th>FIREBASE UID</th><th>IP ADDRESS</th><th>DEVICE MODEL</th><th>ANDROID VERSION</th><th>PLATFORM</th><th>BROWSER DEVICE ID</th><th>STATUS</th></tr></thead><tbody id="loginHistoryBody"></tbody></table></div>
      <div class="empty" id="loginHistoryEmpty">Login history will appear here.</div>
     </div>
+    <div class="panel" style="margin-top:14px;">
+     <div class="panel-head"><h3>Demo Login History</h3><button class="btn secondary" id="refreshDemoLoginHistory" type="button">Refresh Demo History</button></div>
+     <div class="notice">Demo visits are stored separately from normal account logins. Only the Demo ID, anonymous Firebase UID, platform and visit time are recorded.</div>
+     <div class="table-wrap"><table><thead><tr><th>DATE &amp; TIME</th><th>DEMO ID</th><th>ANONYMOUS FIREBASE UID</th><th>PLATFORM</th></tr></thead><tbody id="demoLoginHistoryBody"></tbody></table></div>
+     <div class="empty" id="demoLoginHistoryEmpty">No demo visits recorded yet.</div>
+    </div>
    </section>
 
    <section id="section-jobs" class="section">
@@ -818,7 +824,7 @@ try{
 const {collection,getDocs,getDoc,doc,setDoc,updateDoc,deleteDoc,addDoc,increment,onSnapshot,writeBatch,runTransaction,Timestamp} = firestoreMod || {};
 const {signInWithEmailAndPassword,onAuthStateChanged,signOut,getAuth,createUserWithEmailAndPassword,deleteUser} = authMod || {};
 
-let users=[],jobs=[],renewRequests=[],dwRequests=[],supportTickets=[],activity=[],fields=[],archivedJobs=[],notificationsList=[],loginHistory=[],kycNotesList=[];
+let users=[],jobs=[],renewRequests=[],dwRequests=[],supportTickets=[],activity=[],fields=[],archivedJobs=[],notificationsList=[],loginHistory=[],demoLoginHistory=[],kycNotesList=[];
 let selectedUserId=null,selectedTicketId=null;
 let homeRates={rewardPerSuccess:0,deductionPerFail:0,depositRenewCost:4};
 let sessionState={globalLogoutAt:"",globalLogoutReason:"",userLogouts:{}};
@@ -1610,10 +1616,37 @@ async function loadLoginHistory(){
   });
   loginHistory=marked.sort((a,b)=>loginHistoryDate(b)-loginHistoryDate(a));
   renderLoginHistory();
+  await loadDemoLoginHistory();
  }catch(e){
   $("loginHistoryEmpty").textContent="Could not load login history: "+(e.code||e.message);
  }
 }
+
+async function loadDemoLoginHistory(){
+ const empty=$("demoLoginHistoryEmpty");
+ if(empty)empty.textContent="Loading demo history...";
+ try{
+  const snap=await getDocs(collection(db,"demoLoginHistory"));
+  demoLoginHistory=snap.docs.map(d=>({id:d.id,...d.data()}))
+    .sort((a,b)=>loginHistoryDate(b)-loginHistoryDate(a));
+  renderDemoLoginHistory();
+ }catch(e){
+  if(empty)empty.textContent="Could not load demo history: "+(e.code||e.message);
+ }
+}
+function renderDemoLoginHistory(){
+ const q=($("loginHistorySearch")?.value||"").trim().toLowerCase();
+ const list=demoLoginHistory.filter(x=>`demo01 ${x.uid||""} ${x.platform||""}`.toLowerCase().includes(q));
+ $("demoLoginHistoryBody").innerHTML=list.map(x=>{
+  const date=loginHistoryDate(x);
+  const formatted=date?new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Dhaka",dateStyle:"medium",timeStyle:"medium",hour12:true}).format(new Date(date))+" (BDT)":"—";
+  return `<tr><td>${esc(formatted)}</td><td>demo01</td><td>${esc(x.uid||"—")}</td><td>${esc(x.platform||"—")}</td></tr>`;
+ }).join("");
+ $("demoLoginHistoryEmpty").classList.toggle("hidden",list.length>0);
+ if(!list.length)$("demoLoginHistoryEmpty").textContent="No demo visits recorded yet.";
+}
+$("refreshDemoLoginHistory")?.addEventListener("click",loadDemoLoginHistory);
+
 function renderLoginHistory(){
  const q=$("loginHistorySearch").value.trim().toLowerCase();
  const list=loginHistory.filter(x=>`${x.loginId||""} ${x.uid||""} ${x.ipAddress||""} ${x.deviceModel||""} ${x.androidVersion||""} ${x.platform||""} ${x.deviceId||x.browserDeviceId||""}`.toLowerCase().includes(q));
@@ -1634,7 +1667,7 @@ $("deleteAllLoginHistoryBtn").addEventListener("click",async()=>{
  catch(e){toast("Delete failed: "+(e.code||e.message));}
  finally{button.disabled=false;button.textContent="Delete All History Permanently";}
 });
-$("loginHistorySearch").addEventListener("input",renderLoginHistory);
+$("loginHistorySearch").addEventListener("input",()=>{renderLoginHistory();renderDemoLoginHistory();});
 
 async function loadDwRequests(){
  $("dwEmpty").textContent="Loading deposit/withdraw requests...";

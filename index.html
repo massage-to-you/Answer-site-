@@ -3913,9 +3913,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       // The public Top Users settings document contains only safe leaderboard fields.
       // Do not read other users' private profile documents from a normal user session.
       const manual = Array.isArray(topData.users) ? topData.users.map(item => ({...item})) : [];
-      const auto = publicTopUsersLoaded
+      // Prefer live public docs; fall back to Admin's safe snapshot if
+      // the public collection is empty before the first successful sync.
+      const auto = publicTopUsersLoaded && publicTopUsersCache.length
         ? publicTopUsersCache.map(item => ({...item}))
-        : (Array.isArray(topData.autoUsers) ? topData.autoUsers.map(item => ({...item})) : []);
+        : (Array.isArray(topData.autoUsers) ? topData.autoUsers.map(item => ({...item})) : publicTopUsersCache.map(item => ({...item})));
       const normalize = item => {
         const submitted = Math.max(0, Number(item.submittedCount ?? item.submittedJobs ?? 0) || 0);
         const rawSuccess = Number(item.successfulJobs ?? item.successfulAnswers ?? 0);
@@ -3957,7 +3959,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         `;
       };
       const html = (topData.showManualUsers !== false ? renderGroup("Admin Selected Top Users", "fa-gem", liveManual) : "") +
-                   (topData.showAutoUsers !== false ? renderGroup("Live Successful Ranking", "fa-chart-line", liveAuto.slice(0, 5)) : "");
+                   (topData.showAutoUsers !== false ? renderGroup("Automatic Top 5", "fa-chart-line", liveAuto.slice(0, 5)) : "");
       box.innerHTML = html || '<div class="top-users-empty">No Top Users available right now.</div>';
     }
     async function loadTopUsersView() {

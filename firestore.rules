@@ -938,6 +938,32 @@ match /users/{userId} {
       allow write: if isAdmin();
     }
 
+    // PUBLIC SAFE TOP USERS: signed-in users can read the leaderboard.
+    // A user may write only the public fields that exactly match their own
+    // private profile document. Admins may maintain all entries.
+    match /publicTopUsers/{userDocId} {
+      allow read: if isSignedIn();
+      allow create, update: if isAdmin() || (
+        isSignedIn() &&
+        exists(userPath(userDocId)) &&
+        get(userPath(userDocId)).data.get("uid", userDocId) == request.auth.uid &&
+        request.resource.data.keys().hasOnly([
+          "uid", "loginId", "name", "balance", "successfulJobs"
+        ]) &&
+        request.resource.data.keys().hasAll([
+          "uid", "loginId", "name", "balance", "successfulJobs"
+        ]) &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.loginId == get(userPath(userDocId)).data.get("loginId", "") &&
+        request.resource.data.name == get(userPath(userDocId)).data.get("name", "") &&
+        request.resource.data.balance == get(userPath(userDocId)).data.get(
+          "balance", get(userPath(userDocId)).data.get("balanceOverride", 0)
+        ) &&
+        request.resource.data.successfulJobs == get(userPath(userDocId)).data.get("successfulAnswers", 0)
+      );
+      allow delete: if isAdmin();
+    }
+
     // ADMIN-ONLY KYC NOTES
     match /userKycNotes/{noteId} {
       allow read, write: if isAdmin();

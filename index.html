@@ -3913,11 +3913,22 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       // The public Top Users settings document contains only safe leaderboard fields.
       // Do not read other users' private profile documents from a normal user session.
       const manual = Array.isArray(topData.users) ? topData.users.map(item => ({...item})) : [];
-      // Prefer live public docs; fall back to Admin's safe snapshot if
-      // the public collection is empty before the first successful sync.
-      const auto = publicTopUsersLoaded && publicTopUsersCache.length
-        ? publicTopUsersCache.map(item => ({...item}))
-        : (Array.isArray(topData.autoUsers) ? topData.autoUsers.map(item => ({...item})) : publicTopUsersCache.map(item => ({...item})));
+      // Start with the complete Admin-published safe snapshot, then overlay
+      // each user's live self-synced public profile. This preserves users who
+      // have not logged in since public syncing was enabled.
+      const autoByUid = new Map();
+      (Array.isArray(topData.autoUsers) ? topData.autoUsers : []).forEach(item => {
+        const key = String(item.uid || item.loginId || "");
+        if (key) autoByUid.set(key, {...item});
+      });
+      if (publicTopUsersLoaded) {
+        publicTopUsersCache.forEach(item => {
+          const key = String(item.uid || item.loginId || "");
+          if (!key) return;
+          autoByUid.set(key, {...(autoByUid.get(key) || {}), ...item});
+        });
+      }
+      const auto = Array.from(autoByUid.values());
       const normalize = item => {
         const submitted = Math.max(0, Number(item.submittedCount ?? item.submittedJobs ?? 0) || 0);
         const rawSuccess = Number(item.successfulJobs ?? item.successfulAnswers ?? 0);

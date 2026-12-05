@@ -3970,15 +3970,33 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       }
     }
 
-    onSnapshot(doc(db, "siteSettings", "topUsers"), snap => {
-      topUsersSettingsCache = snap.exists() ? (snap.data() || {}) : {};
-      renderTopUsersList(topUsersSettingsCache);
-    });
-    onSnapshot(collection(db, "publicTopUsers"), snap => {
-      publicTopUsersCache = snap.docs.map(d => ({...d.data(), uid:d.data().uid || d.id}));
-      publicTopUsersLoaded = true;
-      renderTopUsersList(topUsersSettingsCache);
-    }, err => console.warn("Public Top Users listener failed:", err));
+    let topUsersSettingsUnsub = null;
+    let publicTopUsersUnsub = null;
+    function startTopUsersListeners() {
+      // These collections require an authenticated session. Starting listeners
+      // before Firebase restores auth can permanently terminate them with
+      // permission-denied, leaving the leaderboard empty for the whole session.
+      if (!currentUser) return;
+      if (topUsersSettingsUnsub) topUsersSettingsUnsub();
+      if (publicTopUsersUnsub) publicTopUsersUnsub();
+      topUsersSettingsUnsub = onSnapshot(doc(db, "siteSettings", "topUsers"), snap => {
+        topUsersSettingsCache = snap.exists() ? (snap.data() || {}) : {};
+        renderTopUsersList(topUsersSettingsCache);
+      }, err => {
+        console.warn("Top Users settings listener failed:", err);
+        const box = document.getElementById("topUsersList");
+        if (box) box.innerHTML = `<div class="top-users-empty">Could not load Top Users settings: ${escapeHtml(err.message || err)}</div>`;
+      });
+      publicTopUsersUnsub = onSnapshot(collection(db, "publicTopUsers"), snap => {
+        publicTopUsersCache = snap.docs.map(d => ({...d.data(), uid:d.data().uid || d.id}));
+        publicTopUsersLoaded = true;
+        renderTopUsersList(topUsersSettingsCache);
+      }, err => {
+        console.warn("Public Top Users listener failed:", err);
+        const box = document.getElementById("topUsersList");
+        if (box) box.innerHTML = `<div class="top-users-empty">Could not load live Top Users: ${escapeHtml(err.message || err)}</div>`;
+      });
+    }
 
     function checkAccountExpiration(userData) {
       if (!userData || !userData.validUntil) return false;
@@ -4301,6 +4319,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       }
 
       currentUser = user;
+      startTopUsersListeners();
       loadSeenNotifications();
       const authSignInTime = user.metadata?.lastSignInTime;
       userSessionStartIso = authSignInTime && !Number.isNaN(Date.parse(authSignInTime))

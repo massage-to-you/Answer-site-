@@ -2092,6 +2092,16 @@ $("refreshNotificationsBtn")?.addEventListener("click",renderAdminNotifications)
 let topUsersUnsubs=[];
 function autoTopPayload(){return users.map(u=>{const submitted=Math.max(0,Number(u.submittedCount??u.submittedJobs??0)||0);const success=Math.max(0,Math.min(submitted,Number(u.successfulAnswers??u.successfulJobs??0)||0));const bal=Number(u.balance??u.balanceOverride??0);return {uid:u.id,loginId:loginOf(u),name:u.name||"",submittedCount:submitted,submittedJobs:submitted,successfulJobs:success,balance:Number.isFinite(bal)?Math.max(0,bal):0};}).sort((a,b)=>(b.balance-a.balance)||(b.successfulJobs-a.successfulJobs));}
 async function persistAutoTopUsers(){try{await setDoc(doc(db,"siteSettings","topUsers"),{autoUsers:autoTopPayload(),autoUpdatedAt:new Date().toISOString()},{merge:true});}catch(e){console.warn("Auto Top Users sync failed",e);}}
+async function syncPublicTopUser(u){
+ try{
+  const balance=Number(u.balance??u.balanceOverride??0);
+  await setDoc(doc(db,"publicTopUsers",u.id),{
+   uid:String(u.uid||u.id),loginId:String(loginOf(u)||u.id),name:String(u.name||""),
+   balance:Number.isFinite(balance)?Math.max(0,balance):0,
+   successfulJobs:Math.max(0,Number(u.successfulAnswers??u.successfulJobs??0)||0)
+  });
+ }catch(e){console.warn("Public Top User sync failed:",u.id,e);}
+}
 function renderAutoTopUsers(){
  const sort=$("autoTopSort")?.value||"desc";
  const rows=users.map(u=>({u,count:jobs.filter(j=>j.authorUID===u.id||j.authorLoginId===loginOf(u)||j.loginId===loginOf(u)).length}));
@@ -2101,7 +2111,7 @@ function renderAutoTopUsers(){
 }
 async function startTopUsersRealtime(){
  topUsersUnsubs.forEach(fn=>fn());topUsersUnsubs=[];
- topUsersUnsubs.push(onSnapshot(collection(db,"users"),snap=>{users=snap.docs.map(d=>({id:d.id,...d.data()}));$("totalUsers").textContent=users.length;$("activeUsers").textContent=users.filter(u=>!blocked(u)).length;populateUserDropdowns();renderUsers();renderDashUsers();renderAutoTopUsers();persistAutoTopUsers();if(selectedUserId)openProfile(selectedUserId);},e=>{$("autoTopUsersEmpty").textContent="Live users unavailable: "+(e.code||e.message)}));
+ topUsersUnsubs.push(onSnapshot(collection(db,"users"),snap=>{users=snap.docs.map(d=>({id:d.id,...d.data()}));snap.docChanges().forEach(change=>{if(change.type!=="removed")syncPublicTopUser({id:change.doc.id,...change.doc.data()});});$("totalUsers").textContent=users.length;$("activeUsers").textContent=users.filter(u=>!blocked(u)).length;populateUserDropdowns();renderUsers();renderDashUsers();renderAutoTopUsers();persistAutoTopUsers();if(selectedUserId)openProfile(selectedUserId);},e=>{$("autoTopUsersEmpty").textContent="Live users unavailable: "+(e.code||e.message)}));
  topUsersUnsubs.push(onSnapshot(collection(db,"jobs"),snap=>{jobs=snap.docs.map(d=>({id:d.id,...d.data()}));$("totalJobs").textContent=jobs.length;const recent=[...jobs].slice(-6).reverse();$("recentJobsBody").innerHTML=recent.map(j=>`<tr><td>${esc(j.id)}</td><td>${esc(j.jobName||"—")}</td><td>${esc(j.authorLoginId||j.authorUID||"—")}</td></tr>`).join("")||'<tr><td colspan="3">No jobs yet.</td></tr>';renderJobs();renderAutoTopUsers();renderWorkHistory();persistAutoTopUsers();},e=>{$("autoTopUsersEmpty").textContent="Live jobs unavailable: "+(e.code||e.message)}));
 }
 async function loadTopUsers(){try{const snap=await getDoc(doc(db,"siteSettings","topUsers"));const data=snap.exists()?snap.data():{};const ids=Array.isArray(data.users)?data.users.map(x=>String(x.uid||"")):[];for(let i=1;i<=5;i++)$("topUser"+i).value=ids[i-1]||"";$("showAutoTopUsers").value=String(data.showAutoUsers!==false);$("showManualTopUsers").value=String(data.showManualUsers!==false);renderAutoTopUsers();$("topUsersStatus").textContent="";}catch(e){$("topUsersStatus").textContent="Could not load Top Users: "+(e.code||e.message);}}

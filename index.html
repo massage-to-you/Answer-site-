@@ -2780,6 +2780,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     }
 
     function openUiDialog({ title = "Confirm Action", message = "", confirmText = "Confirm", cancelText = "Cancel", showCancel = true }) {
+      // Close any previous dialog first so repeated demo-mode taps cannot stack alerts.
+      if (typeof window.__activeUiDialogCleanup === "function") {
+        window.__activeUiDialogCleanup(false);
+      }
       return new Promise(resolve => {
         const backdrop = document.getElementById("uiDialogBackdrop");
         const titleEl = document.getElementById("uiDialogTitle");
@@ -2796,15 +2800,21 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
         backdrop.classList.add("active");
 
+        let settled = false;
         const cleanup = (result) => {
+          if (settled) return;
+          settled = true;
           backdrop.classList.remove("active");
           okBtn.removeEventListener("click", onConfirm);
           cancelBtn.removeEventListener("click", onCancel);
           closeBtn.removeEventListener("click", onCancel);
+          if (window.__activeUiDialogCleanup === forceClose) window.__activeUiDialogCleanup = null;
           resolve(result);
         };
-        const onConfirm = () => cleanup(true);
-        const onCancel = () => cleanup(false);
+        const onConfirm = (event) => { event?.preventDefault(); event?.stopPropagation(); cleanup(true); };
+        const onCancel = (event) => { event?.preventDefault(); event?.stopPropagation(); cleanup(false); };
+        const forceClose = () => cleanup(false);
+        window.__activeUiDialogCleanup = forceClose;
 
         okBtn.addEventListener("click", onConfirm);
         cancelBtn.addEventListener("click", onCancel);
@@ -4605,6 +4615,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (!isDemoMode) return;
       const target = event.target instanceof Element ? event.target : event.target?.parentElement;
       if (!target) return;
+      if (target.closest("#siteReloadBtn")) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        window.location.reload();
+        return;
+      }
       if (target.closest("#demoTopUsersShortcut, #searchInput, .search-btn, #resultContainer .copy-btn, .back-home-btn, #homeInfoPanels, #uiDialogBackdrop")) return;
       if (target.closest("#resultContainer .dislike-btn")) {
         event.preventDefault();

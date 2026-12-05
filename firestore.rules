@@ -6,6 +6,15 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function isAnonymousUser() {
+      return isSignedIn() &&
+        request.auth.token.firebase.sign_in_provider == "anonymous";
+    }
+
+    function isRegularUser() {
+      return isSignedIn() && !isAnonymousUser();
+    }
+
     function isAdmin() {
       return isSignedIn() &&
         request.auth.uid == "DEBuc9USNcULaH9BY1tXvbRJZYn1";
@@ -66,7 +75,7 @@ service cloud.firestore {
         /databases/$(database)/documents/users/$(userDocId);
       let u = getAfter(uPath).data;
 
-      return isSignedIn() &&
+      return isRegularUser() &&
         userDocId is string &&
         userDocId.size() > 0 &&
         exists(uPath) &&
@@ -161,7 +170,7 @@ service cloud.firestore {
         ? get(settingsPath()).data
         : {};
 
-      return isSignedIn() &&
+      return isRegularUser() &&
         (request.auth.uid == userId ||
           resource.data.get("uid", "") == request.auth.uid) &&
         jobId is string &&
@@ -199,7 +208,7 @@ service cloud.firestore {
       let newBalance =
         request.resource.data.get("depositBalance", -1);
 
-      return isSignedIn() &&
+      return isRegularUser() &&
         request.auth.uid == userId &&
         exists(p) &&
         settings.get("enabled", false) == true &&
@@ -269,7 +278,7 @@ service cloud.firestore {
               data.targetUid)
         );
 
-      return isSignedIn() &&
+      return isRegularUser() &&
         data.keys().hasOnly([
           "title", "message", "targetUid", "eventType",
           "category", "templateKey", "meta", "createdAt",
@@ -310,7 +319,7 @@ service cloud.firestore {
       let meta = data.get("meta", {});
       let uPath = userPath(request.auth.uid);
 
-      return isSignedIn() &&
+      return isRegularUser() &&
         exists(uPath) &&
         data.targetUid == request.auth.uid &&
         data.createdBy == request.auth.uid &&
@@ -355,7 +364,7 @@ service cloud.firestore {
         /databases/$(database)/documents/jobs/$(jobId);
       let rPath = reactionPath(jobId, request.auth.uid);
 
-      return isSignedIn() &&
+      return isRegularUser() &&
         exists(jobPath) &&
         get(jobPath).data.get("dislikes", 0) == 2 &&
         existsAfter(rPath) &&
@@ -381,7 +390,7 @@ service cloud.firestore {
       let jobExists = exists(jobPath);
       let job = jobExists ? get(jobPath).data : {};
       let changed = request.resource.data.diff(job).affectedKeys();
-      return isSignedIn() &&
+      return isRegularUser() &&
         jobExists &&
         job.authorUID == request.auth.uid &&
         request.resource.data.authorUID == request.auth.uid &&
@@ -428,7 +437,7 @@ service cloud.firestore {
 
     // Auto-delete may update the author's private profile without reading it.
     function validBlindAutoFailureCounter(userId, archived, oldIds, newIds, failureId) {
-      return isSignedIn() &&
+      return isRegularUser() &&
         validArchiveFailureAutoArchive(
           request.resource.data.lastArchivedJobId, archived
         ) &&
@@ -462,7 +471,7 @@ service cloud.firestore {
         "balance", resource.data.get("balanceOverride", 0)
       );
 
-      return isSignedIn() &&
+      return isRegularUser() &&
         (
           request.auth.uid == userId ||
           resource.data.get("uid", "") == request.auth.uid ||
@@ -534,7 +543,7 @@ service cloud.firestore {
       let submitted = resource.data.get("submittedCount", 0);
       let nextSuccessful = submitted > nextCount ? submitted - nextCount : 0;
 
-      return isSignedIn() &&
+      return isRegularUser() &&
         archiveId is string &&
         archiveId.size() > 0 &&
         validArchiveFailureManualArchive(archived) &&
@@ -566,7 +575,7 @@ service cloud.firestore {
       let submitted = resource.data.get("submittedCount", 0);
       let nextSuccessful = submitted > nextCount ? submitted - nextCount : 0;
 
-      return isSignedIn() &&
+      return isRegularUser() &&
         archiveId is string &&
         archiveId.size() > 0 &&
         validArchiveFailureManualArchive(archived) &&
@@ -611,7 +620,7 @@ service cloud.firestore {
         ? oldBalance - deduction : 0;
 
       // Manual delete atomically updates the wallet and unsuccessful counters.
-      return isSignedIn() &&
+      return isRegularUser() &&
         request.auth.uid == userId &&
         archiveId is string &&
         archiveId.size() > 0 &&
@@ -669,7 +678,7 @@ service cloud.firestore {
     function validUserUpdate(userId) {
       let changed = request.resource.data.diff(resource.data).affectedKeys();
       return isAdmin() || (
-        isSignedIn() &&
+        isRegularUser() &&
         (request.auth.uid == userId ||
           resource.data.get("uid", "") == request.auth.uid) &&
         (
@@ -713,7 +722,7 @@ service cloud.firestore {
       allow read: if isSignedIn();
       // Users can publish only their own limited public leaderboard fields.
       allow create: if isAdmin() || (
-        isSignedIn() &&
+        isRegularUser() &&
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.keys().hasOnly([
           "uid", "loginId", "name", "balance", "successfulJobs"
@@ -727,7 +736,7 @@ service cloud.firestore {
         request.resource.data.successfulJobs is number
       );
       allow update: if isAdmin() || (
-        isSignedIn() &&
+        isRegularUser() &&
         resource.data.uid == request.auth.uid &&
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.keys().hasOnly([
@@ -772,13 +781,13 @@ match /users/{userId} {
 
       allow delete: if isAdmin() ||
         (
-          isSignedIn() &&
+          isRegularUser() &&
           existsAfter(archivePath(jobId)) &&
           getAfter(archivePath(jobId)).data.dislikes == 3 &&
           getAfter(archivePath(jobId)).data.archiveStatus == "archived"
         ) ||
         (
-          isSignedIn() &&
+          isRegularUser() &&
           resource.data.authorUID == request.auth.uid &&
           existsAfter(archivePath(jobId)) &&
           getAfter(archivePath(jobId)).data.authorUID == request.auth.uid &&
@@ -796,7 +805,7 @@ match /users/{userId} {
         allow read: if isAdmin() ||
           (isSignedIn() && request.auth.uid == uid);
 
-        allow create: if isSignedIn() &&
+        allow create: if isRegularUser() &&
           request.auth.uid == uid &&
           !exists(
             /databases/$(database)/documents/jobs/$(jobId)/reactions/$(uid)
@@ -857,7 +866,7 @@ match /users/{userId} {
 
     // RENEW REQUESTS
     match /renewRequests/{reqId} {
-      allow create: if isSignedIn() &&
+      allow create: if isRegularUser() &&
         request.resource.data.uid == request.auth.uid &&
         (
           !("status" in request.resource.data) ||
@@ -873,7 +882,7 @@ match /users/{userId} {
 
     // DEPOSIT AND WITHDRAW REQUESTS
     match /depositWithdrawRequests/{reqId} {
-      allow create: if isSignedIn() &&
+      allow create: if isRegularUser() &&
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.keys().hasOnly([
           "type", "uid", "loginId", "method",
@@ -929,7 +938,7 @@ match /users/{userId} {
 
     // SUPPORT TICKETS
     match /supportTickets/{ticketId} {
-      allow create: if isSignedIn() &&
+      allow create: if isRegularUser() &&
         request.resource.data.uid == request.auth.uid;
 
       allow read: if isAdmin() ||
@@ -939,11 +948,25 @@ match /users/{userId} {
       allow update, delete: if isAdmin();
     }
 
+
+    // Anonymous demo visitors can record a minimal visit event; only Admin can inspect it.
+    match /demoLoginHistory/{docId} {
+      allow create: if isAnonymousUser() &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.loginId == "demo01" &&
+        request.resource.data.keys().hasOnly(["uid", "loginId", "platform", "loginAt", "clientLoginAt"]) &&
+        request.resource.data.keys().hasAll(["uid", "loginId", "platform", "loginAt", "clientLoginAt"]) &&
+        request.resource.data.platform is string &&
+        request.resource.data.loginAt is timestamp &&
+        request.resource.data.clientLoginAt is string;
+      allow read, update, delete: if isAdmin();
+    }
+
     // LOGIN HISTORY
     // Users may create a record only for their own authenticated UID.
     // Only the Admin may inspect, modify, or remove login history.
     match /loginHistory/{docId} {
-      allow create: if isSignedIn() &&
+      allow create: if isRegularUser() &&
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.keys().hasOnly([
           "uid", "loginId", "ipAddress", "deviceId", "browserDeviceId",
@@ -981,7 +1004,7 @@ match /users/{userId} {
     match /publicTopUsers/{userDocId} {
       allow read: if isSignedIn();
       allow create, update: if isAdmin() || (
-        isSignedIn() &&
+        isRegularUser() &&
         exists(userPath(userDocId)) &&
         get(userPath(userDocId)).data.get("uid", userDocId) == request.auth.uid &&
         request.resource.data.keys().hasOnly([

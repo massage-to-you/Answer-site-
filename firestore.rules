@@ -707,6 +707,13 @@ service cloud.firestore {
       );
     }
 
+    // PUBLIC TOP USERS: safe leaderboard fields only.
+    // Signed-in users can read; only Admin can publish ranking data.
+    match /publicTopUsers/{userId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
     // USER PROFILES
 match /users/{userId} {
   allow read: if isAdmin() ||

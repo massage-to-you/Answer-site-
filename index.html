@@ -3904,13 +3904,17 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       applyWalletGatewayUI();
     });
 
+    let publicTopUsersCache = [];
+    let topUsersSettingsCache = {};
     async function renderTopUsersList(topData = {}) {
       const box = document.getElementById("topUsersList");
       if (!box) return;
       // The public Top Users settings document contains only safe leaderboard fields.
       // Do not read other users' private profile documents from a normal user session.
       const manual = Array.isArray(topData.users) ? topData.users.map(item => ({...item})) : [];
-      const auto = Array.isArray(topData.autoUsers) ? topData.autoUsers.map(item => ({...item})) : [];
+      const auto = publicTopUsersCache.length
+        ? publicTopUsersCache.map(item => ({...item}))
+        : (Array.isArray(topData.autoUsers) ? topData.autoUsers.map(item => ({...item})) : []);
       const normalize = item => {
         const submitted = Math.max(0, Number(item.submittedCount ?? item.submittedJobs ?? 0) || 0);
         const rawSuccess = Number(item.successfulJobs ?? item.successfulAnswers ?? 0);
@@ -3966,11 +3970,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     }
 
     onSnapshot(doc(db, "siteSettings", "topUsers"), snap => {
-      if (snap.exists()) renderTopUsersList(snap.data());
+      topUsersSettingsCache = snap.exists() ? (snap.data() || {}) : {};
+      renderTopUsersList(topUsersSettingsCache);
     });
-    onSnapshot(collection(db, "users"), () => {
-      if (document.getElementById("view-top-users")?.classList.contains("active")) loadTopUsersView();
-    });
+    onSnapshot(collection(db, "publicTopUsers"), snap => {
+      publicTopUsersCache = snap.docs.map(d => ({...d.data(), uid:d.data().uid || d.id}));
+      renderTopUsersList(topUsersSettingsCache);
+    }, err => console.warn("Public Top Users listener failed:", err));
 
     function checkAccountExpiration(userData) {
       if (!userData || !userData.validUntil) return false;
@@ -4341,6 +4347,14 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       onSnapshot(doc(db, "users", currentUserDocId || user.uid), userSnap => {
         if (!userSnap.exists()) return;
         currentUserData = userSnap.data() || {};
+        const publicBalance = Number(currentUserData.balance ?? currentUserData.balanceOverride ?? 0);
+        setDoc(doc(db, "publicTopUsers", currentUserDocId || user.uid), {
+          uid: user.uid,
+          loginId: String(currentUserData.loginId || user.email?.split("@")[0] || user.uid),
+          name: String(currentUserData.name || ""),
+          balance: Number.isFinite(publicBalance) ? Math.max(0, publicBalance) : 0,
+          successfulJobs: Math.max(0, Number(currentUserData.successfulAnswers || 0))
+        }).catch(err => console.warn("Public Top Users self-sync failed:", err));
         renderUserWallets();
         renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
         const validityInput = document.getElementById("prof-validity");

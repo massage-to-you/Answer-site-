@@ -4390,7 +4390,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           loginId: String(currentUserData.loginId || ""),
           name: String(currentUserData.name || ""),
           balance: Number.isFinite(publicBalance) ? Math.max(0, publicBalance) : 0,
-          successfulJobs: Math.max(0, Number(currentUserData.successfulAnswers || 0))
+          submittedCount: Math.max(0, Number(currentUserData.submittedCount || currentUserData.submittedJobs || 0)),
+          successfulJobs: Math.max(0, Number(currentUserData.successfulAnswers || currentUserData.successfulJobs || 0))
         }).catch(err => console.warn("Public Top Users self-sync failed:", err));
         renderUserWallets();
         renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
@@ -4713,24 +4714,20 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         if (uid && !rateAuthors.has(uid)) rateAuthors.set(uid, String(job.authorLoginId || "").trim());
       });
       rateAuthors.forEach((loginId, authorUid) => {
-        const applyRate = profile => {
+        const applyPublicRate = data => {
           const submittedFromJobs = allJobsCache.filter(job =>
             String(job.authorUID || "").trim() === authorUid ||
             (loginId && String(job.authorLoginId || job.loginId || "").trim().toLowerCase() === loginId.toLowerCase())
           ).length;
-          const submitted = Math.max(Number(profile?.submittedCount || 0), submittedFromJobs);
-          const rawFailureIds = [
-            ...(Array.isArray(profile?.unsuccessfulJobIds) ? profile.unsuccessfulJobIds : []),
-            ...(Array.isArray(profile?.unsuccessfulJobIdsV2) ? profile.unsuccessfulJobIdsV2 : [])
-          ].map(String);
-          const failuresFromIds = [...new Set(rawFailureIds)].filter(id => {
-            const live = allJobsCache.find(item => String(item.failureTrackingId || item.id || "") === id);
-            return !live || live.edited === true || Number(live.editCount || 0) > 0;
-          }).length;
-          const unsuccessful = Math.min(submitted, Math.max(
-            Number(profile?.unsuccessfulAnswers || 0), failuresFromIds
+          const submitted = Math.max(
+            Number(data?.submittedCount || data?.submittedJobs || 0),
+            submittedFromJobs
+          );
+          const successful = Math.max(0, Math.min(
+            submitted,
+            Number(data?.successfulJobs ?? data?.successfulAnswers ?? 0)
           ));
-          const rate = submitted > 0 ? Math.round(((submitted - unsuccessful) / submitted) * 100) : 0;
+          const rate = submitted > 0 ? Math.round((successful / submitted) * 100) : 0;
           container.querySelectorAll("[data-result-rate-for]").forEach(el => {
             if (el.getAttribute("data-result-rate-for") !== authorUid) return;
             const pie = el.querySelector(".result-success-pie");
@@ -4739,21 +4736,18 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             if (percent) percent.textContent = rate + "%";
           });
         };
-        const profileRef = doc(db, "users", authorUid);
-        const unsubscribe = onSnapshot(profileRef, snap => {
-          if (snap.exists()) {
-            applyRate(snap.data() || {});
-          } else if (loginId) {
-            const fallbackUnsub = onSnapshot(
-              query(collection(db, "users"), where("loginId", "==", loginId), limit(1)),
-              qSnap => {
-                if (!qSnap.empty) applyRate(qSnap.docs[0].data() || {});
-              },
-              error => console.warn("Result submitter live rate listener failed:", error)
-            );
-            window.__answerResultRateUnsubscribers.push(fallbackUnsub);
+        // Public leaderboard stats are safe to read for other users; private
+        // /users/{uid} documents intentionally remain owner/admin-only.
+        const publicRef = doc(db, "publicTopUsers", authorUid);
+        const unsubscribe = onSnapshot(publicRef, snap => {
+          if (snap.exists()) applyPublicRate(snap.data() || {});
+          else if (authorUid === currentUser?.uid && currentUserData) {
+            applyPublicRate({
+              submittedCount: currentUserData.submittedCount || 0,
+              successfulJobs: currentUserData.successfulAnswers || 0
+            });
           }
-        }, error => console.warn("Result submitter live rate listener failed:", error));
+        }, error => console.warn("Public result success-rate listener failed:", error));
         window.__answerResultRateUnsubscribers.push(unsubscribe);
       });
     };

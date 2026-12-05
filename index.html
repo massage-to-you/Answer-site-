@@ -3905,6 +3905,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     });
 
     let publicTopUsersCache = [];
+    let publicTopUsersLoaded = false;
     let topUsersSettingsCache = {};
     async function renderTopUsersList(topData = {}) {
       const box = document.getElementById("topUsersList");
@@ -3912,7 +3913,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       // The public Top Users settings document contains only safe leaderboard fields.
       // Do not read other users' private profile documents from a normal user session.
       const manual = Array.isArray(topData.users) ? topData.users.map(item => ({...item})) : [];
-      const auto = publicTopUsersCache.length
+      const auto = publicTopUsersLoaded
         ? publicTopUsersCache.map(item => ({...item}))
         : (Array.isArray(topData.autoUsers) ? topData.autoUsers.map(item => ({...item})) : []);
       const normalize = item => {
@@ -3975,6 +3976,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     });
     onSnapshot(collection(db, "publicTopUsers"), snap => {
       publicTopUsersCache = snap.docs.map(d => ({...d.data(), uid:d.data().uid || d.id}));
+      publicTopUsersLoaded = true;
       renderTopUsersList(topUsersSettingsCache);
     }, err => console.warn("Public Top Users listener failed:", err));
 
@@ -4350,7 +4352,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         const publicBalance = Number(currentUserData.balance ?? currentUserData.balanceOverride ?? 0);
         setDoc(doc(db, "publicTopUsers", currentUserDocId || user.uid), {
           uid: user.uid,
-          loginId: String(currentUserData.loginId || user.email?.split("@")[0] || user.uid),
+          loginId: String(currentUserData.loginId || ""),
           name: String(currentUserData.name || ""),
           balance: Number.isFinite(publicBalance) ? Math.max(0, publicBalance) : 0,
           successfulJobs: Math.max(0, Number(currentUserData.successfulAnswers || 0))

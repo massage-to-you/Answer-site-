@@ -711,7 +711,37 @@ service cloud.firestore {
     // Signed-in users can read; only Admin can publish ranking data.
     match /publicTopUsers/{userId} {
       allow read: if isSignedIn();
-      allow create, update, delete: if isAdmin();
+      // Users can publish only their own limited public leaderboard fields.
+      allow create: if isAdmin() || (
+        isSignedIn() &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.keys().hasOnly([
+          "uid", "loginId", "name", "balance", "successfulJobs"
+        ]) &&
+        request.resource.data.keys().hasAll([
+          "uid", "loginId", "name", "balance", "successfulJobs"
+        ]) &&
+        request.resource.data.loginId is string &&
+        request.resource.data.name is string &&
+        request.resource.data.balance is number &&
+        request.resource.data.successfulJobs is number
+      );
+      allow update: if isAdmin() || (
+        isSignedIn() &&
+        resource.data.uid == request.auth.uid &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.keys().hasOnly([
+          "uid", "loginId", "name", "balance", "successfulJobs"
+        ]) &&
+        request.resource.data.keys().hasAll([
+          "uid", "loginId", "name", "balance", "successfulJobs"
+        ]) &&
+        request.resource.data.loginId is string &&
+        request.resource.data.name is string &&
+        request.resource.data.balance is number &&
+        request.resource.data.successfulJobs is number
+      );
+      allow delete: if isAdmin();
     }
 
     // USER PROFILES

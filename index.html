@@ -2985,6 +2985,15 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     }
 
     function applyMenuAndWalletVisibility() {
+      if (isDemoMode) {
+        const walletStrip = document.getElementById("walletStrip");
+        const balanceBox = document.getElementById("homeBalanceBox");
+        const depositBox = document.getElementById("homeDepositBox");
+        if (walletStrip) walletStrip.style.display = "grid";
+        if (balanceBox) balanceBox.style.display = "block";
+        if (depositBox) depositBox.style.display = "block";
+        return;
+      }
       const vis = siteSettingsCache.menuVisibility || {};
       const globalDwVisible = (typeof vis.depositWithdraw === "boolean")
         ? vis.depositWithdraw
@@ -4371,6 +4380,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         setDisplay("headerNotifBellBtn", "none");
         setDisplay("adminHeaderLinkBtn", "none");
         setDisplay("demoModeInstructions", "block");
+        setDisplay("sec-search", "flex");
+        setDisplay("sec-results", "block");
         setDisplay("demoTopUsersShortcut", "block");
         setDisplay("sec-post-shortcut", "none");
         setDisplay("sec-windows", "none");

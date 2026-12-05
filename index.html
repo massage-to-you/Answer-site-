@@ -3916,19 +3916,22 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       // Start with the complete Admin-published safe snapshot, then overlay
       // each user's live self-synced public profile. This preserves users who
       // have not logged in since public syncing was enabled.
-      const autoByUid = new Map();
+      // Login ID is the stable public identity. Firebase UID and the
+      // profile's uid field can differ, so keying by uid creates duplicates.
+      const autoByLoginId = new Map();
+      const publicKey = item => String(item.loginId || item.uid || "").trim().toLowerCase();
       (Array.isArray(topData.autoUsers) ? topData.autoUsers : []).forEach(item => {
-        const key = String(item.uid || item.loginId || "");
-        if (key) autoByUid.set(key, {...item});
+        const key = publicKey(item);
+        if (key) autoByLoginId.set(key, {...item});
       });
       if (publicTopUsersLoaded) {
         publicTopUsersCache.forEach(item => {
-          const key = String(item.uid || item.loginId || "");
+          const key = publicKey(item);
           if (!key) return;
-          autoByUid.set(key, {...(autoByUid.get(key) || {}), ...item});
+          autoByLoginId.set(key, {...(autoByLoginId.get(key) || {}), ...item});
         });
       }
-      const auto = Array.from(autoByUid.values());
+      const auto = Array.from(autoByLoginId.values());
       const normalize = item => {
         const submitted = Math.max(0, Number(item.submittedCount ?? item.submittedJobs ?? 0) || 0);
         const rawSuccess = Number(item.successfulJobs ?? item.successfulAnswers ?? 0);

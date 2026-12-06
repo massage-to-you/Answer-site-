@@ -1529,10 +1529,24 @@ async function permanentlyDeleteUser(id){
   if(!response.ok || !result || result.success!==true){
    throw new Error(result?.error||("Delete service returned HTTP "+response.status));
   }
-  await logAction("Permanently deleted user",label+" ("+id+"); removed records: "+Number(result.removedRecords||0));
+  // Clear stale public leaderboard records for the deleted account.
+  // This prevents an old User021 entry from surviving when the same Login ID is recreated with a new Firebase UID.
+  const publicTopSnap=await getDocs(collection(db,"publicTopUsers"));
+  const stalePublicDocs=publicTopSnap.docs.filter(d=>{
+   const data=d.data()||{};
+   return d.id===id ||
+    String(data.uid||"")===String(user.uid||id) ||
+    String(data.loginId||"").toLowerCase()===String(label||"").toLowerCase();
+  });
+  for(let i=0;i<stalePublicDocs.length;i+=400){
+   const batch=writeBatch(db);
+   stalePublicDocs.slice(i,i+400).forEach(d=>batch.delete(d.ref));
+   await batch.commit();
+  }
+  await logAction("Permanently deleted user",label+" ("+id+"); removed records: "+Number(result.removedRecords||0)+"; public leaderboard entries: "+stalePublicDocs.length);
   if(selectedUserId===id){selectedUserId=null;closeModal("profileModal");}
   await loadUsers();
-  toast("User "+label+" permanently deleted. Records removed: "+Number(result.removedRecords||0));
+  toast("User "+label+" permanently deleted. Records removed: "+Number(result.removedRecords||0)+". Top User entries cleared: "+stalePublicDocs.length);
  }catch(e){
   console.error("Permanent user deletion failed:",e);
   const message=e?.message||String(e);

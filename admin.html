@@ -1363,7 +1363,7 @@ async function setUsersBalanceZero(targetUsers,actionLabel){
  if(!await websiteConfirm("Set withdrawable balance to 0 for "+unique.length+" user(s)? Deposit Balance will not change.","Confirm Balance Reset"))return;
  try{
   await Promise.all(unique.map(u=>updateDoc(doc(db,"users",u.id),{balance:0,balanceOverride:0,balanceResetAt:new Date().toISOString(),balanceResetBy:ADMIN_UID,updatedAt:new Date().toISOString()})));
-  await persistAutoTopUsers();
+  await persistAutoTopUsers().catch(()=>{});
   await logAction("Reset user balance to zero",actionLabel+" | "+unique.length+" user(s)");
   await loadUsers();
   toast("Balance set to 0 for "+unique.length+" user(s).");
@@ -1505,7 +1505,7 @@ $("saveProfileBtn").addEventListener("click",async()=>{
    successRate:rate,
    updatedAt:new Date().toISOString()
   });
-  await persistAutoTopUsers();
+  await persistAutoTopUsers().catch(()=>{});
   await logAction("Updated user profile, job counts & wallet",`${loginOf(currentUser)} | Submitted: ${submitted} | Successful: ${success} | Unsuccessful: ${fail} | Deposit: ${depositVal.toFixed(2)} | Balance: ${syncedBal.toFixed(2)}`);
   await loadUsers();
   openProfile(selectedUserId);
@@ -1791,7 +1791,7 @@ $("dwBody").addEventListener("click",async e=>{
    tx.update(requestRef,{status:nextStatus,reviewedAt:now,reviewedBy:ADMIN_UID});
   });
 
-  if(rType==="withdraw" && nextStatus==="rejected") await persistAutoTopUsers();
+  if(rType==="withdraw" && nextStatus==="rejected") await persistAutoTopUsers().catch(()=>{});
 
   if(reqItem.uid){
    const typeLabel=rType==="withdraw"?"Withdraw":"Deposit";

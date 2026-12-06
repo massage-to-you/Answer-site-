@@ -2124,8 +2124,39 @@ $("adminNotificationsList").addEventListener("click",async e=>{
 $("refreshNotificationsBtn")?.addEventListener("click",renderAdminNotifications);
 
 let topUsersUnsubs=[];
-function autoTopPayload(){return users.map(u=>{const submitted=Math.max(0,Number(u.submittedCount??u.submittedJobs??0)||0);const success=Math.max(0,Math.min(submitted,Number(u.successfulAnswers??u.successfulJobs??0)||0));const bal=Number(u.balance??u.balanceOverride??0);return {uid:u.id,loginId:loginOf(u),name:u.name||"",submittedCount:submitted,submittedJobs:submitted,successfulJobs:success,balance:Number.isFinite(bal)?Math.max(0,bal):0};}).sort((a,b)=>(b.balance-a.balance)||(b.successfulJobs-a.successfulJobs));}
-async function persistAutoTopUsers(){try{await setDoc(doc(db,"siteSettings","topUsers"),{autoUsers:autoTopPayload(),autoUpdatedAt:new Date().toISOString()},{merge:true});}catch(e){console.warn("Auto Top Users sync failed",e);}}
+function autoTopPayload(){
+ const ranked=users.map(u=>{
+  const submitted=Math.max(0,Number(u.submittedCount??u.submittedJobs??0)||0);
+  const success=Math.max(0,Math.min(submitted,Number(u.successfulAnswers??u.successfulJobs??0)||0));
+  const balance=calcBalanceOf(u);
+  return {
+   uid:String(u.id),
+   loginId:String(loginOf(u)||u.id),
+   name:String(u.name||""),
+   submittedCount:submitted,
+   submittedJobs:submitted,
+   successfulJobs:success,
+   balance:Number.isFinite(balance)?Math.max(0,balance):0
+  };
+ });
+ ranked.sort((a,b)=>(b.balance-a.balance)||(b.successfulJobs-a.successfulJobs)||(b.submittedCount-a.submittedCount)||a.loginId.localeCompare(b.loginId));
+ return ranked.map((item,index)=>({...item,rank:index+1}));
+}
+async function persistAutoTopUsers(){
+ try{
+  const autoUsers=autoTopPayload();
+  await setDoc(doc(db,"siteSettings","topUsers"),{
+   autoUsers,
+   autoTopFive:autoUsers.slice(0,5),
+   autoUserCount:autoUsers.length,
+   autoUpdatedAt:new Date().toISOString()
+  },{merge:true});
+ }catch(e){
+  console.warn("Automatic Top Users live sync failed:",e);
+  const status=$("autoTopUsersEmpty");
+  if(status)status.textContent="Top Users sync failed: "+(e.code||e.message);
+ }
+}
 async function syncPublicTopUser(u){
  try{
   const balance=Number(u.balance??u.balanceOverride??0);

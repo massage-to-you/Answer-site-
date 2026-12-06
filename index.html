@@ -4609,7 +4609,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       }
 
       if (viewName === "my-answer") renderMyAnswers();
-      if (viewName === "top-users") loadTopUsersView();
+      // Top Users is maintained by the single onSnapshot listener started after auth.
+      // Do not call the removed one-shot loader (it caused a ReferenceError and
+      // interrupted menu closing). Render the latest cached snapshot immediately;
+      // subsequent Firestore snapshots update this view automatically.
+      if (viewName === "top-users") renderTopUsersList(topUsersSettingsCache);
       if (viewName === "notifications") markAllVisibleNotificationsSeen();
       if (viewName === "renew") loadMyRenewHistory();
       if (viewName === "support-ticket") loadMySupportTickets();

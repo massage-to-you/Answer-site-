@@ -1277,6 +1277,10 @@ async function loadUsers(){
   renderUsers();
   renderDashUsers();
   renderWorkHistory();
+  // Publish the latest admin-loaded user balances to the automatic Top Five.
+  // This makes profile saves and other admin refresh actions sync immediately,
+  // without depending solely on a background snapshot callback.
+  await persistAutoTopUsers();
  }catch(e){
   users=[];
   $("usersEmpty").textContent="Could not load users: "+(e.code||e.message);

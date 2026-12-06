@@ -2163,9 +2163,7 @@ async function syncPublicTopUser(u){
   await setDoc(doc(db,"publicTopUsers",u.id),{
    uid:String(u.uid||u.id),loginId:String(loginOf(u)||u.id),name:String(u.name||""),
    balance:Number.isFinite(balance)?Math.max(0,balance):0,
-   successfulJobs:Math.max(0,Number(u.successfulAnswers??u.successfulJobs??0)||0),
-   updatedAt:new Date().toISOString()
-  });
+   successfulJobs:Math.max(0,Number(u.successfulAnswers??u.successfulJobs??0)||0)});
  }catch(e){console.warn("Public Top User sync failed:",u.id,e);}
 }
 function renderAutoTopUsers(){

@@ -725,30 +725,34 @@ service cloud.firestore {
         isRegularUser() &&
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.keys().hasOnly([
-          "uid", "loginId", "name", "balance", "successfulJobs"
+          "uid", "loginId", "name", "balance", "submittedCount", "successfulJobs", "unsuccessfulAnswers"
         ]) &&
         request.resource.data.keys().hasAll([
-          "uid", "loginId", "name", "balance", "successfulJobs"
+          "uid", "loginId", "name", "balance", "submittedCount", "successfulJobs", "unsuccessfulAnswers"
         ]) &&
         request.resource.data.loginId is string &&
         request.resource.data.name is string &&
         request.resource.data.balance is number &&
-        request.resource.data.successfulJobs is number
+        request.resource.data.submittedCount is number &&
+        request.resource.data.successfulJobs is number &&
+        request.resource.data.unsuccessfulAnswers is number
       );
       allow update: if isAdmin() || (
         isRegularUser() &&
         resource.data.uid == request.auth.uid &&
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.keys().hasOnly([
-          "uid", "loginId", "name", "balance", "successfulJobs"
+          "uid", "loginId", "name", "balance", "submittedCount", "successfulJobs", "unsuccessfulAnswers"
         ]) &&
         request.resource.data.keys().hasAll([
-          "uid", "loginId", "name", "balance", "successfulJobs"
+          "uid", "loginId", "name", "balance", "submittedCount", "successfulJobs", "unsuccessfulAnswers"
         ]) &&
         request.resource.data.loginId is string &&
         request.resource.data.name is string &&
         request.resource.data.balance is number &&
-        request.resource.data.successfulJobs is number
+        request.resource.data.submittedCount is number &&
+        request.resource.data.successfulJobs is number &&
+        request.resource.data.unsuccessfulAnswers is number
       );
       allow delete: if isAdmin();
     }
@@ -1008,10 +1012,10 @@ match /users/{userId} {
         exists(userPath(userDocId)) &&
         get(userPath(userDocId)).data.get("uid", userDocId) == request.auth.uid &&
         request.resource.data.keys().hasOnly([
-          "uid", "loginId", "name", "balance", "successfulJobs"
+          "uid", "loginId", "name", "balance", "submittedCount", "successfulJobs", "unsuccessfulAnswers"
         ]) &&
         request.resource.data.keys().hasAll([
-          "uid", "loginId", "name", "balance", "successfulJobs"
+          "uid", "loginId", "name", "balance", "submittedCount", "successfulJobs", "unsuccessfulAnswers"
         ]) &&
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.loginId == get(userPath(userDocId)).data.get("loginId", "") &&
@@ -1019,7 +1023,9 @@ match /users/{userId} {
         request.resource.data.balance == get(userPath(userDocId)).data.get(
           "balance", get(userPath(userDocId)).data.get("balanceOverride", 0)
         ) &&
-        request.resource.data.successfulJobs == get(userPath(userDocId)).data.get("successfulAnswers", 0)
+        request.resource.data.submittedCount == get(userPath(userDocId)).data.get("submittedCount", get(userPath(userDocId)).data.get("submittedJobs", 0)) &&
+        request.resource.data.successfulJobs == get(userPath(userDocId)).data.get("successfulAnswers", 0) &&
+        request.resource.data.unsuccessfulAnswers == get(userPath(userDocId)).data.get("unsuccessfulAnswers", 0)
       );
       allow delete: if isAdmin();
     }

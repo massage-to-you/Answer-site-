@@ -3964,11 +3964,21 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       // The public Top Users settings document contains only safe leaderboard fields.
       // Do not read other users' private profile documents from a normal user session.
       const manual = Array.isArray(topData.users) ? topData.users.map(item => ({...item})) : [];
-      // Automatic Top 5 is calculated ONLY from the live publicTopUsers
-      // collection. Never merge the older autoUsers snapshot into live ranking.
-      // Every profile's safe public balance document is updated from its own
-      // Firestore profile listener (and seeded by the Admin live user listener).
+      // Automatic Top 5 is calculated ONLY from the live publicTopUsers collection.
+      // Keep Firestore document ID separate from Firebase Auth UID.
       const auto = publicTopUsersLoaded ? publicTopUsersCache.map(item => ({...item})) : [];
+      // Admin's selected profile is authoritative when the same Login ID has
+      // an old public leaderboard record from a deleted/recreated account.
+      const selectedByLogin = new Map();
+      manual.forEach(item => {
+        const key = String(item.loginId || "").trim().toLowerCase();
+        if (key && item.uid && !selectedByLogin.has(key)) selectedByLogin.set(key, String(item.uid));
+      });
+      const canonicalAuto = auto.filter(item => {
+        const key = String(item.loginId || "").trim().toLowerCase();
+        const selectedProfileId = key ? selectedByLogin.get(key) : "";
+        return !selectedProfileId || String(item.docId || "") === selectedProfileId;
+      });
       const normalize = item => {
         const submitted = Math.max(0, Number(item.submittedCount ?? item.submittedJobs ?? 0) || 0);
         const rawSuccess = Number(item.successfulJobs ?? item.successfulAnswers ?? 0);
@@ -3980,7 +3990,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         return item;
       };
       const liveManual = manual.map(normalize).filter(item => item.profileFound);
-      const liveAuto = auto.map(normalize).filter(item => item.profileFound)
+      const liveAuto = canonicalAuto.map(normalize).filter(item => item.profileFound)
         .sort((a,b) => (Number(b.balance||0)-Number(a.balance||0)) || (Number(b.successfulJobs||0)-Number(a.successfulJobs||0)) || String(a.loginId||a.uid||"").localeCompare(String(b.loginId||b.uid||"")));
       const renderGroup = (title, icon, items) => {
         if (!items.length) return "";
@@ -4041,7 +4051,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         if (box) box.innerHTML = `<div class="top-users-empty">Could not load Top Users settings: ${escapeHtml(err.message || err)}</div>`;
       });
       publicTopUsersUnsub = onSnapshot(collection(db, "publicTopUsers"), snap => {
-        publicTopUsersCache = snap.docs.map(d => ({...d.data(), uid:d.data().uid || d.id}));
+        publicTopUsersCache = snap.docs.map(d => ({...d.data(), docId:d.id, uid:d.data().uid || d.id}));
         publicTopUsersLoaded = true;
         renderTopUsersList(topUsersSettingsCache);
       }, err => {

@@ -2204,16 +2204,31 @@ async function cleanupOrphanPublicTopUsers(currentUsers){
  if(orphanTopUserCleanupRunning)return;
  orphanTopUserCleanupRunning=true;
  try{
+  // Canonical public leaderboard document ID is the current Firestore user-profile document ID.
+  // Also reconcile by Login ID so an old Firebase Auth UID/document cannot survive
+  // when an account is deleted and recreated with the same Login ID.
   const activeIds=new Set(currentUsers.map(u=>String(u.id)));
+  const canonicalByLogin=new Map();
+  currentUsers.forEach(u=>{
+   const key=String(loginOf(u)||"").trim().toLowerCase();
+   if(key&&!canonicalByLogin.has(key))canonicalByLogin.set(key,String(u.id));
+  });
   const publicSnap=await getDocs(collection(db,"publicTopUsers"));
-  const orphanDocs=publicSnap.docs.filter(d=>!activeIds.has(String(d.id)));
-  for(let i=0;i<orphanDocs.length;i+=400){
+  const staleDocs=publicSnap.docs.filter(d=>{
+   const data=d.data()||{};
+   const docId=String(d.id);
+   if(!activeIds.has(docId))return true;
+   const loginKey=String(data.loginId||"").trim().toLowerCase();
+   const canonicalId=loginKey?canonicalByLogin.get(loginKey):"";
+   return Boolean(canonicalId&&canonicalId!==docId);
+  });
+  for(let i=0;i<staleDocs.length;i+=400){
    const batch=writeBatch(db);
-   orphanDocs.slice(i,i+400).forEach(d=>batch.delete(d.ref));
+   staleDocs.slice(i,i+400).forEach(d=>batch.delete(d.ref));
    await batch.commit();
   }
-  if(orphanDocs.length)console.info("Removed orphan Top User entries:",orphanDocs.map(d=>d.id));
- }catch(e){console.warn("Orphan Top User cleanup failed:",e.code||e.message);}
+  if(staleDocs.length)console.info("Removed stale/duplicate Top User entries:",staleDocs.map(d=>d.id));
+ }catch(e){console.warn("Stale Top User cleanup failed:",e.code||e.message);}
  finally{orphanTopUserCleanupRunning=false;}
 }
 async function startTopUsersRealtime(){

@@ -3955,30 +3955,17 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       applyWalletGatewayUI();
     });
 
-    let publicTopUsersCache = [];
-    let publicTopUsersLoaded = false;
     let topUsersSettingsCache = {};
     async function renderTopUsersList(topData = {}) {
       const box = document.getElementById("topUsersList");
       if (!box) return;
-      // The public Top Users settings document contains only safe leaderboard fields.
-      // Do not read other users' private profile documents from a normal user session.
+      // Firebase siteSettings/topUsers is the single source of truth.
+      // Use the exact ranking saved by the Admin panel without rebuilding it
+      // from publicTopUsers or re-sorting it on the homepage.
       const manual = Array.isArray(topData.users) ? topData.users.map(item => ({...item})) : [];
-      // Automatic Top 5 is calculated ONLY from the live publicTopUsers collection.
-      // Keep Firestore document ID separate from Firebase Auth UID.
-      const auto = publicTopUsersLoaded ? publicTopUsersCache.map(item => ({...item})) : [];
-      // Admin's selected profile is authoritative when the same Login ID has
-      // an old public leaderboard record from a deleted/recreated account.
-      const selectedByLogin = new Map();
-      manual.forEach(item => {
-        const key = String(item.loginId || "").trim().toLowerCase();
-        if (key && item.uid && !selectedByLogin.has(key)) selectedByLogin.set(key, String(item.uid));
-      });
-      const canonicalAuto = auto.filter(item => {
-        const key = String(item.loginId || "").trim().toLowerCase();
-        const selectedProfileId = key ? selectedByLogin.get(key) : "";
-        return !selectedProfileId || String(item.docId || "") === selectedProfileId;
-      });
+      const rankedAuto = Array.isArray(topData.autoTopFive) && topData.autoTopFive.length
+        ? topData.autoTopFive
+        : (Array.isArray(topData.autoUsers) ? topData.autoUsers.slice(0, 5) : []);
       const normalize = item => {
         const submitted = Math.max(0, Number(item.submittedCount ?? item.submittedJobs ?? 0) || 0);
         const rawSuccess = Number(item.successfulJobs ?? item.successfulAnswers ?? 0);
@@ -3990,8 +3977,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         return item;
       };
       const liveManual = manual.map(normalize).filter(item => item.profileFound);
-      const liveAuto = canonicalAuto.map(normalize).filter(item => item.profileFound)
-        .sort((a,b) => (Number(b.balance||0)-Number(a.balance||0)) || (Number(b.successfulJobs||0)-Number(a.successfulJobs||0)) || String(a.loginId||a.uid||"").localeCompare(String(b.loginId||b.uid||"")));
+      const liveAuto = rankedAuto.map(normalize).filter(item => item.profileFound);
       const renderGroup = (title, icon, items) => {
         if (!items.length) return "";
         return `
@@ -4034,14 +4020,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     }
 
     let topUsersSettingsUnsub = null;
-    let publicTopUsersUnsub = null;
     function startTopUsersListeners() {
-      // These collections require an authenticated session. Starting listeners
-      // before Firebase restores auth can permanently terminate them with
-      // permission-denied, leaving the leaderboard empty for the whole session.
+      // Read only the saved ranking document from Firebase.
       if (!currentUser) return;
       if (topUsersSettingsUnsub) topUsersSettingsUnsub();
-      if (publicTopUsersUnsub) publicTopUsersUnsub();
       topUsersSettingsUnsub = onSnapshot(doc(db, "siteSettings", "topUsers"), snap => {
         topUsersSettingsCache = snap.exists() ? (snap.data() || {}) : {};
         renderTopUsersList(topUsersSettingsCache);
@@ -4049,15 +4031,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         console.warn("Top Users settings listener failed:", err);
         const box = document.getElementById("topUsersList");
         if (box) box.innerHTML = `<div class="top-users-empty">Could not load Top Users settings: ${escapeHtml(err.message || err)}</div>`;
-      });
-      publicTopUsersUnsub = onSnapshot(collection(db, "publicTopUsers"), snap => {
-        publicTopUsersCache = snap.docs.map(d => ({...d.data(), docId:d.id, uid:d.data().uid || d.id}));
-        publicTopUsersLoaded = true;
-        renderTopUsersList(topUsersSettingsCache);
-      }, err => {
-        console.warn("Public Top Users listener failed:", err);
-        const box = document.getElementById("topUsersList");
-        if (box) box.innerHTML = `<div class="top-users-empty">Could not load live Top Users: ${escapeHtml(err.message || err)}</div>`;
       });
     }
 

@@ -3956,82 +3956,79 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     });
 
     let topUsersSettingsCache = {};
-    async function renderTopUsersList(topData = {}) {
+    let topUsersRenderVersion = 0;
+    function renderTopUsersList(topData = {}) {
       const box = document.getElementById("topUsersList");
       if (!box) return;
-      // Firebase siteSettings/topUsers is the single source of truth.
-      // Use the exact ranking saved by the Admin panel without rebuilding it
-      // from publicTopUsers or re-sorting it on the homepage.
-      const manual = Array.isArray(topData.users) ? topData.users.map(item => ({...item})) : [];
-      const rankedAuto = Array.isArray(topData.autoTopFive) && topData.autoTopFive.length
-        ? topData.autoTopFive
-        : (Array.isArray(topData.autoUsers) ? topData.autoUsers.slice(0, 5) : []);
+
+      // autoTopFive is the sole source for the Automatic Top 5 section.
+      // Never fall back to autoUsers: an empty/missing autoTopFive means empty.
+      const rankedAuto = Array.isArray(topData.autoTopFive) ? topData.autoTopFive : [];
+      const manual = Array.isArray(topData.users) ? topData.users : [];
+
       const normalize = item => {
         const submitted = Math.max(0, Number(item.submittedCount ?? item.submittedJobs ?? 0) || 0);
         const rawSuccess = Number(item.successfulJobs ?? item.successfulAnswers ?? 0);
-        item.submittedCount = submitted;
-        item.successfulJobs = Math.max(0, Math.min(submitted, Number.isFinite(rawSuccess) ? rawSuccess : 0));
         const rawBalance = Number(item.balance ?? 0);
-        item.balance = Number.isFinite(rawBalance) ? Math.max(0, rawBalance) : 0;
-        item.profileFound = Boolean(item.uid || item.loginId);
-        return item;
+        return {
+          ...item,
+          submittedCount: submitted,
+          successfulJobs: Math.max(0, Math.min(submitted, Number.isFinite(rawSuccess) ? rawSuccess : 0)),
+          balance: Number.isFinite(rawBalance) ? Math.max(0, rawBalance) : 0
+        };
       };
-      const liveManual = manual.map(normalize).filter(item => item.profileFound);
-      const liveAuto = rankedAuto.map(normalize).filter(item => item.profileFound);
       const renderGroup = (title, icon, items) => {
         if (!items.length) return "";
         return `
           <div class="top-users-group">
             <div class="top-users-group-title"><i class="fa-solid ${icon}"></i> ${escapeHtml(title)}</div>
-            ${items.map((u, idx) => {
+            ${items.map((raw, idx) => {
+              const u = normalize(raw);
               const rank = Number(u.rank || (idx + 1));
               const label = u.loginId || u.uid || "User";
-              const count = u.submittedCount ?? 0;
-              const balance = Number(u.balance || 0).toFixed(2);
+              const balance = u.balance.toFixed(2);
               const medal = rank <= 3 ? "👑" : String(rank);
               return `
                 <div class="top-user-row">
                   <div class="top-user-number rank-${rank <= 3 ? rank : "other"}">${medal}</div>
-                  <div class="top-user-identity">
-                    <strong>${escapeHtml(label)}</strong>
-                  </div>
-                  <div class="top-user-balance">
-                    <strong>৳${escapeHtml(balance)}</strong>
-                    <small>Balance</small>
-                  </div>
-                </div>
-              `;
+                  <div class="top-user-identity"><strong>${escapeHtml(label)}</strong></div>
+                  <div class="top-user-balance"><strong>৳${escapeHtml(balance)}</strong><small>Balance</small></div>
+                </div>`;
             }).join("")}
-          </div>
-        `;
+          </div>`;
       };
-      const html = (topData.showManualUsers !== false ? renderGroup("Admin Selected Top Users", "fa-gem", liveManual) : "") +
-                   (topData.showAutoUsers !== false ? renderGroup("Automatic Top 5", "fa-chart-line", liveAuto.slice(0, 5)) : "");
+
+      const html =
+        (topData.showManualUsers !== false ? renderGroup("Admin Selected Top Users", "fa-gem", manual) : "") +
+        (topData.showAutoUsers !== false ? renderGroup("Automatic Top 5", "fa-chart-line", rankedAuto.slice(0, 5)) : "");
       box.innerHTML = html || '<div class="top-users-empty">No Top Users available right now.</div>';
-    }
-    async function loadTopUsersView() {
-      try {
-        const snap = await getDoc(doc(db, "siteSettings", "topUsers"));
-        renderTopUsersList(snap.exists() ? snap.data() : {});
-      } catch (e) {
-        const box = document.getElementById("topUsersList");
-        if (box) box.innerHTML = `<div class="top-users-empty">Could not load Top Users: ${escapeHtml(e.message || e)}</div>`;
-      }
     }
 
     let topUsersSettingsUnsub = null;
     function startTopUsersListeners() {
-      // Read only the saved ranking document from Firebase.
       if (!currentUser) return;
       if (topUsersSettingsUnsub) topUsersSettingsUnsub();
-      topUsersSettingsUnsub = onSnapshot(doc(db, "siteSettings", "topUsers"), snap => {
-        topUsersSettingsCache = snap.exists() ? (snap.data() || {}) : {};
-        renderTopUsersList(topUsersSettingsCache);
-      }, err => {
-        console.warn("Top Users settings listener failed:", err);
-        const box = document.getElementById("topUsersList");
-        if (box) box.innerHTML = `<div class="top-users-empty">Could not load Top Users settings: ${escapeHtml(err.message || err)}</div>`;
-      });
+      topUsersSettingsUnsub = onSnapshot(
+        doc(db, "siteSettings", "topUsers"),
+        { includeMetadataChanges: true },
+        snap => {
+          if (!snap.exists()) {
+            topUsersSettingsCache = {};
+            renderTopUsersList(topUsersSettingsCache);
+            return;
+          }
+          // Always render the newest server-confirmed snapshot. Ignore cached
+          // intermediate snapshots so an older local copy cannot flash back.
+          const data = snap.data() || {};
+          topUsersSettingsCache = data;
+          renderTopUsersList(data);
+        },
+        err => {
+          console.error("Top Users live listener error:", err);
+          const box = document.getElementById("topUsersList");
+          if (box) box.innerHTML = `<div class="top-users-empty">Could not load Top Users settings: ${escapeHtml(err.message || err)}</div>`;
+        }
+      );
     }
 
     function checkAccountExpiration(userData) {

@@ -509,6 +509,7 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
      <div class="subhead">Support Contacts</div>
      <div class="notice">One contact per line: Label | URL | Description. Example: Telegram | https://t.me/example | Contact support.</div>
      <div class="field"><label>SUPPORT CONTACTS</label><textarea id="supportContactsText" rows="4" placeholder="Telegram | https://t.me/example | Contact us"></textarea></div>
+     <div class="field"><label>TELEGRAM COMMUNITY INVITE LINK (SEPARATE FROM ADMIN SUPPORT)</label><input id="communityInviteUrl" type="url" placeholder="https://t.me/your_community_group"><div class="small">This link is used only by the login welcome popup. It does not change the Admin Telegram support contact.</div></div>
 
      <div class="field"><label>HOME PAGE NOTICE / TEXT</label><textarea id="homeNotice" placeholder="Write a notice for users..."></textarea></div>
      <div class="divider" style="height:1px;background:var(--line);margin:18px 0"></div>
@@ -2604,6 +2605,7 @@ async function loadSettings(){
   $("showTopUsersHeadline").value=String(d.showTopUsersHeadline!==false);
   $("workupWindowCount").value=String([0,1,2].includes(Number(d.workupWindowCount))?Number(d.workupWindowCount):1);
   $("supportContactsText").value=Array.isArray(d.supportContacts)?d.supportContacts.map(c=>`${c.label||c.name||"Support"} | ${c.url||""} | ${c.description||""}`).join("\n"):"";
+  $("communityInviteUrl").value=d.communityInviteUrl||"";
   $("renewAmount").value=d.renewAmount||"500 BDT";
   $("homeNotice").value=d.homeNotice||"";
   $("userGuideText").value=d.userGuideText||"";
@@ -2655,6 +2657,7 @@ $("saveSettingsBtn").addEventListener("click",async()=>{
   showTopUsersHeadline:$("showTopUsersHeadline").value==="true",
   workupWindowCount:Math.max(0,Math.min(2,Number($("workupWindowCount").value)||0)),
   supportContacts,
+  communityInviteUrl:$("communityInviteUrl").value.trim(),
   renewAmount:$("renewAmount").value.trim(),
   homeNotice:$("homeNotice").value,
   userGuideTitle:$("layout-guide-title").value.trim(),

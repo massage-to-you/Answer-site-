@@ -3247,7 +3247,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           balance: nextBal,
           balanceOverride: nextBal,
           withdrawnTotal: Number((Number(currentUserData.withdrawnTotal || 0) + amount).toFixed(2)),
-          updatedAt: new Date().toISOString()
         });
         currentUserData.balance = nextBal;
         currentUserData.balanceOverride = nextBal;
@@ -4522,7 +4521,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           loginId: String(currentUserData.loginId || ""),
           name: String(currentUserData.name || ""),
           balance: Number.isFinite(publicBalance) ? Math.max(0, publicBalance) : 0,
-          submittedCount: Math.max(0, Number(currentUserData.submittedCount || currentUserData.submittedJobs || 0)),
           successfulJobs: Math.max(0, Number(currentUserData.successfulAnswers || currentUserData.successfulJobs || 0)),
           updatedAt: new Date().toISOString()
         }, {merge:true}).catch(err => console.warn("Public Top Users self-sync failed:", err));

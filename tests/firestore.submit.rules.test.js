@@ -55,6 +55,9 @@ describe("Answer Site atomic answer submission", () => {
     // If this fails, the transaction failure is an auth/settings-read test setup issue.
     await assertSucceeds(getDoc(doc(db, "siteSettings", "home")));
     await assertSucceeds(getDoc(doc(db, "siteSettings", "jobForm")));
+    // Isolate the transaction reads: user profile and absent job must be readable.
+    await assertSucceeds(getDoc(doc(db, "users", authUid)));
+    await assertSucceeds(getDoc(doc(db, "jobs", jobId)));
 
     const userRef = doc(db, "users", authUid);
     const jobRef = doc(db, "jobs", jobId);

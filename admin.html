@@ -2155,20 +2155,35 @@ function autoTopPayload(){
  ranked.sort((a,b)=>(b.balance-a.balance)||(b.successfulJobs-a.successfulJobs)||(b.submittedCount-a.submittedCount)||a.loginId.localeCompare(b.loginId));
  return ranked.map((item,index)=>({...item,rank:index+1}));
 }
+let autoTopPersistQueue=Promise.resolve();
+let autoTopLatestUsers=[];
 async function persistAutoTopUsers(){
- try{
-  const autoUsers=autoTopPayload();
-  await setDoc(doc(db,"siteSettings","topUsers"),{
-   autoUsers,
-   autoTopFive:autoUsers.slice(0,5),
-   autoUserCount:autoUsers.length,
-   autoUpdatedAt:new Date().toISOString()
-  },{merge:true});
- }catch(e){
-  console.warn("Automatic Top Users live sync failed:",e);
-  const status=$("autoTopUsersEmpty");
-  if(status)status.textContent="Top Users sync failed: "+(e.code||e.message);
- }
+ // Serialize writes so an older balance snapshot can never finish after and
+ // overwrite a newer leaderboard snapshot.
+ autoTopLatestUsers=users.map(u=>({...u}));
+ autoTopPersistQueue=autoTopPersistQueue.then(async()=>{
+  try{
+   const source=autoTopLatestUsers.map(u=>({...u}));
+   const ranked=source.map(u=>{
+    const submitted=Math.max(0,Number(u.submittedCount??u.submittedJobs??0)||0);
+    const success=Math.max(0,Math.min(submitted,Number(u.successfulAnswers??u.successfulJobs??0)||0));
+    const balance=calcBalanceOf(u);
+    return {uid:String(u.id),loginId:String(loginOf(u)||u.id),name:String(u.name||""),submittedCount:submitted,submittedJobs:submitted,successfulJobs:success,balance:Number.isFinite(balance)?Math.max(0,balance):0};
+   }).sort((a,b)=>(b.balance-a.balance)||(b.successfulJobs-a.successfulJobs)||(b.submittedCount-a.submittedCount)||a.loginId.localeCompare(b.loginId))
+     .map((item,index)=>({...item,rank:index+1}));
+   await setDoc(doc(db,"siteSettings","topUsers"),{
+    autoUsers:ranked,
+    autoTopFive:ranked.slice(0,5),
+    autoUserCount:ranked.length,
+    autoUpdatedAt:new Date().toISOString()
+   },{merge:true});
+  }catch(e){
+   console.warn("Automatic Top Users live sync failed:",e);
+   const status=$("autoTopUsersEmpty");
+   if(status)status.textContent="Top Users sync failed: "+(e.code||e.message);
+  }
+ });
+ return autoTopPersistQueue;
 }
 async function syncPublicTopUser(u){
  try{

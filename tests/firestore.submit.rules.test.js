@@ -33,7 +33,7 @@ beforeEach(async () => {
         { key: "jobName", visible: true, required: true },
         { key: "jobId", visible: true, required: true },
         { key: "answer", visible: true, required: true },
-        { key: "image", visible: true, required: true }
+        { key: "image", visible: false, required: true }
       ]
     });
   });

@@ -2158,12 +2158,24 @@ async function persistAutoTopUsers(){
 }
 async function syncPublicTopUser(u){
  try{
-  // Use the exact same balance calculation shown in the Admin user profile.
+  // Publish the complete current leaderboard snapshot whenever this profile changes.
+  // Keep wallet math identical to the Admin user profile calculation.
   const balance=calcBalanceOf(u);
+  const submitted=Math.max(0,Number(u.submittedCount??u.submittedJobs??0)||0);
+  const unsuccessful=Math.max(
+   Array.isArray(u.unsuccessfulJobIds)?new Set(u.unsuccessfulJobIds.map(String)).size:0,
+   Number(u.unsuccessfulAnswers||0)
+  );
+  const successful=Math.max(0,Number(u.successfulAnswers??u.successfulJobs??(submitted-unsuccessful))||0);
   await setDoc(doc(db,"publicTopUsers",u.id),{
-   uid:String(u.uid||u.id),loginId:String(loginOf(u)||u.id),name:String(u.name||""),
+   uid:String(u.uid||u.id),
+   loginId:String(loginOf(u)||u.id),
+   name:String(u.name||""),
    balance:Number.isFinite(balance)?Math.max(0,balance):0,
-   successfulJobs:Math.max(0,Number(u.successfulAnswers??u.successfulJobs??0)||0)});
+   submittedCount:submitted,
+   successfulJobs:successful,
+   unsuccessfulAnswers:unsuccessful
+  });
  }catch(e){console.warn("Public Top User sync failed:",u.id,e);}
 }
 function renderAutoTopUsers(){

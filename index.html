@@ -3964,25 +3964,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       // The public Top Users settings document contains only safe leaderboard fields.
       // Do not read other users' private profile documents from a normal user session.
       const manual = Array.isArray(topData.users) ? topData.users.map(item => ({...item})) : [];
-      // Start with the complete Admin-published safe snapshot, then overlay
-      // each user's live self-synced public profile. This preserves users who
-      // have not logged in since public syncing was enabled.
-      // Login ID is the stable public identity. Firebase UID and the
-      // profile's uid field can differ, so keying by uid creates duplicates.
-      const autoByLoginId = new Map();
-      const publicKey = item => String(item.loginId || item.uid || "").trim().toLowerCase();
-      (Array.isArray(topData.autoUsers) ? topData.autoUsers : []).forEach(item => {
-        const key = publicKey(item);
-        if (key) autoByLoginId.set(key, {...item});
-      });
-      if (publicTopUsersLoaded) {
-        publicTopUsersCache.forEach(item => {
-          const key = publicKey(item);
-          if (!key) return;
-          autoByLoginId.set(key, {...(autoByLoginId.get(key) || {}), ...item});
-        });
-      }
-      const auto = Array.from(autoByLoginId.values());
+      // Automatic Top 5 is calculated ONLY from the live publicTopUsers
+      // collection. Never merge the older autoUsers snapshot into live ranking.
+      // Every profile's safe public balance document is updated from its own
+      // Firestore profile listener (and seeded by the Admin live user listener).
+      const auto = publicTopUsersLoaded ? publicTopUsersCache.map(item => ({...item})) : [];
       const normalize = item => {
         const submitted = Math.max(0, Number(item.submittedCount ?? item.submittedJobs ?? 0) || 0);
         const rawSuccess = Number(item.successfulJobs ?? item.successfulAnswers ?? 0);
@@ -3995,7 +3981,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       };
       const liveManual = manual.map(normalize).filter(item => item.profileFound);
       const liveAuto = auto.map(normalize).filter(item => item.profileFound)
-        .sort((a,b) => (Number(b.balance||0)-Number(a.balance||0)) || (Number(b.successfulJobs||0)-Number(a.successfulJobs||0)));
+        .sort((a,b) => (Number(b.balance||0)-Number(a.balance||0)) || (Number(b.successfulJobs||0)-Number(a.successfulJobs||0)) || String(a.loginId||a.uid||"").localeCompare(String(b.loginId||b.uid||"")));
       const renderGroup = (title, icon, items) => {
         if (!items.length) return "";
         return `

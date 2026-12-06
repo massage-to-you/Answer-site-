@@ -1984,6 +1984,21 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     @keyframes answerDeleteFade{from{opacity:0}to{opacity:1}}
     @keyframes answerDeletePop{from{opacity:0;transform:translateY(9px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
     @media(prefers-reduced-motion:reduce){.answer-delete-backdrop,.answer-delete-dialog{animation:none}}
+
+/* Telegram community invitation - matches Answer Site premium portal */
+.community-invite-backdrop{position:fixed;inset:0;z-index:10080;display:none;align-items:center;justify-content:center;padding:22px;background:rgba(2,6,18,.78);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+.community-invite-backdrop.active{display:flex;animation:communityFadeIn .22s ease}
+.community-invite-card{position:relative;width:min(100%,390px);overflow:hidden;border:1px solid rgba(56,189,248,.3);border-radius:22px;background:linear-gradient(155deg,#111d38 0%,#0d1324 58%,#080e1d 100%);box-shadow:0 24px 70px rgba(0,0,0,.55),0 0 32px rgba(37,99,235,.13);padding:27px 22px 20px;text-align:center;color:#f8fafc}
+.community-invite-card:before{content:"";position:absolute;left:12%;right:12%;top:0;height:2px;background:linear-gradient(90deg,transparent,#38bdf8,#2563eb,transparent)}
+.community-invite-icon{width:68px;height:68px;margin:0 auto 17px;border-radius:20px;display:grid;place-items:center;background:linear-gradient(145deg,rgba(37,99,235,.24),rgba(56,189,248,.12));border:1px solid rgba(56,189,248,.32);color:#38bdf8;font-size:29px;box-shadow:0 8px 28px rgba(37,99,235,.18)}
+.community-invite-card h2{font-size:21px;line-height:1.3;font-weight:800;letter-spacing:-.45px;margin:0 0 10px}
+.community-invite-card p{font-size:13px;line-height:1.75;color:#aebbd0;margin:0 auto 21px;max-width:300px}
+.community-join-btn{width:100%;min-height:48px;border:1px solid rgba(125,211,252,.4);border-radius:13px;background:linear-gradient(100deg,#2563eb,#0284c7);color:white;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;box-shadow:0 8px 22px rgba(37,99,235,.24);transition:transform .18s,filter .18s}
+.community-join-btn:active{transform:scale(.98);filter:brightness(1.08)}
+.community-later-btn{width:100%;min-height:43px;margin-top:9px;border:1px solid rgba(148,163,184,.2);border-radius:12px;background:rgba(255,255,255,.035);color:#aebbd0;font-size:13px;font-weight:700}
+.community-later-btn:active{background:rgba(255,255,255,.08)}
+@keyframes communityFadeIn{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.community-invite-backdrop.active{animation:none}}
 </style>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./app-icon.svg" type="image/svg+xml">
@@ -2533,6 +2548,16 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
   </div>
 
   <!-- index.html - Modern Confirm / Alert Modal -->
+
+  <div class="community-invite-backdrop" id="communityInviteBackdrop" role="dialog" aria-modal="true" aria-labelledby="communityInviteTitle">
+    <div class="community-invite-card">
+      <div class="community-invite-icon"><i class="fa-brands fa-telegram"></i></div>
+      <h2 id="communityInviteTitle">Join Our Community</h2>
+      <p>Join with our community to stay update and claim limited bonus</p>
+      <a class="community-join-btn" id="communityInviteJoin" href="#" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-telegram"></i> Join Telegram Group</a>
+      <button type="button" class="community-later-btn" id="communityInviteLater">Later</button>
+    </div>
+  </div>
   <div id="uiDialogBackdrop" class="ui-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="uiDialogTitle">
     <div class="ui-dialog-card">
       <div class="ui-dialog-header">
@@ -4353,6 +4378,31 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       applyMenuAndWalletVisibility();
     });
 
+
+    const COMMUNITY_INVITE_DISMISSED_KEY = "answerSiteCommunityInviteDismissed";
+    function showCommunityInviteIfNeeded() {
+      if (isDemoMode || sessionStorage.getItem(COMMUNITY_INVITE_DISMISSED_KEY) === "1") return;
+      const contacts = Array.isArray(siteSettingsCache.supportContacts) ? siteSettingsCache.supportContacts : [];
+      const telegram = contacts.find(c => c && c.visible !== false && c.url && /telegram/i.test(String(c.label || c.name || "")));
+      const url = String(telegram?.url || "").trim();
+      if (!/^https?:\\/\\/(t\\.me|telegram\\.me)\\//i.test(url)) return;
+      const backdrop = document.getElementById("communityInviteBackdrop");
+      const join = document.getElementById("communityInviteJoin");
+      if (!backdrop || !join) return;
+      join.href = url;
+      backdrop.classList.add("active");
+      document.body.style.overflow = "hidden";
+    }
+    function closeCommunityInvite() {
+      document.getElementById("communityInviteBackdrop")?.classList.remove("active");
+      document.body.style.overflow = "";
+      try { sessionStorage.setItem(COMMUNITY_INVITE_DISMISSED_KEY, "1"); } catch (_) {}
+    }
+    document.getElementById("communityInviteLater")?.addEventListener("click", closeCommunityInvite);
+    document.getElementById("communityInviteBackdrop")?.addEventListener("click", event => {
+      if (event.target?.id === "communityInviteBackdrop") closeCommunityInvite();
+    });
+
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
         hideSmoothReloadSpinner();
@@ -4514,6 +4564,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       }
       hideSmoothReloadSpinner();
       signalNativePageReady();
+      if (!expired) setTimeout(showCommunityInviteIfNeeded, 650);
     });
 
     function toggleHomeInfo(id) {

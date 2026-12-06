@@ -1296,8 +1296,7 @@ async function syncDeleteCountsForAllUsers(){
    const batch=writeBatch(db);
    targets.slice(i,i+400).forEach(u=>batch.update(doc(db,"users",u.id),{
     deleteCount:Math.max(0,Number(u.unsuccessfulAnswers)||0),
-    updatedAt:new Date().toISOString()
-   }));
+    }));
    await batch.commit();
   }
   await logAction("Synchronized delete counts",targets.length+" user profile(s); deleteCount aligned with unsuccessfulAnswers");
@@ -2164,7 +2163,6 @@ async function syncPublicTopUser(u){
   await setDoc(doc(db,"publicTopUsers",u.id),{
    uid:String(u.uid||u.id),loginId:String(loginOf(u)||u.id),name:String(u.name||""),
    balance:Number.isFinite(balance)?Math.max(0,balance):0,
-   submittedCount:Math.max(0,Number(u.submittedCount??u.submittedJobs??0)||0),
    successfulJobs:Math.max(0,Number(u.successfulAnswers??u.successfulJobs??0)||0),
    updatedAt:new Date().toISOString()
   });

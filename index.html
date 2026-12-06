@@ -5181,7 +5181,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const btn = document.getElementById("postAnswerSubmitBtn");
       if (btn) btn.disabled = true;
 
+      let submitDiagnosticStage = "Preparing submission";
+      let submitDiagnosticProfile = null;
       try {
+        submitDiagnosticStage = "Preparing account and job references";
         const cleanDocId = jobIdRaw.replace(/[\\/\\\\?#%]/g, "_");
         const loginId = currentUserData.loginId || currentUser.email?.split("@")[0] || currentUser.uid;
         const uploadedImageUrl = imageUrl || "";
@@ -5222,6 +5225,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
         // The job and its reward are committed together. If either write is
         // rejected, Firestore rolls back both writes.
+        submitDiagnosticStage = "Reading Job ID, user profile and reward settings";
         await runTransaction(db, async (transaction) => {
           const jobSnap = await transaction.get(jobRef);
           const userSnap = await transaction.get(userDocRef);
@@ -5236,6 +5240,29 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
           const freshUser = userSnap.data() || {};
           const settings = settingsSnap.exists() ? settingsSnap.data() : {};
+          submitDiagnosticProfile = {
+            loginId,
+            authUid: currentUser.uid,
+            userDocId: currentUserDocId || currentUser.uid,
+            submittedCount: freshUser.submittedCount,
+            submittedCountType: typeof freshUser.submittedCount,
+            successfulAnswers: freshUser.successfulAnswers,
+            successfulAnswersType: typeof freshUser.successfulAnswers,
+            successRate: freshUser.successRate,
+            successRateType: typeof freshUser.successRate,
+            balance: freshUser.balance,
+            balanceType: typeof freshUser.balance,
+            balanceOverride: freshUser.balanceOverride,
+            balanceOverrideType: typeof freshUser.balanceOverride,
+            unsuccessfulJobIdsType: Array.isArray(freshUser.unsuccessfulJobIds)
+              ? "array"
+              : typeof freshUser.unsuccessfulJobIds,
+            unsuccessfulJobIdsLength: Array.isArray(freshUser.unsuccessfulJobIds)
+              ? freshUser.unsuccessfulJobIds.length
+              : null,
+            rewardPerSuccess: settings.rewardPerSuccess,
+            deductionPerFail: settings.deductionPerFail
+          };
           const reward = Math.max(0, Number(settings.rewardPerSuccess || 0));
           const nextSubmitted = Math.max(0, Number(freshUser.submittedCount || 0)) + 1;
           // Match Firestore Rules exactly: count the stored list entries without
@@ -5277,6 +5304,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           };
           if (hasBalanceOverride) userUpdate.balanceOverride = finalBalance;
 
+          submitDiagnosticStage = "Committing the new answer and account statistics";
           transaction.set(jobRef, payload);
           transaction.update(userDocRef, userUpdate);
 
@@ -5309,8 +5337,16 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         // OK only closes the success message; no extra reload popup.
 
       } catch (err) {
-        console.error("Atomic answer submission failed:", err);
-        showToast("Could not submit answer: " + (err.message || err));
+        const submitDiagnostic = {
+          stage: submitDiagnosticStage,
+          code: err?.code || "unknown",
+          message: err?.message || String(err),
+          profile: submitDiagnosticProfile
+        };
+        console.error("Atomic answer submission diagnostic:", submitDiagnostic, err);
+        showToast("Could not submit answer. Stage: " + submitDiagnosticStage +
+          " | Code: " + (err?.code || "unknown") +
+          " | " + (err?.message || err));
       } finally {
         isSubmittingAnswer = false;
         if (btn) btn.disabled = false;

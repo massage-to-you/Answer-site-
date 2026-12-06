@@ -5344,9 +5344,19 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           profile: submitDiagnosticProfile
         };
         console.error("Atomic answer submission diagnostic:", submitDiagnostic, err);
+        const p = submitDiagnosticProfile;
+        const profileCheck = p
+          ? " | Data: submittedCount=" + String(p.submittedCount) + " (" + p.submittedCountType + ")" +
+            ", successfulAnswers=" + String(p.successfulAnswers) + " (" + p.successfulAnswersType + ")" +
+            ", successRate=" + String(p.successRate) + " (" + p.successRateType + ")" +
+            ", balance=" + String(p.balance) + " (" + p.balanceType + ")" +
+            ", balanceOverride=" + String(p.balanceOverride) + " (" + p.balanceOverrideType + ")" +
+            ", unsuccessfulJobIds=" + p.unsuccessfulJobIdsType + "[" + String(p.unsuccessfulJobIdsLength) + "]" +
+            ", reward=" + String(p.rewardPerSuccess) + ", deduction=" + String(p.deductionPerFail)
+          : "";
         showToast("Could not submit answer. Stage: " + submitDiagnosticStage +
           " | Code: " + (err?.code || "unknown") +
-          " | " + (err?.message || err));
+          " | " + (err?.message || err) + profileCheck);
       } finally {
         isSubmittingAnswer = false;
         if (btn) btn.disabled = false;

@@ -4385,7 +4385,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const contacts = Array.isArray(siteSettingsCache.supportContacts) ? siteSettingsCache.supportContacts : [];
       const telegram = contacts.find(c => c && c.visible !== false && c.url && /telegram/i.test(String(c.label || c.name || "")));
       const url = String(telegram?.url || "").trim();
-      if (!/^https?:\\/\\/(t\\.me|telegram\\.me)\\//i.test(url)) return;
+      if (!/^https?:\/\/(t\.me|telegram\.me)\//i.test(url)) return;
       const backdrop = document.getElementById("communityInviteBackdrop");
       const join = document.getElementById("communityInviteJoin");
       if (!backdrop || !join) return;

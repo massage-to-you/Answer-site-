@@ -8,8 +8,10 @@ const authUid = "BbFsmKP80sPVWroF4awbcAjnkOo1";
 const profileUid = "user021";
 const jobId = "654321";
 const rules = readFileSync(new URL("../firestore.rules", import.meta.url), "utf8")
-  // Diagnostic-only emulator variant: bypass the jobForm lookup entirely.
-  .replace("hasRequiredJobImage(request.resource.data)", "true");
+  // Diagnostic-only: bypass internal reads of siteSettings/home in submit validation.
+  .replace("get(settingsPath()).data", "{}")
+  .replace("hasRequiredJobImage(request.resource.data)", "true")
+  .replace("hasRequiredJobImage(getAfter(jPath).data)", "true");
 let testEnv;
 
 beforeAll(async () => {

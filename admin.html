@@ -300,7 +300,7 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
     <div class="panel" style="margin-top:12px">
      <div class="panel-head"><h3>Automatic Ranking</h3><select id="autoTopSort"><option value="desc">Most submitted first</option><option value="asc">Fewest submitted first</option><option value="name">Name A–Z</option></select></div>
      <div class="notice">Counts are calculated from matching documents in the jobs collection. The list refreshes live while this panel is open.</div>
-     <div class="table-wrap"><table><thead><tr><th>RANK</th><th>LOGIN ID</th><th>NAME</th><th>SUBMITTED JOBS</th></tr></thead><tbody id="autoTopUsersBody"></tbody></table></div><div class="empty" id="autoTopUsersEmpty">Loading live ranking...</div>
+     <div class="table-wrap"><table><thead><tr><th>RANK</th><th>LOGIN ID</th><th>NAME</th><th>SUBMITTED JOBS</th></tr></thead><tbody id="autoTopUsersBody"></tbody></table></div><div class="empty" id="autoTopUsersEmpty">Loading live ranking...</div><div class="small" id="autoTopSyncStatus" role="status" aria-live="polite" style="margin-top:8px;color:#fbbf24"></div>
     </div>
     <div class="panel" style="margin-top:12px">
      <h3>Manual Top Users</h3>
@@ -1363,6 +1363,7 @@ async function setUsersBalanceZero(targetUsers,actionLabel){
  if(!await websiteConfirm("Set withdrawable balance to 0 for "+unique.length+" user(s)? Deposit Balance will not change.","Confirm Balance Reset"))return;
  try{
   await Promise.all(unique.map(u=>updateDoc(doc(db,"users",u.id),{balance:0,balanceOverride:0,balanceResetAt:new Date().toISOString(),balanceResetBy:ADMIN_UID,updatedAt:new Date().toISOString()})));
+  await persistAutoTopUsers();
   await logAction("Reset user balance to zero",actionLabel+" | "+unique.length+" user(s)");
   await loadUsers();
   toast("Balance set to 0 for "+unique.length+" user(s).");
@@ -1504,6 +1505,7 @@ $("saveProfileBtn").addEventListener("click",async()=>{
    successRate:rate,
    updatedAt:new Date().toISOString()
   });
+  await persistAutoTopUsers();
   await logAction("Updated user profile, job counts & wallet",`${loginOf(currentUser)} | Submitted: ${submitted} | Successful: ${success} | Unsuccessful: ${fail} | Deposit: ${depositVal.toFixed(2)} | Balance: ${syncedBal.toFixed(2)}`);
   await loadUsers();
   openProfile(selectedUserId);
@@ -1788,6 +1790,8 @@ $("dwBody").addEventListener("click",async e=>{
    }
    tx.update(requestRef,{status:nextStatus,reviewedAt:now,reviewedBy:ADMIN_UID});
   });
+
+  if(rType==="withdraw" && nextStatus==="rejected") await persistAutoTopUsers();
 
   if(reqItem.uid){
    const typeLabel=rType==="withdraw"?"Withdraw":"Deposit";
@@ -2160,12 +2164,13 @@ function autoTopPayload(){
  return ranked.map((item,index)=>({...item,rank:index+1}));
 }
 let autoTopPersistQueue=Promise.resolve();
-async function persistAutoTopUsers(userSnapshot=users){
- // Capture an immutable snapshot for this write. Never let a later callback
- // replace the data belonging to an earlier queued balance update.
- const source=Array.isArray(userSnapshot)?userSnapshot.map(u=>({...u})):[];
+async function persistAutoTopUsers(){
  autoTopPersistQueue=autoTopPersistQueue.catch(()=>{}).then(async()=>{
+  const status=$("autoTopSyncStatus");
   try{
+   // Always rank from a fresh Firestore read, never from a possibly stale UI array.
+   const freshUsersSnap=await getDocs(collection(db,"users"));
+   const source=freshUsersSnap.docs.map(d=>({id:d.id,...d.data()}));
    const ranked=source.map(u=>{
     const submitted=Math.max(0,Number(u.submittedCount??u.submittedJobs??0)||0);
     const success=Math.max(0,Math.min(submitted,Number(u.successfulAnswers??u.successfulJobs??0)||0));
@@ -2179,12 +2184,10 @@ async function persistAutoTopUsers(userSnapshot=users){
     autoUserCount:ranked.length,
     autoUpdatedAt:new Date().toISOString()
    },{merge:true});
-   const status=$("autoTopUsersEmpty");
-   if(status && status.textContent.startsWith("Top Users sync failed:"))status.textContent="";
+   if(status){status.textContent="Automatic Top Five synced from current Firebase user data.";status.style.color="#86efac";}
   }catch(e){
    console.warn("Automatic Top Users live sync failed:",e);
-   const status=$("autoTopUsersEmpty");
-   if(status)status.textContent="Top Users sync failed: "+(e.code||e.message);
+   if(status){status.textContent="AUTOMATIC TOP FIVE SYNC FAILED: "+(e.code||e.message||String(e));status.style.color="#fca5a5";}
    throw e;
   }
  });
@@ -2253,7 +2256,7 @@ async function cleanupOrphanPublicTopUsers(currentUsers){
 }
 async function startTopUsersRealtime(){
  topUsersUnsubs.forEach(fn=>fn());topUsersUnsubs=[];
- topUsersUnsubs.push(onSnapshot(collection(db,"users"),snap=>{users=snap.docs.map(d=>({id:d.id,...d.data()}));cleanupOrphanPublicTopUsers(users);snap.docChanges().forEach(change=>{if(change.type!=="removed")syncPublicTopUser({id:change.doc.id,...change.doc.data()});});$("totalUsers").textContent=users.length;$("activeUsers").textContent=users.filter(u=>!blocked(u)).length;populateUserDropdowns();renderUsers();renderDashUsers();renderAutoTopUsers();persistAutoTopUsers();if(selectedUserId)openProfile(selectedUserId);},e=>{$("autoTopUsersEmpty").textContent="Live users unavailable: "+(e.code||e.message)}));
+ topUsersUnsubs.push(onSnapshot(collection(db,"users"),snap=>{users=snap.docs.map(d=>({id:d.id,...d.data()}));cleanupOrphanPublicTopUsers(users);snap.docChanges().forEach(change=>{if(change.type!=="removed")syncPublicTopUser({id:change.doc.id,...change.doc.data()});});$("totalUsers").textContent=users.length;$("activeUsers").textContent=users.filter(u=>!blocked(u)).length;populateUserDropdowns();renderUsers();renderDashUsers();renderAutoTopUsers();persistAutoTopUsers().catch(()=>{});if(selectedUserId)openProfile(selectedUserId);},e=>{$("autoTopUsersEmpty").textContent="Live users unavailable: "+(e.code||e.message)}));
  topUsersUnsubs.push(onSnapshot(collection(db,"jobs"),snap=>{jobs=snap.docs.map(d=>({id:d.id,...d.data()}));$("totalJobs").textContent=jobs.length;const recent=[...jobs].slice(-6).reverse();$("recentJobsBody").innerHTML=recent.map(j=>`<tr><td>${esc(j.id)}</td><td>${esc(j.jobName||"—")}</td><td>${esc(j.authorLoginId||j.authorUID||"—")}</td></tr>`).join("")||'<tr><td colspan="3">No jobs yet.</td></tr>';renderJobs();renderAutoTopUsers();renderWorkHistory();},e=>{$("autoTopUsersEmpty").textContent="Live jobs unavailable: "+(e.code||e.message)}));
 }
 async function loadTopUsers(){try{const snap=await getDoc(doc(db,"siteSettings","topUsers"));const data=snap.exists()?snap.data():{};const ids=Array.isArray(data.users)?data.users.map(x=>String(x.uid||"")):[];for(let i=1;i<=5;i++)$("topUser"+i).value=ids[i-1]||"";$("showAutoTopUsers").value=String(data.showAutoUsers!==false);$("showManualTopUsers").value=String(data.showManualUsers!==false);renderAutoTopUsers();$("topUsersStatus").textContent="";}catch(e){$("topUsersStatus").textContent="Could not load Top Users: "+(e.code||e.message);}}

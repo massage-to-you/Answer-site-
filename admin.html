@@ -1108,8 +1108,11 @@ async function permanentlyDeleteCollection(path,label){
 async function deleteAllFrom(path,label,buttonId,after){const b=$(buttonId);if(!await websiteConfirm(`Permanently delete ALL ${label}? This cannot be undone.`,"Permanent Delete"))return;b.disabled=true;try{const n=await permanentlyDeleteCollection(path,label);if(after)await after();toast(`${n} ${label} permanently deleted.`);}catch(e){toast(`Delete failed: ${e.code||e.message}`)}finally{b.disabled=false}}
 
 async function refreshAll(){
+ // Users and jobs are owned by startTopUsersRealtime() snapshots.
+ // Avoid parallel one-shot getDocs() reads overwriting live arrays with
+ // an older response after the realtime listeners have already emitted.
  await Promise.all([
-  loadUsers(),loadJobs(),loadRenew(),loadDwRequests(),loadSupportTickets(),
+  loadRenew(),loadDwRequests(),loadSupportTickets(),
   loadCategories(),loadFields(),loadSettings(),loadActivity(),loadLoginHistory(),
   loadArchives(),loadSessionControl(),loadKycNotes()
  ]);

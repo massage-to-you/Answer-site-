@@ -5244,6 +5244,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             loginId,
             authUid: currentUser.uid,
             userDocId: currentUserDocId || currentUser.uid,
+            profileUid: freshUser.uid ?? null,
             submittedCount: freshUser.submittedCount,
             submittedCountType: typeof freshUser.submittedCount,
             successfulAnswers: freshUser.successfulAnswers,
@@ -5261,7 +5262,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
               ? freshUser.unsuccessfulJobIds.length
               : null,
             rewardPerSuccess: settings.rewardPerSuccess,
-            deductionPerFail: settings.deductionPerFail
+            rewardPerSuccessType: typeof settings.rewardPerSuccess,
+            deductionPerFail: settings.deductionPerFail,
+            deductionPerFailType: typeof settings.deductionPerFail,
+            imagePresent: !!uploadedImageUrl,
+            imageLength: uploadedImageUrl.length,
+            clientImageRequired: imageIsRequired,
+            jobId: cleanDocId
           };
           const reward = Math.max(0, Number(settings.rewardPerSuccess || 0));
           const nextSubmitted = Math.max(0, Number(freshUser.submittedCount || 0)) + 1;
@@ -5346,13 +5353,17 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         console.error("Atomic answer submission diagnostic:", submitDiagnostic, err);
         const p = submitDiagnosticProfile;
         const profileCheck = p
-          ? " | Data: submittedCount=" + String(p.submittedCount) + " (" + p.submittedCountType + ")" +
+          ? " | Account: docId=" + String(p.userDocId) + ", authUid=" + String(p.authUid) +
+            ", profileUid=" + String(p.profileUid) + ", image=" + String(p.imagePresent) +
+            "/" + String(p.imageLength) + ", clientImageRequired=" + String(p.clientImageRequired) +
+            " | Data: submittedCount=" + String(p.submittedCount) + " (" + p.submittedCountType + ")" +
             ", successfulAnswers=" + String(p.successfulAnswers) + " (" + p.successfulAnswersType + ")" +
             ", successRate=" + String(p.successRate) + " (" + p.successRateType + ")" +
             ", balance=" + String(p.balance) + " (" + p.balanceType + ")" +
             ", balanceOverride=" + String(p.balanceOverride) + " (" + p.balanceOverrideType + ")" +
             ", unsuccessfulJobIds=" + p.unsuccessfulJobIdsType + "[" + String(p.unsuccessfulJobIdsLength) + "]" +
-            ", reward=" + String(p.rewardPerSuccess) + ", deduction=" + String(p.deductionPerFail)
+            ", reward=" + String(p.rewardPerSuccess) + " (" + p.rewardPerSuccessType + ")" +
+            ", deduction=" + String(p.deductionPerFail) + " (" + p.deductionPerFailType + ")"
           : "";
         showToast("Could not submit answer. Stage: " + submitDiagnosticStage +
           " | Code: " + (err?.code || "unknown") +

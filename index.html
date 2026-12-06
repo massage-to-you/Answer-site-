@@ -5245,6 +5245,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             authUid: currentUser.uid,
             userDocId: currentUserDocId || currentUser.uid,
             profileUid: freshUser.uid ?? null,
+            profileUidType: typeof freshUser.uid,
+            previousLastSubmittedJobId: freshUser.lastSubmittedJobId ?? null,
             authIsAnonymous: !!currentUser.isAnonymous,
             authProviders: Array.isArray(currentUser.providerData)
               ? currentUser.providerData.map(x => x.providerId).join(",")
@@ -5272,7 +5274,16 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             imagePresent: !!uploadedImageUrl,
             imageLength: uploadedImageUrl.length,
             clientImageRequired: imageIsRequired,
-            jobId: cleanDocId
+            jobId: cleanDocId,
+            expectedNextSubmitted: Math.max(0, Number(freshUser.submittedCount || 0)) + 1,
+            expectedNextSuccessful: Math.max(0,
+              Math.max(0, Number(freshUser.submittedCount || 0)) + 1 -
+              Math.min(Math.max(0, Number(freshUser.submittedCount || 0)) + 1,
+                Array.isArray(freshUser.unsuccessfulJobIds) ? freshUser.unsuccessfulJobIds.length : 0)
+            ),
+            imageUrlPresent: typeof uploadedImageUrl === "string" && uploadedImageUrl.length > 0,
+            imageUrlLength: uploadedImageUrl.length,
+            jobPayloadAuthorMatches: currentUser.uid === (currentUserDocId || currentUser.uid)
           };
           const reward = Math.max(0, Number(settings.rewardPerSuccess || 0));
           const nextSubmitted = Math.max(0, Number(freshUser.submittedCount || 0)) + 1;
@@ -5367,6 +5378,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             ", balance=" + String(p.balance) + " (" + p.balanceType + ")" +
             ", balanceOverride=" + String(p.balanceOverride) + " (" + p.balanceOverrideType + ")" +
             ", unsuccessfulJobIds=" + p.unsuccessfulJobIdsType + "[" + String(p.unsuccessfulJobIdsLength) + "]" +
+            ", previousLastJob=" + String(p.previousLastSubmittedJobId) +
+            ", profileUidType=" + p.profileUidType +
+            ", expectedNext=" + String(p.expectedNextSubmitted) +
+            "/" + String(p.expectedNextSuccessful) +
+            ", imageUrl=" + String(p.imageUrlPresent) + "/" + String(p.imageUrlLength) +
+            ", authorMatches=" + String(p.jobPayloadAuthorMatches) +
             ", reward=" + String(p.rewardPerSuccess) + " (" + p.rewardPerSuccessType + ")" +
             ", deduction=" + String(p.deductionPerFail) + " (" + p.deductionPerFailType + ")"
           : "";

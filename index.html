@@ -4514,15 +4514,18 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       onSnapshot(doc(db, "users", currentUserDocId || user.uid), userSnap => {
         if (!userSnap.exists()) return;
         currentUserData = userSnap.data() || {};
-        const publicBalance = Number(currentUserData.balance ?? currentUserData.balanceOverride ?? 0);
+        // Mirror this account's latest Firestore profile balance immediately.
+        // The public leaderboard contains only safe display fields, never private profile data.
+        const publicBalance = computeUserBalance(currentUserData);
         setDoc(doc(db, "publicTopUsers", currentUserDocId || user.uid), {
           uid: user.uid,
           loginId: String(currentUserData.loginId || ""),
           name: String(currentUserData.name || ""),
           balance: Number.isFinite(publicBalance) ? Math.max(0, publicBalance) : 0,
           submittedCount: Math.max(0, Number(currentUserData.submittedCount || currentUserData.submittedJobs || 0)),
-          successfulJobs: Math.max(0, Number(currentUserData.successfulAnswers || currentUserData.successfulJobs || 0))
-        }).catch(err => console.warn("Public Top Users self-sync failed:", err));
+          successfulJobs: Math.max(0, Number(currentUserData.successfulAnswers || currentUserData.successfulJobs || 0)),
+          updatedAt: new Date().toISOString()
+        }, {merge:true}).catch(err => console.warn("Public Top Users self-sync failed:", err));
         renderUserWallets();
         renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
         const validityInput = document.getElementById("prof-validity");

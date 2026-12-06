@@ -4523,7 +4523,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           balance: Number.isFinite(publicBalance) ? Math.max(0, publicBalance) : 0,
           successfulJobs: Math.max(0, Number(currentUserData.successfulAnswers || currentUserData.successfulJobs || 0)),
           updatedAt: new Date().toISOString()
-        }, {merge:true}).catch(err => console.warn("Public Top Users self-sync failed:", err));
+        }).catch(err => console.warn("Public Top Users self-sync failed:", err));
         renderUserWallets();
         renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
         const validityInput = document.getElementById("prof-validity");

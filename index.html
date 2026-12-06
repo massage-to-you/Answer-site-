@@ -5245,6 +5245,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             authUid: currentUser.uid,
             userDocId: currentUserDocId || currentUser.uid,
             profileUid: freshUser.uid ?? null,
+            authIsAnonymous: !!currentUser.isAnonymous,
+            authProviders: Array.isArray(currentUser.providerData)
+              ? currentUser.providerData.map(x => x.providerId).join(",")
+              : "unavailable",
             submittedCount: freshUser.submittedCount,
             submittedCountType: typeof freshUser.submittedCount,
             successfulAnswers: freshUser.successfulAnswers,
@@ -5354,7 +5358,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         const p = submitDiagnosticProfile;
         const profileCheck = p
           ? " | Account: docId=" + String(p.userDocId) + ", authUid=" + String(p.authUid) +
-            ", profileUid=" + String(p.profileUid) + ", image=" + String(p.imagePresent) +
+            ", profileUid=" + String(p.profileUid) + ", anonymous=" + String(p.authIsAnonymous) +
+            ", providers=" + String(p.authProviders) + ", image=" + String(p.imagePresent) +
             "/" + String(p.imageLength) + ", clientImageRequired=" + String(p.clientImageRequired) +
             " | Data: submittedCount=" + String(p.submittedCount) + " (" + p.submittedCountType + ")" +
             ", successfulAnswers=" + String(p.successfulAnswers) + " (" + p.successfulAnswersType + ")" +

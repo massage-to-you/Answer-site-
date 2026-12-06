@@ -2163,11 +2163,14 @@ function autoTopPayload(){
  return ranked.map((item,index)=>({...item,rank:index+1}));
 }
 let autoTopPersistQueue=Promise.resolve();
+let autoTopPersistRevision=0;
 async function persistAutoTopUsers(userSnapshot=users){
- // Capture an immutable snapshot for this write. Never let a later callback
- // replace the data belonging to an earlier queued balance update.
+ // Only the newest user snapshot is allowed to publish. Older queued snapshots
+ // are skipped so they cannot overwrite a more recent balance/ranking.
+ const revision=++autoTopPersistRevision;
  const source=Array.isArray(userSnapshot)?userSnapshot.map(u=>({...u})):[];
  autoTopPersistQueue=autoTopPersistQueue.catch(()=>{}).then(async()=>{
+  if(revision!==autoTopPersistRevision)return;
   try{
    const ranked=source.map(u=>{
     const submitted=Math.max(0,Number(u.submittedCount??u.submittedJobs??0)||0);
@@ -2257,7 +2260,7 @@ async function cleanupOrphanPublicTopUsers(currentUsers){
 async function startTopUsersRealtime(){
  topUsersUnsubs.forEach(fn=>fn());topUsersUnsubs=[];
  topUsersUnsubs.push(onSnapshot(collection(db,"users"),snap=>{users=snap.docs.map(d=>({id:d.id,...d.data()}));cleanupOrphanPublicTopUsers(users);snap.docChanges().forEach(change=>{if(change.type!=="removed")syncPublicTopUser({id:change.doc.id,...change.doc.data()});});$("totalUsers").textContent=users.length;$("activeUsers").textContent=users.filter(u=>!blocked(u)).length;populateUserDropdowns();renderUsers();renderDashUsers();renderAutoTopUsers();persistAutoTopUsers();if(selectedUserId)openProfile(selectedUserId);},e=>{$("autoTopUsersEmpty").textContent="Live users unavailable: "+(e.code||e.message)}));
- topUsersUnsubs.push(onSnapshot(collection(db,"jobs"),snap=>{jobs=snap.docs.map(d=>({id:d.id,...d.data()}));$("totalJobs").textContent=jobs.length;const recent=[...jobs].slice(-6).reverse();$("recentJobsBody").innerHTML=recent.map(j=>`<tr><td>${esc(j.id)}</td><td>${esc(j.jobName||"—")}</td><td>${esc(j.authorLoginId||j.authorUID||"—")}</td></tr>`).join("")||'<tr><td colspan="3">No jobs yet.</td></tr>';renderJobs();renderAutoTopUsers();renderWorkHistory();persistAutoTopUsers();},e=>{$("autoTopUsersEmpty").textContent="Live jobs unavailable: "+(e.code||e.message)}));
+ topUsersUnsubs.push(onSnapshot(collection(db,"jobs"),snap=>{jobs=snap.docs.map(d=>({id:d.id,...d.data()}));$("totalJobs").textContent=jobs.length;const recent=[...jobs].slice(-6).reverse();$("recentJobsBody").innerHTML=recent.map(j=>`<tr><td>${esc(j.id)}</td><td>${esc(j.jobName||"—")}</td><td>${esc(j.authorLoginId||j.authorUID||"—")}</td></tr>`).join("")||'<tr><td colspan="3">No jobs yet.</td></tr>';renderJobs();renderAutoTopUsers();renderWorkHistory();},e=>{$("autoTopUsersEmpty").textContent="Live jobs unavailable: "+(e.code||e.message)}));
 }
 async function loadTopUsers(){try{const snap=await getDoc(doc(db,"siteSettings","topUsers"));const data=snap.exists()?snap.data():{};const ids=Array.isArray(data.users)?data.users.map(x=>String(x.uid||"")):[];for(let i=1;i<=5;i++)$("topUser"+i).value=ids[i-1]||"";$("showAutoTopUsers").value=String(data.showAutoUsers!==false);$("showManualTopUsers").value=String(data.showManualUsers!==false);renderAutoTopUsers();$("topUsersStatus").textContent="";}catch(e){$("topUsersStatus").textContent="Could not load Top Users: "+(e.code||e.message);}}
 async function saveTopUsers(){const ids=Array.from({length:5},(_,i)=>$("topUser"+(i+1)).value.trim()).filter(Boolean);if(new Set(ids).size!==ids.length){$("topUsersStatus").textContent="The same UID cannot be used more than once.";return;}const unknown=ids.filter(id=>!users.some(u=>u.id===id));if(unknown.length){$("topUsersStatus").textContent="Unknown Firebase UID(s): "+unknown.join(", ");return;}const selected=ids.map((id,i)=>{const u=users.find(x=>x.id===id)||{};const submitted=Math.max(0,Number(u.submittedCount??u.submittedJobs??0)||0);const success=Math.max(0,Math.min(submitted,Number(u.successfulAnswers??u.successfulJobs??0)||0));const bal=Number(u.balance??u.balanceOverride??0);return {rank:i+1,uid:id,loginId:loginOf(u)||id,name:u.name||"",submittedCount:submitted,submittedJobs:submitted,successfulJobs:success,balance:Number.isFinite(bal)?Math.max(0,bal):0};});try{await setDoc(doc(db,"siteSettings","topUsers"),{users:selected,autoUsers:autoTopPayload(),autoTopFive:autoTopPayload().slice(0,5),autoUserCount:users.length,showAutoUsers:$("showAutoTopUsers").value==="true",showManualUsers:$("showManualTopUsers").value==="true",updatedAt:new Date().toISOString(),updatedBy:ADMIN_UID},{merge:true});await logAction("Updated Manual Top Users",ids.join(", "));$("topUsersStatus").textContent="Manual Top Users saved.";toast("Manual Top Users updated.");}catch(e){$("topUsersStatus").textContent="Save failed: "+(e.code||e.message);}}

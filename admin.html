@@ -2164,27 +2164,23 @@ function autoTopPayload(){
  return ranked.map((item,index)=>({...item,rank:index+1}));
 }
 let autoTopPersistQueue=Promise.resolve();
-async function persistAutoTopUsers(){
+async function persistAutoTopUsers(sourceUsers=null){
  autoTopPersistQueue=autoTopPersistQueue.catch(()=>{}).then(async()=>{
   const status=$("autoTopSyncStatus");
   try{
-   // Always rank from a fresh Firestore read, never from a possibly stale UI array.
-   const freshUsersSnap=await firestoreMod.getDocsFromServer(collection(db,"users"));
-   const source=freshUsersSnap.docs.map(d=>({id:d.id,...d.data()}));
+   const source=Array.isArray(sourceUsers)?sourceUsers:(
+    await firestoreMod.getDocsFromServer(collection(db,"users"))
+   ).docs.map(d=>({id:d.id,...d.data()}));
    const ranked=source.map(u=>{
     const submitted=Math.max(0,Number(u.submittedCount??u.submittedJobs??0)||0);
     const success=Math.max(0,Math.min(submitted,Number(u.successfulAnswers??u.successfulJobs??0)||0));
     const balance=calcBalanceOf(u);
-    return {uid:String(u.id),loginId:String(loginOf(u)||u.id),name:String(u.name||""),submittedCount:submitted,submittedJobs:submitted,successfulJobs:success,balance:Number.isFinite(balance)?Math.max(0,balance):0};
-   }).sort((a,b)=>(b.balance-a.balance)||(b.successfulJobs-a.successfulJobs)||(b.submittedCount-a.submittedCount)||a.loginId.localeCompare(b.loginId))
-     .map((item,index)=>({...item,rank:index+1}));
-   await setDoc(doc(db,"siteSettings","topUsers"),{
-    autoUsers:ranked,
-    autoTopFive:ranked.slice(0,5),
-    autoUserCount:ranked.length,
-    autoUpdatedAt:new Date().toISOString()
-   },{merge:true});
-   if(status){status.textContent="Automatic Top Five synced from current Firebase user data.";status.style.color="#86efac";}
+    const successRate=submitted>0?success/submitted:0;
+    return {uid:String(u.id),loginId:String(loginOf(u)||u.id),name:String(u.name||""),submittedCount:submitted,submittedJobs:submitted,successfulJobs:success,balance:Number.isFinite(balance)?Math.max(0,balance):0,successRate};
+   }).sort((a,b)=>(b.balance-a.balance)||(b.successRate-a.successRate)||a.loginId.localeCompare(b.loginId))
+    .map((item,index)=>({...item,rank:index+1}));
+   await setDoc(doc(db,"siteSettings","topUsers"),{autoUsers:ranked,autoTopFive:ranked.slice(0,5),autoUserCount:ranked.length,autoUpdatedAt:new Date().toISOString()},{merge:true});
+   if(status){status.textContent="Automatic Top Five synced. Latest user balances have been published.";status.style.color="#86efac";}
   }catch(e){
    console.warn("Automatic Top Users live sync failed:",e);
    if(status){status.textContent="AUTOMATIC TOP FIVE SYNC FAILED: "+(e.code||e.message||String(e));status.style.color="#fca5a5";}
@@ -2194,26 +2190,15 @@ async function persistAutoTopUsers(){
  return autoTopPersistQueue;
 }
 async function syncPublicTopUser(u){
- try{
-  // Publish the complete current leaderboard snapshot whenever this profile changes.
-  // Keep wallet math identical to the Admin user profile calculation.
-  const balance=calcBalanceOf(u);
-  const submitted=Math.max(0,Number(u.submittedCount??u.submittedJobs??0)||0);
-  const unsuccessful=Math.max(
-   Array.isArray(u.unsuccessfulJobIds)?new Set(u.unsuccessfulJobIds.map(String)).size:0,
-   Number(u.unsuccessfulAnswers||0)
-  );
-  const successful=Math.max(0,Number(u.successfulAnswers??u.successfulJobs??(submitted-unsuccessful))||0);
-  await setDoc(doc(db,"publicTopUsers",u.id),{
-   uid:String(u.uid||u.id),
-   loginId:String(loginOf(u)||u.id),
-   name:String(u.name||""),
-   balance:Number.isFinite(balance)?Math.max(0,balance):0,
-   submittedCount:submitted,
-   successfulJobs:successful,
-   unsuccessfulAnswers:unsuccessful
-  });
- }catch(e){console.warn("Public Top User sync failed:",u.id,e);}
+ const balance=calcBalanceOf(u);
+ const submitted=Math.max(0,Number(u.submittedCount??u.submittedJobs??0)||0);
+ const unsuccessful=Math.max(Array.isArray(u.unsuccessfulJobIds)?new Set(u.unsuccessfulJobIds.map(String)).size:0,Number(u.unsuccessfulAnswers||0));
+ const successful=Math.max(0,Number(u.successfulAnswers??u.successfulJobs??(submitted-unsuccessful))||0);
+ await setDoc(doc(db,"publicTopUsers",String(u.id)),{
+  uid:String(u.uid||u.id),loginId:String(loginOf(u)||u.id),name:String(u.name||""),
+  balance:Number.isFinite(balance)?Math.max(0,balance):0,
+  submittedCount:submitted,successfulJobs:successful,unsuccessfulAnswers:unsuccessful
+ });
 }
 function renderAutoTopUsers(){
  const sort=$("autoTopSort")?.value||"desc";
@@ -2256,7 +2241,24 @@ async function cleanupOrphanPublicTopUsers(currentUsers){
 }
 async function startTopUsersRealtime(){
  topUsersUnsubs.forEach(fn=>fn());topUsersUnsubs=[];
- topUsersUnsubs.push(onSnapshot(collection(db,"users"),snap=>{users=snap.docs.map(d=>({id:d.id,...d.data()}));cleanupOrphanPublicTopUsers(users);snap.docChanges().forEach(change=>{if(change.type!=="removed")syncPublicTopUser({id:change.doc.id,...change.doc.data()});});$("totalUsers").textContent=users.length;$("activeUsers").textContent=users.filter(u=>!blocked(u)).length;populateUserDropdowns();renderUsers();renderDashUsers();renderAutoTopUsers();persistAutoTopUsers().catch(()=>{});if(selectedUserId)openProfile(selectedUserId);},e=>{$("autoTopUsersEmpty").textContent="Live users unavailable: "+(e.code||e.message)}));
+ topUsersUnsubs.push(onSnapshot(collection(db,"users"),async snap=>{
+  users=snap.docs.map(d=>({id:d.id,...d.data()}));
+  cleanupOrphanPublicTopUsers(users);
+  $("totalUsers").textContent=users.length;
+  $("activeUsers").textContent=users.filter(u=>!blocked(u)).length;
+  populateUserDropdowns();renderUsers();renderDashUsers();renderAutoTopUsers();
+  if(selectedUserId)openProfile(selectedUserId);
+  // Reconcile every public record from the current server snapshot, not only
+  // docChanges(), repairing missed/stale mirrors on each profile update.
+  try{
+   await Promise.all(users.map(u=>syncPublicTopUser(u)));
+   await persistAutoTopUsers(users);
+  }catch(syncError){
+   console.error("Top Users publish cycle failed:",syncError);
+   const status=$("autoTopSyncStatus");
+   if(status){status.textContent="TOP USERS SYNC FAILED: "+(syncError.code||syncError.message||String(syncError));status.style.color="#fca5a5";}
+  }
+ },e=>{$("autoTopUsersEmpty").textContent="Live users unavailable: "+(e.code||e.message)}));
  topUsersUnsubs.push(onSnapshot(collection(db,"jobs"),snap=>{jobs=snap.docs.map(d=>({id:d.id,...d.data()}));$("totalJobs").textContent=jobs.length;const recent=[...jobs].slice(-6).reverse();$("recentJobsBody").innerHTML=recent.map(j=>`<tr><td>${esc(j.id)}</td><td>${esc(j.jobName||"—")}</td><td>${esc(j.authorLoginId||j.authorUID||"—")}</td></tr>`).join("")||'<tr><td colspan="3">No jobs yet.</td></tr>';renderJobs();renderAutoTopUsers();renderWorkHistory();},e=>{$("autoTopUsersEmpty").textContent="Live jobs unavailable: "+(e.code||e.message)}));
 }
 async function loadTopUsers(){try{const snap=await getDoc(doc(db,"siteSettings","topUsers"));const data=snap.exists()?snap.data():{};const ids=Array.isArray(data.users)?data.users.map(x=>String(x.uid||"")):[];for(let i=1;i<=5;i++)$("topUser"+i).value=ids[i-1]||"";$("showAutoTopUsers").value=String(data.showAutoUsers!==false);$("showManualTopUsers").value=String(data.showManualUsers!==false);renderAutoTopUsers();$("topUsersStatus").textContent="";}catch(e){$("topUsersStatus").textContent="Could not load Top Users: "+(e.code||e.message);}}

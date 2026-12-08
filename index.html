@@ -3956,14 +3956,36 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     });
 
     let topUsersSettingsCache = {};
-    let topUsersRenderVersion = 0;
+    let publicTopUsersCache = [];
+    function getLivePublicTopFive() {
+      const ranked = [...publicTopUsersCache].map(item => {
+        const submitted = Math.max(0, Number(item.submittedCount ?? item.submittedJobs ?? 0) || 0);
+        const successful = Math.max(0, Math.min(submitted, Number(item.successfulJobs ?? item.successfulAnswers ?? 0) || 0));
+        const balance = Number(item.balance ?? 0);
+        const successRate = submitted > 0 ? successful / submitted * 100 : 0;
+        return {
+          ...item,
+          submittedCount: submitted,
+          successfulJobs: successful,
+          balance: Number.isFinite(balance) ? Math.max(0, balance) : 0,
+          successRate
+        };
+      });
+      ranked.sort((a, b) =>
+        (b.balance - a.balance) ||
+        (b.successRate - a.successRate) ||
+        String(a.loginId || a.uid || "").localeCompare(String(b.loginId || b.uid || ""))
+      );
+      return ranked.slice(0, 5).map((item, index) => ({ ...item, rank: index + 1 }));
+    }
+
     function renderTopUsersList(topData = {}) {
       const box = document.getElementById("topUsersList");
       if (!box) return;
 
-      // autoTopFive is the sole source for the Automatic Top 5 section.
-      // Never fall back to autoUsers: an empty/missing autoTopFive means empty.
-      const rankedAuto = Array.isArray(topData.autoTopFive) ? topData.autoTopFive : [];
+      // Spark Free-compatible live leaderboard: rank safe per-user public records.
+      // The admin-only siteSettings document controls visibility and manual picks only.
+      const rankedAuto = getLivePublicTopFive();
       const manual = Array.isArray(topData.users) ? topData.users : [];
 
       const normalize = item => {
@@ -4005,28 +4027,38 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     }
 
     let topUsersSettingsUnsub = null;
+    let publicTopUsersUnsub = null;
     function startTopUsersListeners() {
       if (!currentUser) return;
       if (topUsersSettingsUnsub) topUsersSettingsUnsub();
+      if (publicTopUsersUnsub) publicTopUsersUnsub();
+
       topUsersSettingsUnsub = onSnapshot(
         doc(db, "siteSettings", "topUsers"),
         { includeMetadataChanges: true },
         snap => {
-          if (!snap.exists()) {
-            topUsersSettingsCache = {};
-            renderTopUsersList(topUsersSettingsCache);
-            return;
-          }
-          // Always render the newest server-confirmed snapshot. Ignore cached
-          // intermediate snapshots so an older local copy cannot flash back.
-          const data = snap.data() || {};
-          topUsersSettingsCache = data;
-          renderTopUsersList(data);
+          topUsersSettingsCache = snap.exists() ? (snap.data() || {}) : {};
+          renderTopUsersList(topUsersSettingsCache);
         },
         err => {
-          console.error("Top Users live listener error:", err);
+          console.error("Top Users settings listener error:", err);
           const box = document.getElementById("topUsersList");
           if (box) box.innerHTML = `<div class="top-users-empty">Could not load Top Users settings: ${escapeHtml(err.message || err)}</div>`;
+        }
+      );
+
+      // Each account publishes only its own safe public profile document.
+      // This collection listener updates Automatic Top 5 without paid Functions.
+      publicTopUsersUnsub = onSnapshot(
+        collection(db, "publicTopUsers"),
+        snap => {
+          publicTopUsersCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          renderTopUsersList(topUsersSettingsCache);
+        },
+        err => {
+          console.error("Public Top Users live listener error:", err);
+          const box = document.getElementById("topUsersList");
+          if (box) box.innerHTML = `<div class="top-users-empty">Could not load live Top Users: ${escapeHtml(err.message || err)}</div>`;
         }
       );
     }

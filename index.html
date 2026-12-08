@@ -3243,11 +3243,25 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           status: "pending",
           createdAt: new Date().toISOString()
         });
-        await updateDoc(doc(db, "users", currentUserDocId || currentUser.uid), {
+        const userRef = doc(db, "users", currentUserDocId || currentUser.uid);
+        const publicRef = doc(db, "publicTopUsers", currentUserDocId || currentUser.uid);
+        const withdrawnTotal = Number((Number(currentUserData.withdrawnTotal || 0) + amount).toFixed(2));
+        const batch = writeBatch(db);
+        batch.update(userRef, {
           balance: nextBal,
           balanceOverride: nextBal,
-          withdrawnTotal: Number((Number(currentUserData.withdrawnTotal || 0) + amount).toFixed(2)),
+          withdrawnTotal
         });
+        batch.set(publicRef, {
+          uid: currentUser.uid,
+          loginId: String(currentUserData.loginId || currentUser.uid),
+          name: String(currentUserData.name || ""),
+          balance: nextBal,
+          submittedCount: Math.max(0, Number(currentUserData.submittedCount || 0)),
+          successfulJobs: Math.max(0, Number(currentUserData.successfulAnswers || 0)),
+          unsuccessfulAnswers: Math.max(0, Number(currentUserData.unsuccessfulAnswers || 0))
+        });
+        await batch.commit();
         currentUserData.balance = nextBal;
         currentUserData.balanceOverride = nextBal;
         currentUserData.withdrawnTotal = Number((Number(currentUserData.withdrawnTotal || 0) + amount).toFixed(2));
@@ -5335,6 +5349,19 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           submitDiagnosticStage = "Committing the new answer and account statistics";
           transaction.set(jobRef, payload);
           transaction.update(userDocRef, userUpdate);
+          const publicUserRef = doc(db, "publicTopUsers", currentUserDocId || currentUser.uid);
+          const publicUserData = { ...freshUser, ...userUpdate };
+          const publicSubmitted = Math.max(0, Number(publicUserData.submittedCount ?? 0) || 0);
+          const publicFailed = Math.max(0, Number(publicUserData.unsuccessfulAnswers ?? 0) || 0);
+          transaction.set(publicUserRef, {
+            uid: currentUser.uid,
+            loginId: String(publicUserData.loginId || currentUser.uid),
+            name: String(publicUserData.name || ""),
+            balance: Math.max(0, Number(publicUserData.balance ?? 0) || 0),
+            submittedCount: publicSubmitted,
+            successfulJobs: Math.max(0, Number(publicUserData.successfulAnswers ?? 0) || 0),
+            unsuccessfulAnswers: publicFailed
+          });
 
           committedUserData = {
             ...freshUser,
@@ -5503,6 +5530,17 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         if (profileUpdate) {
           transaction.update(userRef, profileUpdate);
           updatedUserData = { ...userData, ...profileUpdate };
+          const publicUserRef = doc(db, "publicTopUsers", currentUserDocId || currentUser.uid);
+          const publicUserData = updatedUserData;
+          transaction.set(publicUserRef, {
+            uid: currentUser.uid,
+            loginId: String(publicUserData.loginId || currentUser.uid),
+            name: String(publicUserData.name || ""),
+            balance: Math.max(0, Number(computeUserBalance(publicUserData)) || 0),
+            submittedCount: Math.max(0, Number(publicUserData.submittedCount ?? 0) || 0),
+            successfulJobs: Math.max(0, Number(publicUserData.successfulAnswers ?? 0) || 0),
+            unsuccessfulAnswers: Math.max(0, Number(publicUserData.unsuccessfulAnswers ?? 0) || 0)
+          });
         } else {
           updatedUserData = userData;
         }

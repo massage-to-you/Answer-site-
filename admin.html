@@ -2169,7 +2169,7 @@ async function persistAutoTopUsers(){
   const status=$("autoTopSyncStatus");
   try{
    // Always rank from a fresh Firestore read, never from a possibly stale UI array.
-   const freshUsersSnap=await getDocs(collection(db,"users"));
+   const freshUsersSnap=await firestoreMod.getDocsFromServer(collection(db,"users"));
    const source=freshUsersSnap.docs.map(d=>({id:d.id,...d.data()}));
    const ranked=source.map(u=>{
     const submitted=Math.max(0,Number(u.submittedCount??u.submittedJobs??0)||0);

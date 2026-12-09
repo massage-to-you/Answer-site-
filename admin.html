@@ -2383,19 +2383,62 @@ async function deleteJob(id){
  if(!await websiteConfirm("Permanently delete Job ID "+id+"?","Delete Job"))return;
  try{
   const job=jobs.find(x=>x.id===id);
+  const batch=writeBatch(db);
+  const jobRef=doc(db,"jobs",id);
+  let profile=null;
+  let userDocId="";
   if(job?.authorUID && job.authorUID!=="Admin"){
-   const userRef=doc(db,"users",job.authorUID),userSnap=await getDoc(userRef);
+   // Use the profile document ID stored on the submitted job. Older jobs
+   // fall back to authorUID, which was the profile ID in the legacy format.
+   userDocId=String(job.authorUserDocId||job.authorUID);
+   const userRef=doc(db,"users",userDocId);
+   const userSnap=await getDoc(userRef);
    if(userSnap.exists()){
-    const profile=userSnap.data(),failedIds=Array.isArray(profile.unsuccessfulJobIds)?profile.unsuccessfulJobIds.map(String):[];
+    profile=userSnap.data()||{};
+    const failedIds=Array.isArray(profile.unsuccessfulJobIds)
+      ? profile.unsuccessfulJobIds.map(String) : [];
     const failureId=String(job.failureTrackingId||id);
     if(!failedIds.includes(failureId)){
      failedIds.push(failureId);
-     const submitted=Number(profile.submittedCount||0),fail=failedIds.length,successful=Math.max(0,submitted-fail);
-     await updateDoc(userRef,{unsuccessfulJobIds:failedIds,unsuccessfulAnswers:fail,successfulAnswers:successful,successRate:submitted?Number((successful/submitted*100).toFixed(2)):0,updatedAt:new Date().toISOString()});
+     const submitted=Math.max(0,Number(profile.submittedCount||0));
+     const fail=Math.min(submitted,failedIds.length);
+     const successful=Math.max(0,submitted-fail);
+     const successRate=submitted?Number((successful/submitted*100).toFixed(2)):0;
+     const nextProfile={
+      ...profile,
+      unsuccessfulJobIds:failedIds,
+      unsuccessfulAnswers:fail,
+      successfulAnswers:successful,
+      successRate
+     };
+     batch.update(userRef,{
+      unsuccessfulJobIds:failedIds,
+      unsuccessfulAnswers:fail,
+      successfulAnswers:successful,
+      successRate,
+      updatedAt:new Date().toISOString()
+     });
+     profile=nextProfile;
     }
+    // Keep the public leaderboard mirror consistent with the profile in the
+    // same atomic batch as the admin deletion.
+    const balance=calcBalanceOf(profile);
+    const submitted=Math.max(0,Number(profile.submittedCount||0));
+    const successful=Math.max(0,Number(profile.successfulAnswers||0));
+    const unsuccessful=Math.max(0,Number(profile.unsuccessfulAnswers||0));
+    batch.set(doc(db,"publicTopUsers",userDocId),{
+     uid:String(profile.uid||userDocId),
+     loginId:String(loginOf({...profile,id:userDocId})||userDocId),
+     name:String(profile.name||""),
+     balance:Number.isFinite(balance)?Math.max(0,balance):0,
+     submittedCount:submitted,
+     successfulJobs:successful,
+     unsuccessfulAnswers:unsuccessful
+    });
    }
   }
-  await deleteDoc(doc(db,"jobs",id));
+  batch.delete(jobRef);
+  await batch.commit();
   await logAction("Deleted job",id);
   await loadJobs();
   toast("Job deleted.");

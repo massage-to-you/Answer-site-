@@ -739,7 +739,7 @@ service cloud.firestore {
       );
       allow update: if isAdmin() || (
         isRegularUser() &&
-        resource.data.uid == request.auth.uid &&
+        (resource.data.uid == request.auth.uid || userId == request.auth.uid) &&
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.keys().hasOnly([
           "uid", "loginId", "name", "balance", "submittedCount", "successfulJobs", "unsuccessfulAnswers"

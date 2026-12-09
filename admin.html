@@ -2388,44 +2388,48 @@ async function deleteJob(id){
   let profile=null;
   let userDocId="";
   if(job?.authorUID && job.authorUID!=="Admin"){
-   // Use the profile document ID stored on the submitted job. Older jobs
-   // fall back to authorUID, which was the profile ID in the legacy format.
+   // Resolve the original profile document, including legacy jobs.
    userDocId=String(job.authorUserDocId||job.authorUID);
    const userRef=doc(db,"users",userDocId);
    const userSnap=await getDoc(userRef);
    if(userSnap.exists()){
     profile=userSnap.data()||{};
-    const failedIds=Array.isArray(profile.unsuccessfulJobIds)
-      ? profile.unsuccessfulJobIds.map(String) : [];
-    const failureId=String(job.failureTrackingId||id);
-    if(!failedIds.includes(failureId)){
-     failedIds.push(failureId);
-     const submitted=Math.max(0,Number(profile.submittedCount||0));
-     const fail=Math.min(submitted,failedIds.length);
-     const successful=Math.max(0,submitted-fail);
-     const successRate=submitted?Number((successful/submitted*100).toFixed(2)):0;
-     const nextProfile={
-      ...profile,
-      unsuccessfulJobIds:failedIds,
-      unsuccessfulAnswers:fail,
-      successfulAnswers:successful,
-      successRate
-     };
-     batch.update(userRef,{
-      unsuccessfulJobIds:failedIds,
-      unsuccessfulAnswers:fail,
-      successfulAnswers:successful,
-      successRate,
-      updatedAt:new Date().toISOString()
-     });
-     profile=nextProfile;
-    }
-    // Keep the public leaderboard mirror consistent with the profile in the
-    // same atomic batch as the admin deletion.
-    const balance=calcBalanceOf(profile);
     const submitted=Math.max(0,Number(profile.submittedCount||0));
-    const successful=Math.max(0,Number(profile.successfulAnswers||0));
-    const unsuccessful=Math.max(0,Number(profile.unsuccessfulAnswers||0));
+    // User Delete records IDs in V2, while legacy Submit validation reads
+    // unsuccessfulJobIds. Merge both lists and persist the same IDs in both
+    // fields so Admin Delete and the next Submit use one consistent count.
+    const legacyIds=Array.isArray(profile.unsuccessfulJobIds)
+      ? profile.unsuccessfulJobIds.map(String) : [];
+    const v2Ids=Array.isArray(profile.unsuccessfulJobIdsV2)
+      ? profile.unsuccessfulJobIdsV2.map(String) : [];
+    const failedIds=[...new Set([...legacyIds,...v2Ids,String(id)])];
+    if(failedIds.length>submitted){
+     throw new Error("Delete count exceeds submitted jobs; profile statistics need review.");
+    }
+    const fail=failedIds.length;
+    const successful=Math.max(0,submitted-fail);
+    const successRate=submitted?Number((successful/submitted*100).toFixed(2)):0;
+    const now=new Date().toISOString();
+    profile={
+     ...profile,
+     unsuccessfulJobIds:failedIds,
+     unsuccessfulJobIdsV2:failedIds,
+     unsuccessfulAnswers:fail,
+     deleteCount:fail,
+     successfulAnswers:successful,
+     successRate
+    };
+    batch.update(userRef,{
+     unsuccessfulJobIds:failedIds,
+     unsuccessfulJobIdsV2:failedIds,
+     unsuccessfulAnswers:fail,
+     deleteCount:fail,
+     successfulAnswers:successful,
+     successRate,
+     updatedAt:now
+    });
+    // Keep the public leaderboard mirror in the same atomic batch.
+    const balance=calcBalanceOf(profile);
     batch.set(doc(db,"publicTopUsers",userDocId),{
      uid:String(profile.uid||userDocId),
      loginId:String(loginOf({...profile,id:userDocId})||userDocId),
@@ -2433,7 +2437,7 @@ async function deleteJob(id){
      balance:Number.isFinite(balance)?Math.max(0,balance):0,
      submittedCount:submitted,
      successfulJobs:successful,
-     unsuccessfulAnswers:unsuccessful
+     unsuccessfulAnswers:fail
     });
    }
   }

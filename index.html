@@ -5347,21 +5347,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           if (hasBalanceOverride) userUpdate.balanceOverride = finalBalance;
 
           submitDiagnosticStage = "Committing the new answer and account statistics";
+          // Keep the core submission atomic: the job and account statistics
+          // must succeed or fail together. The public leaderboard is a derived
+          // mirror and is updated separately after this transaction commits.
           transaction.set(jobRef, payload);
           transaction.update(userDocRef, userUpdate);
-          const publicUserRef = doc(db, "publicTopUsers", currentUserDocId || currentUser.uid);
-          const publicUserData = { ...freshUser, ...userUpdate };
-          const publicSubmitted = Math.max(0, Number(publicUserData.submittedCount ?? 0) || 0);
-          const publicFailed = Math.max(0, Number(publicUserData.unsuccessfulAnswers ?? 0) || 0);
-          transaction.set(publicUserRef, {
-            uid: currentUser.uid,
-            loginId: String(publicUserData.loginId || currentUser.uid),
-            name: String(publicUserData.name || ""),
-            balance: Math.max(0, Number(publicUserData.balance ?? 0) || 0),
-            submittedCount: publicSubmitted,
-            successfulJobs: Math.max(0, Number(publicUserData.successfulAnswers ?? 0) || 0),
-            unsuccessfulAnswers: publicFailed
-          });
 
           committedUserData = {
             ...freshUser,
@@ -5370,6 +5360,25 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         });
 
         currentUserData = { ...currentUserData, ...committedUserData };
+
+        // A leaderboard mirror failure must never roll back or misreport a
+        // successfully committed answer. Keep this write isolated and logged.
+        try {
+          const publicUserRef = doc(db, "publicTopUsers", currentUserDocId || currentUser.uid);
+          const publicSubmitted = Math.max(0, Number(committedUserData.submittedCount ?? 0) || 0);
+          const publicFailed = Math.max(0, Number(committedUserData.unsuccessfulAnswers ?? 0) || 0);
+          await setDoc(publicUserRef, {
+            uid: currentUser.uid,
+            loginId: String(committedUserData.loginId || currentUser.uid),
+            name: String(committedUserData.name || ""),
+            balance: Math.max(0, Number(committedUserData.balance ?? 0) || 0),
+            submittedCount: publicSubmitted,
+            successfulJobs: Math.max(0, Number(committedUserData.successfulAnswers ?? 0) || 0),
+            unsuccessfulAnswers: publicFailed
+          });
+        } catch (leaderboardSyncError) {
+          console.warn("Answer submitted, but public Top Users mirror sync failed:", leaderboardSyncError);
+        }
 
         await loadAllJobs();
         renderUserWallets();

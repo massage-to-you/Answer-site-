@@ -2204,30 +2204,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         </div>
       </div>
 
-      <!-- Telegram Web Window: follows the same card, expand and reload pattern as WorkUpJob. -->
-      <div class="windows-grid" id="sec-telegram-window">
-        <div class="window-card" id="telegram-window-card">
-          <div class="window-header">
-            <span><i class="fa-brands fa-telegram"></i> Telegram Web</span>
-            <div class="window-controls">
-              <button type="button" class="win-action-btn" id="telegramExpandBtn" onclick="toggleExpandWindow('telegram-window-card', this)" title="Expand / Shrink Window">
-                <i class="fa-solid fa-up-right-and-down-left-from-center"></i> Expand
-              </button>
-              <button type="button" class="win-action-btn" onclick="reloadWindow('telegram-web-frame')" title="Reload Telegram Web">
-                <i class="fa-solid fa-rotate-right"></i> Reload
-              </button>
-            </div>
-          </div>
-          <div class="window-frame-scroll-wrap">
-            <iframe id="telegram-web-frame" name="answer_site_telegram_web" class="window-frame"
-              src="about:blank" data-src="https://web.telegram.org/a/" title="Telegram Web"
-              sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"
-              allow="clipboard-read; clipboard-write"></iframe>
-          </div>
-          <div class="window-note"><span>Telegram Web · Embedded Window</span></div>
-        </div>
-      </div>
-
     </section>
 
     <!-- ================= 2. MY PROFILE VIEW ================= -->
@@ -2639,7 +2615,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         setTimeout(restoreHomeScroll, 800);
         setTimeout(restoreHomeScroll, 1500);
         window.addEventListener("load", restoreHomeScroll, { once: true });
-        ["ui-win1-frame", "ui-win2-frame", "telegram-web-frame"].forEach(id => {
+        ["ui-win1-frame", "ui-win2-frame"].forEach(id => {
           document.getElementById(id)?.addEventListener("load", restoreHomeScroll);
         });
         setTimeout(restoreHomeScroll, 2500);
@@ -4485,7 +4461,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         setDisplay("demoTopUsersShortcut", "block");
         setDisplay("sec-post-shortcut", "none");
         setDisplay("sec-windows", "none");
-        setDisplay("sec-telegram-window", "none");
         setDisplay("walletStrip", "grid");
         setDisplay("homeBalanceBox", "block");
         setDisplay("homeDepositBox", "block");
@@ -4596,8 +4571,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       document.body.style.visibility = "visible";
       applyExpiredAccountState(expired);
       if (!expired) {
-        const telegramFrame = document.getElementById("telegram-web-frame");
-        if (telegramFrame && telegramFrame.dataset.src) telegramFrame.src = telegramFrame.dataset.src;
         let savedView = "home";
         try { savedView = sessionStorage.getItem("answer_site_active_view") || "home"; } catch (_) {}
         if (savedView !== "home" && document.getElementById("view-" + savedView)) {

@@ -47,9 +47,12 @@ function render(){
   const status=document.createElement('div');status.className='status';status.textContent='Status: '+entry.status;
   const actions=document.createElement('div');actions.className='actions';
   const approve=document.createElement('button');approve.className='approve';approve.type='button';approve.textContent='Approve (demo)';
-  approve.addEventListener('click',()=>{entry.status='Approved (demo)';msg.textContent='Demo status changed. Balance remains unchanged.';render();});
   const reject=document.createElement('button');reject.className='reject';reject.type='button';reject.textContent='Reject (demo)';
-  reject.addEventListener('click',()=>{entry.status='Rejected (demo)';msg.textContent='Demo status changed. Balance remains unchanged.';render();});
+  const decided=entry.status!=='Pending';
+  approve.disabled=decided;reject.disabled=decided;
+  if(decided){approve.style.opacity='.45';reject.style.opacity='.45';approve.style.cursor='not-allowed';reject.style.cursor='not-allowed';}
+  approve.addEventListener('click',()=>{if(entry.status!=='Pending')return;entry.status='Approved (demo)';msg.textContent='Demo request approved. Balance remains unchanged.';render();});
+  reject.addEventListener('click',()=>{if(entry.status!=='Pending')return;entry.status='Rejected (demo)';msg.textContent='Demo request rejected. Balance remains unchanged.';render();});
   actions.append(approve,reject);wrap.append(top,status,actions);list.append(wrap);
  });
 }

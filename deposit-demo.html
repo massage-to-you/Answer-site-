@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deposit Demo — Answer Site</title>
+<style>
+:root{color-scheme:dark;--bg:#060913;--panel:#0d1324;--line:#263452;--blue:#2563eb;--cyan:#38bdf8;--muted:#9aa9c4}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f7ff;font:15px system-ui,-apple-system,Segoe UI,sans-serif;padding:24px}
+main{max-width:520px;margin:24px auto}.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 18px 50px #0005}
+h1{font-size:23px;margin:0 0 8px}.muted{color:var(--muted);line-height:1.5}.warning{margin:18px 0;padding:12px;border:1px solid #8b6b2b;background:#382b12;border-radius:12px;color:#ffe2a1;font-size:13px}
+label{display:block;margin:16px 0 7px;color:#c8d5ed}input,select{width:100%;padding:13px;border:1px solid var(--line);border-radius:10px;background:#080e1d;color:#fff;font:inherit;outline:none}input:focus,select:focus{border-color:var(--cyan)}
+button{width:100%;margin-top:18px;padding:13px;border:0;border-radius:10px;background:var(--blue);color:white;font-weight:700;font-size:15px}
+#message{margin-top:14px;min-height:22px;font-weight:600}.list{margin-top:20px;border-top:1px solid var(--line);padding-top:14px}.item{padding:10px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px}.tag{color:#facc15}
+small{display:block;margin-top:18px;color:var(--muted);line-height:1.5}
+</style>
+</head>
+<body><main><section class="card">
+<h1>Deposit Request — Demo</h1>
+<p class="muted">এটি শুধু ফর্ম যাচাইয়ের নমুনা। এখানে কোনো পেমেন্ট, SMS যাচাই, Firebase write বা Balance update হয় না।</p>
+<div class="warning">DEMO ONLY — বাস্তব bKash/Nagad নম্বর, PIN বা OTP দেবেন না। পরীক্ষার জন্য কাল্পনিক তথ্য ব্যবহার করুন।</div>
+<form id="demoForm">
+<label for="method">Payment method (sample)</label>
+<select id="method"><option>bKash (demo)</option><option>Nagad (demo)</option><option>Rocket (demo)</option></select>
+<label for="amount">Amount (demo)</label>
+<input id="amount" type="number" min="1" step="1" placeholder="যেমন 100" required>
+<label for="trx">Sample TrxID</label>
+<input id="trx" maxlength="40" placeholder="যেমন TEST-001" autocomplete="off" required>
+<button type="submit">Test demo request</button>
+</form>
+<div id="message" role="status"></div>
+<div class="list"><strong>এই পেজে জমা হওয়া Demo entries</strong><div id="entries" class="muted">এখনো কোনো পরীক্ষা হয়নি।</div></div>
+<small>পেজ রিফ্রেশ করলে পরীক্ষার তালিকা মুছে যাবে। এটি ইচ্ছাকৃতভাবে কোনো সার্ভার বা স্থায়ী ডেটাবেসে কিছু সংরক্ষণ করে না।</small>
+</section></main>
+<script>
+const seen=new Set();const entries=[];
+const form=document.getElementById('demoForm'),msg=document.getElementById('message'),list=document.getElementById('entries');
+form.addEventListener('submit',e=>{
+ e.preventDefault();
+ const amount=Number(document.getElementById('amount').value);
+ const trx=document.getElementById('trx').value.trim().toUpperCase();
+ const method=document.getElementById('method').value;
+ if(!trx){msg.textContent='TrxID দিন।';return}
+ if(!Number.isFinite(amount)||amount<=0){msg.textContent='সঠিক Demo amount দিন।';return}
+ if(seen.has(trx)){msg.textContent='এই Demo TrxID আগে ব্যবহার করা হয়েছে।';return}
+ seen.add(trx);entries.unshift({method,amount,trx});
+ msg.textContent='Demo request accepted — কোনো টাকা বা Balance পরিবর্তন হয়নি।';
+ list.innerHTML=entries.map(x=>'<div class="item"><span>'+x.method+' · '+x.trx+'</span><span class="tag">DEMO · '+x.amount+'</span></div>').join('');
+ form.reset();
+});
+</script></body></html>

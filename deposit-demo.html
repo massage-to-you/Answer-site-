@@ -30,7 +30,7 @@ small{display:block;margin-top:18px;color:var(--muted);line-height:1.5}
 </form>
 <div id="message" role="status"></div>
 <div class="list"><strong>Demo requests (Admin simulation)</strong><div id="entries" class="muted">এখনো কোনো পরীক্ষা হয়নি।</div></div>
-<small>প্রতিটি নতুন request প্রথমে Pending থাকবে। Approve/Reject শুধু এই পেজের অস্থায়ী Demo status বদলায়—কোনো টাকা বা Balance পরিবর্তন হয় না। পেজ রিফ্রেশ করলে সব Demo data মুছে যাবে।</small>
+<small>প্রতিটি Demo request জমা হলে ১ সেকেন্ডের মধ্যে সিস্টেম নিজে থেকে কাল্পনিক Success/Failed ফল দেখাবে। এটি কোনো আসল Payment যাচাই করে না এবং কোনো টাকা বা Balance পরিবর্তন করে না। পেজ রিফ্রেশ করলে সব Demo data মুছে যাবে।</small>
 </section></main>
 <script>
 const seen=new Set(),entries=[];
@@ -45,15 +45,7 @@ function render(){
   const tag=document.createElement('span');tag.className='tag';tag.textContent='DEMO';
   top.append(info,tag);
   const status=document.createElement('div');status.className='status';status.textContent='Status: '+entry.status;
-  const actions=document.createElement('div');actions.className='actions';
-  const approve=document.createElement('button');approve.className='approve';approve.type='button';approve.textContent='Approve (demo)';
-  const reject=document.createElement('button');reject.className='reject';reject.type='button';reject.textContent='Reject (demo)';
-  const decided=entry.status!=='Pending';
-  approve.disabled=decided;reject.disabled=decided;
-  if(decided){approve.style.opacity='.45';reject.style.opacity='.45';approve.style.cursor='not-allowed';reject.style.cursor='not-allowed';}
-  approve.addEventListener('click',()=>{if(entry.status!=='Pending')return;entry.status='Approved (demo)';msg.textContent='Demo request approved. Balance remains unchanged.';render();});
-  reject.addEventListener('click',()=>{if(entry.status!=='Pending')return;entry.status='Rejected (demo)';msg.textContent='Demo request rejected. Balance remains unchanged.';render();});
-  actions.append(approve,reject);wrap.append(top,status,actions);list.append(wrap);
+  wrap.append(top,status);list.append(wrap);
  });
 }
 form.addEventListener('submit',e=>{
@@ -64,6 +56,7 @@ form.addEventListener('submit',e=>{
  if(!trx){msg.textContent='TrxID দিন।';return;}
  if(!Number.isFinite(amount)||amount<=0){msg.textContent='সঠিক Demo amount দিন।';return;}
  if(seen.has(trx)){msg.textContent='এই Demo TrxID আগে ব্যবহার করা হয়েছে।';return;}
- seen.add(trx);entries.unshift({method,amount,trx,status:'Pending'});msg.textContent='Demo request added as Pending. No money or Balance changed.';render();form.reset();
+ const entry={method,amount,trx,status:'Verifying (demo)…'};seen.add(trx);entries.unshift(entry);msg.textContent='Demo request submitted. Automatic test result is being generated.';render();form.reset();
+ setTimeout(()=>{if(!entries.includes(entry))return;entry.status=Math.random()<0.7?'Success (simulated)':'Failed (simulated)';msg.textContent='Demo verification finished. No real payment was checked and Balance is unchanged.';render();},1000);
 });
 </script></body></html>

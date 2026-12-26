@@ -3303,6 +3303,21 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const btn = document.getElementById("submitDepositBtn");
       btn.disabled = true;
       try {
+        // Prevent the same account from submitting the same TrxID more than once.
+        const ownRequests = await getDocs(query(
+          collection(db, "depositWithdrawRequests"),
+          where("uid", "==", currentUser.uid)
+        ));
+        const duplicateTrx = ownRequests.docs.some(docSnap => {
+          const data = docSnap.data();
+          return data.type === "deposit" &&
+            String(data.trxId || "").trim().toLowerCase() === trxId.toLowerCase();
+        });
+        if (duplicateTrx) {
+          showToast("This Transaction ID has already been submitted.");
+          return;
+        }
+
         await addDoc(collection(db, "depositWithdrawRequests"), {
           type: "deposit",
           uid: currentUser.uid,

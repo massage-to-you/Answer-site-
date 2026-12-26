@@ -1746,7 +1746,7 @@ function renderDwRequests(){
    <td>${esc(r.method||r.paymentMethod||"—")}<div class="small">Acc: ${esc(r.accountNumber||r.mobile||r.senderNumber||"—")}</div></td>
    <td><strong>${fmtMoney(amt)}</strong><div class="small">Trx: ${esc(r.trxId||"—")}</div></td>
    <td>${esc(bdDate(r.createdAt))}</td>
-   <td><span class="tag ${rStatus==="pending"?"warn":rStatus==="approved"?"":"bad"}">${esc(rStatus)}</span></td>
+   <td><span class="tag ${rStatus==="pending"?"warn":rStatus==="approved"?"":"bad"}">${esc(rStatus)}</span>${rType==="deposit"?`<div class="small">SMS: ${esc(String(r.smsMatchStatus||"not checked").toUpperCase())}</div>`:""}</td>
    <td>
     <button class="btn success" data-dw-action="approved" data-dw-id="${esc(r.id)}">Approve</button>
     <button class="btn danger" data-dw-action="rejected" data-dw-id="${esc(r.id)}">Reject</button>

@@ -3326,15 +3326,18 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           accountNumber: senderNumber,
           trxId,
           amount: Number(amount.toFixed(2)),
-          status: "pending",
-          createdAt: new Date().toISOString()
+          status: "approved",
+          approvalMode: "test-only-no-credit",
+          approvalNote: "Test approval only; payment was not verified and no balance was added.",
+          createdAt: new Date().toISOString(),
+          approvedAt: new Date().toISOString()
         });
         e.target.reset();
         updateDepositSendNumber();
         await loadMyDwHistory();
         await showAnswerDeleteDialog({
-          title: "Deposit Request",
-          message: "Your deposit request has been submitted and is waiting for admin review. No balance is added automatically.",
+          title: "Test Deposit Approved",
+          message: "Your deposit information was accepted for this project test. This is not a verified payment. No balance has been added.",
           confirmText: "OK"
         });
       } catch (err) {

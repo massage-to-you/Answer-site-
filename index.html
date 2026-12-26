@@ -3339,9 +3339,9 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           if (!messageDigits.includes(senderNeedle)) continue;
 
           // Accept common SMS amount formats such as 1,000 / 1000.00 / Tk 1000.
-          const amountTokens = message.match(/(?:tk|bdt|amount|received)?\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)/gi) || [];
+          const amountTokens = message.match(/(?:tk|bdt|amount|received)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/gi) || [];
           const amountMatches = amountTokens.some(token => {
-            const numeric = token.match(/[0-9][0-9,]*(?:\\.[0-9]{1,2})?/);
+            const numeric = token.match(/[0-9][0-9,]*(?:\.[0-9]{1,2})?/);
             if (!numeric) return false;
             const parsed = Number(numeric[0].replace(/,/g, ""));
             return Number.isFinite(parsed) && Math.abs(parsed - amountValue) < 0.001;

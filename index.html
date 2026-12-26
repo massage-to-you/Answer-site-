@@ -3303,7 +3303,14 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const btn = document.getElementById("submitDepositBtn");
       btn.disabled = true;
       try {
-        // Prevent duplicate transaction IDs for this account.
+        const normalizeDigits = value => String(value || "").replace(/[^0-9]/g, "");
+        const normalizeText = value => String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+        const trxNeedle = normalizeText(trxId);
+        const senderNeedle = normalizeDigits(senderNumber);
+        const amountValue = Number(amount.toFixed(2));
+        const methodNeedle = String(method || "").toLowerCase();
+
+        // Prevent reuse of a transaction ID already submitted by this account.
         const ownRequests = await getDocs(query(
           collection(db, "depositWithdrawRequests"),
           where("uid", "==", currentUser.uid)
@@ -3318,7 +3325,39 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           return;
         }
 
-        // Record the request for review only. Never change either wallet balance here.
+        // Compare the form details with the SMS Forwarder inbox.
+        const inboxSnap = await getDocs(collection(db, "projectSmsInbox"));
+        let matchedSms = null;
+        for (const smsDoc of inboxSnap.docs) {
+          const sms = smsDoc.data() || {};
+          const message = String(sms.message || "");
+          const normalizedMessage = normalizeText(message);
+          const messageDigits = normalizeDigits(message);
+          const filterName = String(sms.filterName || "").toLowerCase();
+
+          if (!normalizedMessage.includes(trxNeedle)) continue;
+          if (!messageDigits.includes(senderNeedle)) continue;
+
+          // Accept common SMS amount formats such as 1,000 / 1000.00 / Tk 1000.
+          const amountTokens = message.match(/(?:tk|bdt|amount|received)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)/gi) || [];
+          const amountMatches = amountTokens.some(token => {
+            const numeric = token.match(/[0-9][0-9,]*(?:\\.[0-9]{1,2})?/);
+            if (!numeric) return false;
+            const parsed = Number(numeric[0].replace(/,/g, ""));
+            return Number.isFinite(parsed) && Math.abs(parsed - amountValue) < 0.001;
+          });
+          if (!amountMatches) continue;
+
+          if ((methodNeedle.includes("bkash") && !filterName.includes("bkash")) ||
+              (methodNeedle.includes("nagad") && !filterName.includes("nagad")) ||
+              (methodNeedle.includes("rocket") && !filterName.includes("rocket")) ||
+              (methodNeedle.includes("upay") && !filterName.includes("upay"))) continue;
+
+          matchedSms = { id: smsDoc.id, receivedTime: sms.receivedTime || "" };
+          break;
+        }
+
+        const matched = Boolean(matchedSms);
         await addDoc(collection(db, "depositWithdrawRequests"), {
           type: "deposit",
           uid: currentUser.uid,
@@ -3326,21 +3365,26 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           method,
           accountNumber: senderNumber,
           trxId,
-          amount: Number(amount.toFixed(2)),
-          status: "pending",
-          approvalMode: "manual-verification-required",
+          amount: amountValue,
+          status: matched ? "matched" : "rejected",
+          approvalMode: "sms-match-test-only",
+          smsMatched: matched,
+          smsInboxId: matchedSms ? matchedSms.id : "",
           createdAt: new Date().toISOString()
         });
+
         e.target.reset();
         updateDepositSendNumber();
         await loadMyDwHistory();
         await showAnswerDeleteDialog({
-          title: "Deposit Request Received",
-          message: `Your ${method} deposit request for ${fmtMoney(amount)} BDT has been received. Transaction ID: ${trxId}. The payment will remain pending until it is verified. Your balance has not been changed.`,
+          title: matched ? "SMS Match Successful" : "Payment Failed",
+          message: matched
+            ? `The submitted Sender Number, Transaction ID and Amount match an SMS in the inbox for ${method}. This is an SMS match result only; no payment has been provider-verified and your balance has not been changed.`
+            : `No matching ${method} SMS was found for the submitted Sender Number, Transaction ID and Amount. Please check the information and try again. Your balance has not been changed.`,
           confirmText: "OK"
         });
       } catch (err) {
-        showToast("Deposit request failed: " + (err.message || err));
+        showToast("Deposit check failed: " + (err.message || err));
       } finally {
         isSubmittingWallet = false;
         btn.disabled = false;

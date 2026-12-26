@@ -4533,6 +4533,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
       currentUser = user;
       startHomeSessionExpiry(user);
+      if (homeSessionExpiryHandled) return;
       isDemoMode = !!user.isAnonymous;
       startTopUsersListeners();
       loadSeenNotifications();

@@ -923,6 +923,12 @@ match /users/{userId} {
       allow update, delete: if isAdmin();
     }
 
+    // SMS inbox is backend-only. Client apps must never read or write forwarded SMS.
+    // Apps Script uses its server-side OAuth token to access this collection.
+    match /projectSmsInbox/{smsId} {
+      allow read, write: if false;
+    }
+
     // NOTIFICATIONS
     match /notifications/{notifId} {
       allow read: if isAdmin() || (

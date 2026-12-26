@@ -3303,7 +3303,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const btn = document.getElementById("submitDepositBtn");
       btn.disabled = true;
       try {
-        // Prevent the same account from submitting the same TrxID more than once.
+        // Prevent duplicate transaction IDs for this account.
         const ownRequests = await getDocs(query(
           collection(db, "depositWithdrawRequests"),
           where("uid", "==", currentUser.uid)
@@ -3318,6 +3318,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           return;
         }
 
+        // Record the request for review only. Never change either wallet balance here.
         await addDoc(collection(db, "depositWithdrawRequests"), {
           type: "deposit",
           uid: currentUser.uid,
@@ -3326,22 +3327,20 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           accountNumber: senderNumber,
           trxId,
           amount: Number(amount.toFixed(2)),
-          status: "approved",
-          approvalMode: "test-only-no-credit",
-          approvalNote: "Test approval only; payment was not verified and no balance was added.",
-          createdAt: new Date().toISOString(),
-          approvedAt: new Date().toISOString()
+          status: "pending",
+          approvalMode: "manual-verification-required",
+          createdAt: new Date().toISOString()
         });
         e.target.reset();
         updateDepositSendNumber();
         await loadMyDwHistory();
         await showAnswerDeleteDialog({
-          title: "Test Deposit Approved",
-          message: "Your deposit information was accepted for this project test. This is not a verified payment. No balance has been added.",
+          title: "Deposit Request Received",
+          message: `Your ${method} deposit request for ${fmtMoney(amount)} BDT has been received. Transaction ID: ${trxId}. The payment will remain pending until it is verified. Your balance has not been changed.`,
           confirmText: "OK"
         });
       } catch (err) {
-        showToast("Deposit failed: " + (err.message || err));
+        showToast("Deposit request failed: " + (err.message || err));
       } finally {
         isSubmittingWallet = false;
         btn.disabled = false;

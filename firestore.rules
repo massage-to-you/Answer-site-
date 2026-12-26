@@ -886,7 +886,10 @@ match /users/{userId} {
 
     // DEPOSIT AND WITHDRAW REQUESTS
     match /depositWithdrawRequests/{reqId} {
+      // Client-side creation is limited to withdrawals. Deposit requests
+      // must be created by the authenticated server-side SMS verifier.
       allow create: if isRegularUser() &&
+        request.resource.data.type == "withdraw" &&
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.keys().hasOnly([
           "type", "uid", "loginId", "method",
@@ -898,28 +901,16 @@ match /users/{userId} {
           "accountNumber", "amount", "status",
           "createdAt"
         ]) &&
-        request.resource.data.type in ["deposit",
-          "withdraw"] &&
         request.resource.data.status == "pending" &&
         request.resource.data.amount is number &&
         request.resource.data.amount > 0 &&
         request.resource.data.loginId is string &&
         request.resource.data.method is string &&
         request.resource.data.accountNumber is string &&
-        request.resource.data.createdAt is string &&
-        (
-          request.resource.data.type == "withdraw" ||
-          (
-            request.resource.data.type == "deposit" &&
-            request.resource.data.trxId is string &&
-            request.resource.data.trxId.size() > 0
-          )
-        );
+        request.resource.data.createdAt is string;
 
       allow read: if isAdmin() ||
-        (isSignedIn() && resource.data.uid ==
-          request.auth.uid);
-
+        (isSignedIn() && resource.data.uid == request.auth.uid);
       allow update, delete: if isAdmin();
     }
 

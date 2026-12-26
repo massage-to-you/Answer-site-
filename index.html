@@ -3299,52 +3299,51 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         showToast(`Minimum deposit amount is ${fmtMoney(minD)} BDT.`);
         return;
       }
+      if (!["bkash", "nagad"].includes(String(method).toLowerCase())) {
+        showToast("Only bKash and Nagad SMS verification is currently supported.");
+        return;
+      }
 
       isSubmittingWallet = true;
       const btn = document.getElementById("submitDepositBtn");
       btn.disabled = true;
       try {
-        // Check this user's own request history for a repeated TrxID.
-        // SMS inbox is deliberately not readable from the public website.
-        const ownRequests = await getDocs(query(
-          collection(db, "depositWithdrawRequests"),
-          where("uid", "==", currentUser.uid)
-        ));
-        const normalizedTrx = String(trxId).trim().toLowerCase();
-        const duplicateTrx = ownRequests.docs.some(docSnap => {
-          const data = docSnap.data() || {};
-          return data.type === "deposit" &&
-            String(data.trxId || "").trim().toLowerCase() === normalizedTrx;
+        const idToken = await currentUser.getIdToken(true);
+        const response = await fetch("https://script.google.com/macros/s/AKfycbxj4rcMo8fY3DUl8kBNEc6aWj0Pm5gg1si_Bom_t4j9dNm4Gw4E6SRwCsGVJx3mf4Y3vg/exec", {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "verifyAndCreateDeposit",
+            idToken,
+            method,
+            senderNumber,
+            trxId,
+            amount: Number(amount.toFixed(2)),
+            loginId: String(currentUserData.loginId || currentUser.uid)
+          })
         });
-        if (duplicateTrx) {
-          showToast("This Transaction ID has already been submitted.");
-          return;
+        const result = await response.json();
+        if (!result || result.success !== true) {
+          const messages = {
+            INVALID_PAYMENT_DETAILS: "SMS details did not match. Check sender number, TrxID and amount.",
+            DUPLICATE_TRX: "This Transaction ID has already been used.",
+            SMS_NOT_FOUND: "No matching forwarded SMS was found yet.",
+            AUTH_FAILED: "Your login verification expired. Please log in again.",
+            SERVICE_ERROR: "Verification service is temporarily unavailable."
+          };
+          throw new Error(messages[result.code] || result.message || "Deposit verification failed.");
         }
-
-        // Create a pending request only. Admin will manually verify the payment.
-        // No SMS text match can approve a deposit or change the user's balance.
-        await addDoc(collection(db, "depositWithdrawRequests"), {
-          type: "deposit",
-          uid: currentUser.uid,
-          loginId: currentUserData.loginId || currentUser.uid,
-          method,
-          accountNumber: senderNumber,
-          trxId,
-          amount: Number(amount.toFixed(2)),
-          status: "pending",
-          createdAt: new Date().toISOString()
-        });
 
         e.target.reset();
         updateDepositSendNumber();
         await loadMyDwHistory();
         await showAnswerDeleteDialog({
           title: "Deposit Request Submitted",
-          message: "Your deposit request is now Pending. Admin will manually review the payment and update your balance after verification.",
+          message: "SMS details matched. Your request is Pending Admin Approval; your balance has not been credited.",
           confirmText: "OK"
         });
       } catch (err) {
-        showToast("Deposit request failed: " + (err.message || err));
+        showToast("Deposit request not submitted: " + (err.message || err));
       } finally {
         isSubmittingWallet = false;
         btn.disabled = false;

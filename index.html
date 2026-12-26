@@ -4478,6 +4478,51 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (event.target?.id === "communityInviteBackdrop") closeCommunityInvite();
     });
 
+    const HOME_SESSION_KEY = "answerSiteSessionStart";
+    const HOME_SESSION_DURATION_MS = 24 * 60 * 60 * 1000;
+    let homeSessionExpiryAt = 0;
+    let homeSessionExpiryHandled = false;
+    let homeSessionExpiryTimer = null;
+
+    async function enforceHomeSessionExpiry() {
+      if (!currentUser || currentUser.isAnonymous || homeSessionExpiryHandled || !homeSessionExpiryAt) return;
+      if (Date.now() < homeSessionExpiryAt) return;
+
+      homeSessionExpiryHandled = true;
+      if (homeSessionExpiryTimer) clearTimeout(homeSessionExpiryTimer);
+      try { await signOut(auth); } catch (error) {
+        console.warn("Automatic session sign-out error:", error);
+      }
+      try { localStorage.removeItem(HOME_SESSION_KEY); } catch (_) {}
+      try { sessionStorage.clear(); } catch (_) {}
+      window.location.replace("login.html");
+    }
+
+    function startHomeSessionExpiry(user) {
+      if (!user || user.isAnonymous) return;
+
+      let startedAt = 0;
+      try { startedAt = Number(localStorage.getItem(HOME_SESSION_KEY) || 0); } catch (_) {}
+      if (!Number.isFinite(startedAt) || startedAt <= 0) {
+        startedAt = Date.now();
+        try { localStorage.setItem(HOME_SESSION_KEY, String(startedAt)); } catch (_) {}
+      }
+
+      homeSessionExpiryAt = startedAt + HOME_SESSION_DURATION_MS;
+      const remaining = homeSessionExpiryAt - Date.now();
+      if (remaining <= 0) {
+        enforceHomeSessionExpiry();
+      } else {
+        homeSessionExpiryTimer = window.setTimeout(enforceHomeSessionExpiry, remaining);
+      }
+    }
+
+    window.addEventListener("focus", enforceHomeSessionExpiry);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) enforceHomeSessionExpiry();
+    });
+    window.setInterval(enforceHomeSessionExpiry, 30000);
+
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
         hideSmoothReloadSpinner();
@@ -4487,6 +4532,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       }
 
       currentUser = user;
+      startHomeSessionExpiry(user);
       isDemoMode = !!user.isAnonymous;
       startTopUsersListeners();
       loadSeenNotifications();

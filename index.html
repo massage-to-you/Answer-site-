@@ -3314,10 +3314,46 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           status: "pending",
           createdAt: new Date().toISOString()
         });
+        // SCHOOL PROJECT TEST MODE: accepts only a manually supplied synthetic TESTPAY message.
+        // This never changes the real Firebase wallet balance or depositBalance.
+        let testNotice = "Deposit request submitted for admin approval.";
+        const testSms = window.prompt(
+          "TEST MODE ONLY\\nPaste a synthetic test message in this exact format:\\nTESTPAY|method=bKash|sender=017XXXXXXXX|amount=100|trx=ABC123|status=SUCCESS"
+        );
+        if (testSms && testSms.startsWith("TESTPAY|")) {
+          const fields = Object.fromEntries(testSms.split("|").slice(1).map(part => {
+            const pos = part.indexOf("=");
+            return pos > 0 ? [part.slice(0, pos).trim().toLowerCase(), part.slice(pos + 1).trim()] : ["", ""];
+          }).filter(([key, value]) => key && value));
+          const same = (a, b) => String(a || "").replace(/\\s+/g, "").toLowerCase() === String(b || "").replace(/\\s+/g, "").toLowerCase();
+          const smsAmount = Number(fields.amount);
+          const valid = same(fields.method, method) &&
+            same(fields.sender, senderNumber) &&
+            same(fields.trx, trxId) &&
+            Number.isFinite(smsAmount) &&
+            Math.abs(smsAmount - amount) < 0.001 &&
+            String(fields.status || "").toUpperCase() === "SUCCESS";
+          if (!valid) {
+            testNotice += " Test SMS did not match; Test Balance unchanged.";
+          } else {
+            const usedKey = "answerSite_test_used_trx_" + currentUser.uid;
+            const balanceKey = "answerSite_test_balance_" + currentUser.uid;
+            const used = JSON.parse(localStorage.getItem(usedKey) || "[]");
+            if (used.some(id => same(id, trxId))) {
+              testNotice += " Duplicate test TrxID blocked; Test Balance unchanged.";
+            } else {
+              const testBalance = Number(localStorage.getItem(balanceKey) || 0) + amount;
+              used.push(trxId);
+              localStorage.setItem(usedKey, JSON.stringify(used));
+              localStorage.setItem(balanceKey, String(Number(testBalance.toFixed(2))));
+              testNotice = "TEST SUCCESS — Test Balance: " + fmtMoney(testBalance) + " BDT. Real wallet balance was not changed.";
+            }
+          }
+        }
         e.target.reset();
         updateDepositSendNumber();
         await loadMyDwHistory();
-        await showAnswerDeleteDialog({title:"Deposit Request",message:"Deposit request submitted for admin approval.",confirmText:"OK"});
+        await showAnswerDeleteDialog({title:"Deposit Test",message:testNotice,confirmText:"OK"});
       } catch (err) {
         showToast("Deposit failed: " + (err.message || err));
       } finally {

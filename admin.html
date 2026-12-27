@@ -473,11 +473,9 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
       <div class="field"><label>SHOW ADMIN BUTTON TO TARGET USER</label><select id="showAdminButtonToTarget"><option value="false">Hide</option><option value="true">Show</option></select></div>
      </div>
 
-     <div class="subhead">Balance Reward, Deduction &amp; Deposit Renewal Fee</div>
-     <div class="notice">Users see their live Balance above the headline based on successful/unsuccessful answers and these rates, plus their admin-controlled Deposit Balance and the "Renew account with deposit balance" button below the headline.</div>
+     <div class="subhead">Admin-Controlled Balance &amp; Deposit Renewal Fee</div>
+     <div class="notice">Only Admin can add or change a user's withdrawable Balance from that user's profile. Posting, deleting or receiving dislikes on answers never changes Balance.</div>
      <div class="form-grid">
-      <div class="field"><label>REWARD PER SUCCESSFUL ANSWER</label><input id="rewardPerSuccess" type="number" step="0.01" min="0" value="0.00" placeholder="0.00"></div>
-      <div class="field"><label>DEDUCTION PER UNSUCCESSFUL ANSWER</label><input id="deductionPerFail" type="number" step="0.01" min="0" value="0.00" placeholder="0.00"></div>
       <div class="field"><label>DEPOSIT RENEWAL FEE (30 DAYS)</label><input id="depositRenewCost" type="number" step="0.01" min="0" value="4.00" placeholder="4.00"></div>
       <div class="field"><label>RENEW AMOUNT TEXT (e.g. 500 BDT)</label><input id="renewAmount" placeholder="500 BDT"></div>
      </div>
@@ -827,7 +825,7 @@ const {signInWithEmailAndPassword,onAuthStateChanged,signOut,getAuth,createUserW
 
 let users=[],jobs=[],renewRequests=[],dwRequests=[],supportTickets=[],activity=[],fields=[],archivedJobs=[],notificationsList=[],loginHistory=[],demoLoginHistory=[],kycNotesList=[];
 let selectedUserId=null,selectedTicketId=null;
-let homeRates={rewardPerSuccess:0,deductionPerFail:0,depositRenewCost:4};
+let homeRates={depositRenewCost:4};
 let sessionState={globalLogoutAt:"",globalLogoutReason:"",userLogouts:{}};
 
 const MENU_TOGGLE_ITEMS=[
@@ -860,17 +858,12 @@ const successRateOf=u=>{
  const fail=Math.min(submitted,Math.max(confirmed.length,Number(u.unsuccessfulAnswers||0))),successful=Math.max(0,submitted-fail);
  return submitted?Number((successful/submitted*100).toFixed(2)):0;
 };
-const calcBalanceOf=(u,submittedOverride=null,failOverride=null)=>{
- const saved=Number(u.balance);
- if(u.balance!==undefined && u.balance!==null && u.balance!=="" && Number.isFinite(saved))return Math.max(0,saved);
- if(u.balanceOverride!==undefined && u.balanceOverride!==null && u.balanceOverride!==""){
-  const ov=Number(u.balanceOverride);
-  if(Number.isFinite(ov))return Math.max(0,ov);
- }
- const sub=submittedOverride!==null?Number(submittedOverride):Number(u.submittedCount??0);
- const fail=failOverride!==null?Number(failOverride):Math.max(Array.isArray(u.unsuccessfulJobIds)?new Set(u.unsuccessfulJobIds.map(String)).size:0,Number(u.unsuccessfulAnswers||0));
- const succ=Math.max(0,sub-fail);
- return Math.max(0,(succ*Number(homeRates.rewardPerSuccess||0))-(fail*Number(homeRates.deductionPerFail||0)));
+const calcBalanceOf=(u)=>{
+ const saved=Number(u?.balance);
+ if(u?.balance!==undefined && u?.balance!==null && u?.balance!=="" && Number.isFinite(saved))return Math.max(0,saved);
+ const override=Number(u?.balanceOverride);
+ if(u?.balanceOverride!==undefined && u?.balanceOverride!==null && u?.balanceOverride!=="" && Number.isFinite(override))return Math.max(0,override);
+ return 0;
 };
 
 const DEFAULT_NOTIFICATION_TEMPLATES = {"answer_dislike":{"title":"Answer Dislike","message":"Your answer for Job ID {jobId} received dislike #{dislikeCount}. Dislikers: {dislikerIds}"},"dislike_submitted":{"title":"Dislike submitted","message":"Your dislike submitted successfully. ({jobId})."},"auto_deposit_renew_approved":{"title":"Account Renewed","message":"Your account renewal of {amount} BDT from Deposit Balance has been automatically approved! Your account is now valid until {validUntil}."},"deposit_approved":{"title":"Deposit Request Approved","message":"Your deposit request of {amount} BDT ({method}) has been approved by Admin. Trx ID: {trxId}"},"deposit_rejected":{"title":"Deposit Request Rejected","message":"Your deposit request of {amount} BDT ({method}) has been rejected by Admin. Trx ID: {trxId}"},"withdraw_approved":{"title":"Withdraw Request Approved","message":"Your withdraw request of {amount} BDT ({method}) has been approved by Admin. Trx ID: {trxId}"},"withdraw_rejected":{"title":"Withdraw Request Rejected","message":"Your withdraw request of {amount} BDT ({method}) has been rejected by Admin. Trx ID: {trxId}"},"renew_approved":{"title":"Renew Account Request Approved","message":"Your account renewal request ({amount}) has been approved! Your account is now valid until {validUntil}."},"renew_rejected":{"title":"Renew Account Request Rejected","message":"Your account renewal request ({amount}) has been rejected by Admin. Please contact support or try again."},"ticket_reply":{"title":"Support Ticket Reply: {subject}","message":"{reply}"}};
@@ -1368,7 +1361,6 @@ async function setUsersBalanceZero(targetUsers,actionLabel){
     batch.update(doc(db,"users",u.id),{balance:0,balanceOverride:0,balanceResetAt:new Date().toISOString(),balanceResetBy:ADMIN_UID,updatedAt:new Date().toISOString()});
     batch.set(doc(db,"publicTopUsers",u.id),{
      uid:String(u.uid||u.id),loginId:String(loginOf(u)||u.id),name:String(u.name||""),
-     balance:0,
      submittedCount:Math.max(0,Number(u.submittedCount??u.submittedJobs??0)||0),
      successfulJobs:Math.max(0,Number(u.successfulAnswers??u.successfulJobs??0)||0),
      unsuccessfulAnswers:Math.max(0,Number(u.unsuccessfulAnswers||0))
@@ -1510,7 +1502,6 @@ $("saveProfileBtn").addEventListener("click",async()=>{
    name,
    validUntil,
    depositBalance:Number(depositVal.toFixed(2)),
-   balance:syncedBal,
    balanceOverride:null,
    submittedCount:submitted,
    deletedCount:deleted,
@@ -1825,7 +1816,6 @@ $("dwBody").addEventListener("click",async e=>{
      uid:String(reqItem.uid),
      loginId:String(uData.loginId||reqItem.uid),
      name:String(uData.name||""),
-     balance:refundedBal,
      submittedCount:Math.max(0,Number(uData.submittedCount??uData.submittedJobs??0)||0),
      successfulJobs:Math.max(0,Number(uData.successfulAnswers??uData.successfulJobs??0)||0),
      unsuccessfulAnswers:Math.max(0,Number(uData.unsuccessfulAnswers||0))
@@ -2192,18 +2182,9 @@ function autoTopPayload(){
  const ranked=users.map(u=>{
   const submitted=Math.max(0,Number(u.submittedCount??u.submittedJobs??0)||0);
   const success=Math.max(0,Math.min(submitted,Number(u.successfulAnswers??u.successfulJobs??0)||0));
-  const balance=calcBalanceOf(u);
-  return {
-   uid:String(u.id),
-   loginId:String(loginOf(u)||u.id),
-   name:String(u.name||""),
-   submittedCount:submitted,
-   submittedJobs:submitted,
-   successfulJobs:success,
-   balance:Number.isFinite(balance)?Math.max(0,balance):0
-  };
+  return {uid:String(u.id),loginId:String(loginOf(u)||u.id),name:String(u.name||""),submittedCount:submitted,submittedJobs:submitted,successfulJobs:success};
  });
- ranked.sort((a,b)=>(b.balance-a.balance)||(b.successfulJobs-a.successfulJobs)||(b.submittedCount-a.submittedCount)||a.loginId.localeCompare(b.loginId));
+ ranked.sort((a,b)=>(b.submittedCount-a.submittedCount)||(b.successfulJobs-a.successfulJobs)||a.loginId.localeCompare(b.loginId));
  return ranked.map((item,index)=>({...item,rank:index+1}));
 }
 let autoTopPersistQueue=Promise.resolve();
@@ -2217,13 +2198,12 @@ async function persistAutoTopUsers(sourceUsers=null){
    const ranked=source.map(u=>{
     const submitted=Math.max(0,Number(u.submittedCount??u.submittedJobs??0)||0);
     const success=Math.max(0,Math.min(submitted,Number(u.successfulAnswers??u.successfulJobs??0)||0));
-    const balance=calcBalanceOf(u);
     const successRate=submitted>0?success/submitted:0;
-    return {uid:String(u.id),loginId:String(loginOf(u)||u.id),name:String(u.name||""),submittedCount:submitted,submittedJobs:submitted,successfulJobs:success,balance:Number.isFinite(balance)?Math.max(0,balance):0,successRate};
-   }).sort((a,b)=>(b.balance-a.balance)||(b.successRate-a.successRate)||a.loginId.localeCompare(b.loginId))
+    return {uid:String(u.id),loginId:String(loginOf(u)||u.id),name:String(u.name||""),submittedCount:submitted,submittedJobs:submitted,successfulJobs:success,successRate};
+   }).sort((a,b)=>(b.submittedCount-a.submittedCount)||(b.successRate-a.successRate)||a.loginId.localeCompare(b.loginId))
     .map((item,index)=>({...item,rank:index+1}));
    await setDoc(doc(db,"siteSettings","topUsers"),{autoUsers:ranked,autoTopFive:ranked.slice(0,5),autoUserCount:ranked.length,autoUpdatedAt:new Date().toISOString()},{merge:true});
-   if(status){status.textContent="Automatic Top Five synced. Latest user balances have been published.";status.style.color="#86efac";}
+   if(status){status.textContent="Automatic Top Five synced by submitted-job count.";status.style.color="#86efac";}
   }catch(e){
    console.warn("Automatic Top Users live sync failed:",e);
    if(status){status.textContent="AUTOMATIC TOP FIVE SYNC FAILED: "+(e.code||e.message||String(e));status.style.color="#fca5a5";}
@@ -2233,13 +2213,11 @@ async function persistAutoTopUsers(sourceUsers=null){
  return autoTopPersistQueue;
 }
 async function syncPublicTopUser(u){
- const balance=calcBalanceOf(u);
  const submitted=Math.max(0,Number(u.submittedCount??u.submittedJobs??0)||0);
  const unsuccessful=Math.max(Array.isArray(u.unsuccessfulJobIds)?new Set(u.unsuccessfulJobIds.map(String)).size:0,Number(u.unsuccessfulAnswers||0));
  const successful=Math.max(0,Number(u.successfulAnswers??u.successfulJobs??(submitted-unsuccessful))||0);
  await setDoc(doc(db,"publicTopUsers",String(u.id)),{
   uid:String(u.uid||u.id),loginId:String(loginOf(u)||u.id),name:String(u.name||""),
-  balance:Number.isFinite(balance)?Math.max(0,balance):0,
   submittedCount:submitted,successfulJobs:successful,unsuccessfulAnswers:unsuccessful
  });
 }
@@ -2434,7 +2412,6 @@ async function deleteJob(id){
      uid:String(profile.uid||userDocId),
      loginId:String(loginOf({...profile,id:userDocId})||userDocId),
      name:String(profile.name||""),
-     balance:Number.isFinite(balance)?Math.max(0,balance):0,
      submittedCount:submitted,
      successfulJobs:successful,
      unsuccessfulAnswers:fail
@@ -2785,15 +2762,9 @@ async function loadSettings(){
   await loadRenewAccountSettings();
   const s=await getDocs(collection(db,"siteSettings"));
   const d=s.docs.find(x=>x.id==="home")?.data()||{};
-  homeRates={
-   rewardPerSuccess:Number(d.rewardPerSuccess??0)||0,
-   deductionPerFail:Number(d.deductionPerFail??0)||0,
-   depositRenewCost:Number(d.depositRenewCost??4)||4
-  };
+  homeRates={depositRenewCost:Number(d.depositRenewCost??4)||4};
   $("adminButtonTargetUser").value=d.adminButtonTargetUser||"";
   $("showAdminButtonToTarget").value=String(d.showAdminButtonToTarget===true);
-  $("rewardPerSuccess").value=homeRates.rewardPerSuccess.toFixed(2);
-  $("deductionPerFail").value=homeRates.deductionPerFail.toFixed(2);
   $("depositRenewCost").value=homeRates.depositRenewCost.toFixed(2);
   $("homeHeadline").value=d.homeHeadline||"";
   $("renewHeadline").value=d.renewHeadline||"";
@@ -2838,14 +2809,10 @@ const savedVis=d.menuVisibility||{};
 
 $("saveSettingsBtn").addEventListener("click",async()=>{
  const supportContacts=$("supportContactsText").value.split(/\r?\n/).map(line=>line.split("|").map(x=>x.trim())).filter(parts=>parts[1]).map(parts=>({label:parts[0]||"Support",url:parts[1],description:parts[2]||"",visible:true}));
- const rewardVal=Math.max(0,Number($("rewardPerSuccess").value)||0);
- const deductVal=Math.max(0,Number($("deductionPerFail").value)||0);
  const depRenewVal=Math.max(0,Number($("depositRenewCost").value)??4);
  const data={
   adminButtonTargetUser:$("adminButtonTargetUser").value.trim(),
   showAdminButtonToTarget:$("showAdminButtonToTarget").value==="true",
-  rewardPerSuccess:Number(rewardVal.toFixed(2)),
-  deductionPerFail:Number(deductVal.toFixed(2)),
   depositRenewCost:Number(depRenewVal.toFixed(2)),
   homeHeadline:$("homeHeadline").value,
   renewHeadline:$("renewHeadline").value,
@@ -2886,7 +2853,7 @@ updatedAt:new Date().toISOString()
    supportContacts,
    updatedAt:new Date().toISOString()
   },{merge:true});
-  homeRates={rewardPerSuccess:data.rewardPerSuccess,deductionPerFail:data.deductionPerFail,depositRenewCost:data.depositRenewCost};
+  homeRates={depositRenewCost:data.depositRenewCost};
   renderUsers();
   renderDashUsers();
   await logAction("Updated Home Page settings","Rates, headlines, section visibility/order, theme colors, notice, guide & rules");

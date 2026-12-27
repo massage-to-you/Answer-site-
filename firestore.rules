@@ -115,10 +115,47 @@ service cloud.firestore {
     }
 
     // JOB SUBMISSION: VERIFY REWARD
-    // User answer activity never changes Admin-controlled wallet values.
-    function validSubmissionBalance(old, newData) {
-      return newData.get("balance", null) == old.get("balance", null) &&
-        newData.get("balanceOverride", null) == old.get("balanceOverride", null);
+    function validSubmissionBalance(old, newData, settings) {
+      let reward = settings.get("rewardPerSuccess", 0);
+      let deduction = settings.get("deductionPerFail", 0);
+      let failedIds = old.get("unsuccessfulJobIds", []);
+      let submitted = old.get("submittedCount", 0);
+      let failedCount =
+        failedIds.size() > submitted ? submitted : failedIds.size();
+      let storedBalance = old.get("balance", null);
+      let hasOverride =
+        old.get("balanceOverride", null) is number;
+      let fallbackBalance =
+        (submitted - failedCount) * reward -
+        failedCount * deduction;
+      let oldBalance = storedBalance is number
+        ? storedBalance
+        : (hasOverride
+            ? old.get("balanceOverride", 0)
+            : (fallbackBalance > 0 ? fallbackBalance : 0));
+      let finalBalance = oldBalance + reward;
+
+      return reward is number &&
+        deduction is number &&
+        reward >= 0 &&
+        deduction >= 0 &&
+        failedIds is list &&
+        submitted is number &&
+        submitted >= 0 &&
+        oldBalance is number &&
+        oldBalance >= 0 &&
+        newData.balance is number &&
+        newData.balance >= finalBalance - 0.01 &&
+        newData.balance <= finalBalance + 0.01 &&
+        (
+          (hasOverride &&
+            newData.balanceOverride is number &&
+            newData.balanceOverride >= finalBalance - 0.01 &&
+            newData.balanceOverride <= finalBalance + 0.01) ||
+          (!hasOverride &&
+            newData.get("balanceOverride", null) ==
+              old.get("balanceOverride", null))
+        );
     }
 
     // JOB SUBMISSION: VERIFY ATOMIC TRANSACTION
@@ -129,6 +166,10 @@ service cloud.firestore {
         /databases/$(database)/documents/jobs/$(jobId);
       let old = resource.data;
       let newData = request.resource.data;
+      let settings = exists(settingsPath())
+        ? get(settingsPath()).data
+        : {};
+
       return isRegularUser() &&
         (request.auth.uid == userId ||
           resource.data.get("uid", "") == request.auth.uid) &&
@@ -139,11 +180,13 @@ service cloud.firestore {
             "submittedCount",
             "successfulAnswers",
             "successRate",
+            "balance",
+            "balanceOverride",
             "lastSubmittedJobId",
             "updatedAt"
           ]) &&
         validSubmissionStats(old, newData) &&
-        validSubmissionBalance(old, newData) &&
+        validSubmissionBalance(old, newData, settings) &&
         existsAfter(jPath) &&
         !exists(jPath) &&
         getAfter(jPath).data.authorUID ==
@@ -415,32 +458,84 @@ service cloud.firestore {
     }
 
     function validNormalArchiveFailureUpdate(
-       userId, archiveId, archived, oldIds, newIds, failureId
-     ) {
-       let submitted = resource.data.get("submittedCount", 0);
-       let nextUnsuccessful = resource.data.get("unsuccessfulAnswers", 0) + 1;
-       let nextSuccessful = submitted > nextUnsuccessful ? submitted - nextUnsuccessful : 0;
-       return isRegularUser() &&
-         (request.auth.uid == userId || resource.data.get("uid", "") == request.auth.uid ||
-          (validArchiveFailureAutoArchive(archiveId, archived) &&
-           archived.get("authorUID", "") == resource.data.get("uid", userId))) &&
-         archiveId is string && archiveId.size() > 0 &&
-         (validArchiveFailureAutoArchive(archiveId, archived) || validArchiveFailureManualArchive(archived)) &&
-         validArchiveFailureIdChange(oldIds, newIds, failureId) &&
-         submitted is number && submitted >= 0 && nextUnsuccessful <= submitted &&
-         request.resource.data.unsuccessfulAnswers == nextUnsuccessful &&
-         request.resource.data.deleteCount == nextUnsuccessful &&
-         request.resource.data.successfulAnswers == nextSuccessful &&
-         request.resource.data.successRate is number &&
-         request.resource.data.successRate >= (submitted > 0 ? nextSuccessful / submitted * 100 - 0.01 : 0) &&
-         request.resource.data.successRate <= (submitted > 0 ? nextSuccessful / submitted * 100 + 0.01 : 0) &&
-         request.resource.data.get("balance", null) == resource.data.get("balance", null) &&
-         request.resource.data.get("balanceOverride", null) == resource.data.get("balanceOverride", null) &&
-         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-           "unsuccessfulAnswers", "deleteCount", "unsuccessfulJobIds",
-           "successfulAnswers", "successRate", "updatedAt", "lastArchivedJobId"
-         ]);
-     }
+      userId, archiveId, archived, oldIds, newIds, failureId
+    ) {
+      let submitted = resource.data.get("submittedCount", 0);
+      let nextUnsuccessful =
+        resource.data.get("unsuccessfulAnswers", 0) + 1;
+      let nextSuccessful =
+        submitted > nextUnsuccessful ? submitted - nextUnsuccessful : 0;
+      let deduction = exists(settingsPath())
+        ? get(settingsPath()).data.get("deductionPerFail", 0)
+        : 0;
+      let oldBalance = resource.data.get(
+        "balance", resource.data.get("balanceOverride", 0)
+      );
+
+      return isRegularUser() &&
+        (
+          request.auth.uid == userId ||
+          resource.data.get("uid", "") == request.auth.uid ||
+          (
+            validArchiveFailureAutoArchive(archiveId, archived) &&
+            archived.get("authorUID", "") ==
+              resource.data.get("uid", userId)
+          )
+        ) &&
+        archiveId is string &&
+        archiveId.size() > 0 &&
+        (
+          (
+            validArchiveFailureManualArchive(archived) &&
+            archived.authorUID == request.auth.uid
+          ) ||
+          (
+            validArchiveFailureAutoArchive(archiveId, archived) &&
+            archived.authorUID == resource.data.get("uid", userId)
+          )
+        ) &&
+        (
+          validArchiveFailureAutoArchive(archiveId, archived) ||
+          validArchiveFailureManualArchive(archived)
+        ) &&
+        validArchiveFailureIdChange(oldIds, newIds, failureId) &&
+        submitted is number &&
+        submitted >= 0 &&
+        nextUnsuccessful <= submitted &&
+        request.resource.data.unsuccessfulAnswers == nextUnsuccessful &&
+        request.resource.data.deleteCount == nextUnsuccessful &&
+        request.resource.data.successfulAnswers == nextSuccessful &&
+        request.resource.data.successRate is number &&
+        request.resource.data.successRate >=
+          (submitted > 0 ? nextSuccessful / submitted * 100 - 0.01 : 0) &&
+        request.resource.data.successRate <=
+          (submitted > 0 ? nextSuccessful / submitted * 100 + 0.01 : 0) &&
+        deduction is number &&
+        deduction >= 0 &&
+        oldBalance is number &&
+        request.resource.data.balance is number &&
+        request.resource.data.balance >=
+          (oldBalance > deduction ? oldBalance - deduction : 0) - 0.01 &&
+        request.resource.data.balance <=
+          (oldBalance > deduction ? oldBalance - deduction : 0) + 0.01 &&
+        (
+          resource.data.get("balanceOverride", null) is number
+          ? request.resource.data.get("balanceOverride", null) is number &&
+            request.resource.data.balanceOverride >=
+              (oldBalance > deduction ? oldBalance - deduction : 0) - 0.01 &&
+            request.resource.data.balanceOverride <=
+              (oldBalance > deduction ? oldBalance - deduction : 0) + 0.01
+          : request.resource.data.get("balanceOverride", null) ==
+              resource.data.get("balanceOverride", null)
+        ) &&
+        request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly([
+            "unsuccessfulAnswers", "deleteCount",
+            "unsuccessfulJobIds", "successfulAnswers",
+            "successRate", "balance", "balanceOverride",
+            "updatedAt", "lastArchivedJobId"
+          ]);
+    }
 
     // Manual delete count update is intentionally independent of wallet fields.
     // This prevents unrelated balance/legacy-field formats from blocking counts.
@@ -518,6 +613,14 @@ service cloud.firestore {
       let archived = getAfter(aPath).data;
       let oldIdsV2 = resource.data.get("unsuccessfulJobIdsV2", []);
       let newIdsV2 = request.resource.data.get("unsuccessfulJobIdsV2", []);
+      let settings = exists(settingsPath()) ? get(settingsPath()).data : {};
+      let deduction = settings.get("deductionPerFail", 0);
+      let oldBalance = resource.data.get("balance",
+        resource.data.get("balanceOverride", 0));
+      let expectedBalance = oldBalance > deduction
+        ? oldBalance - deduction : 0;
+
+      // Manual delete atomically updates the wallet and unsuccessful counters.
       return isRegularUser() &&
         request.auth.uid == userId &&
         archiveId is string &&
@@ -533,22 +636,42 @@ service cloud.firestore {
         newIdsV2.size() == oldIdsV2.size() + 1 &&
         newIdsV2.hasAll(oldIdsV2) &&
         newIdsV2.hasAny([archiveId]) &&
-        request.resource.data.get("balance", null) == resource.data.get("balance", null) &&
-        request.resource.data.get("balanceOverride", null) == resource.data.get("balanceOverride", null) &&
+        deduction is number &&
+        deduction >= 0 &&
+        oldBalance is number &&
+        request.resource.data.get("balance", -1) is number &&
+        request.resource.data.balance >= expectedBalance - 0.01 &&
+        request.resource.data.balance <= expectedBalance + 0.01 &&
+        (
+          resource.data.get("balanceOverride", null) is number
+          ? request.resource.data.get("balanceOverride", null) is number &&
+            request.resource.data.balanceOverride >= expectedBalance - 0.01 &&
+            request.resource.data.balanceOverride <= expectedBalance + 0.01
+          : request.resource.data.get("balanceOverride", null) ==
+              resource.data.get("balanceOverride", null)
+        ) &&
         request.resource.data.get("unsuccessfulAnswers", -1) ==
           resource.data.get("unsuccessfulAnswers", 0) + 1 &&
         request.resource.data.get("deleteCount", -1) ==
-          resource.data.get("deleteCount", resource.data.get("unsuccessfulAnswers", 0)) + 1 &&
+          resource.data.get("deleteCount",
+            resource.data.get("unsuccessfulAnswers", 0)) + 1 &&
         request.resource.data.get("successfulAnswers", -1) ==
-          (resource.data.get("submittedCount", 0) > resource.data.get("unsuccessfulAnswers", 0) + 1
-            ? resource.data.get("submittedCount", 0) - resource.data.get("unsuccessfulAnswers", 0) - 1
-            : 0) &&
+          (
+            resource.data.get("submittedCount", 0) >
+              resource.data.get("unsuccessfulAnswers", 0) + 1
+              ? resource.data.get("submittedCount", 0) -
+                resource.data.get("unsuccessfulAnswers", 0) - 1
+              : 0
+          ) &&
         request.resource.data.get("successRate", -1) is number &&
         request.resource.data.get("updatedAt", "") is string &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          "unsuccessfulAnswers", "deleteCount", "unsuccessfulJobIdsV2",
-          "successfulAnswers", "successRate", "updatedAt", "lastArchivedJobId"
-        ]);
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly([
+            "unsuccessfulAnswers", "deleteCount",
+            "unsuccessfulJobIdsV2", "successfulAnswers",
+            "successRate", "balance", "balanceOverride",
+            "updatedAt", "lastArchivedJobId"
+          ]);
     }
 
     // Route user updates through exactly one validation branch.
@@ -844,20 +967,22 @@ match /users/{userId} {
       allow create, update: if isAdmin() || (
         isRegularUser() &&
         exists(userPath(userDocId)) &&
-        (userDocId == request.auth.uid ||
-          getAfter(userPath(userDocId)).data.get("uid", "") == request.auth.uid) &&
+        get(userPath(userDocId)).data.get("uid", userDocId) == request.auth.uid &&
         request.resource.data.keys().hasOnly([
-          "uid", "loginId", "name", "submittedCount", "successfulJobs", "unsuccessfulAnswers"
+          "uid", "loginId", "name", "balance", "submittedCount", "successfulJobs", "unsuccessfulAnswers"
         ]) &&
         request.resource.data.keys().hasAll([
-          "uid", "loginId", "name", "submittedCount", "successfulJobs", "unsuccessfulAnswers"
+          "uid", "loginId", "name", "balance", "submittedCount", "successfulJobs", "unsuccessfulAnswers"
         ]) &&
         request.resource.data.uid == request.auth.uid &&
-        request.resource.data.loginId == getAfter(userPath(userDocId)).data.get("loginId", "") &&
-        request.resource.data.name == getAfter(userPath(userDocId)).data.get("name", "") &&
-        request.resource.data.submittedCount == getAfter(userPath(userDocId)).data.get("submittedCount", getAfter(userPath(userDocId)).data.get("submittedJobs", 0)) &&
-        request.resource.data.successfulJobs == getAfter(userPath(userDocId)).data.get("successfulAnswers", 0) &&
-        request.resource.data.unsuccessfulAnswers == getAfter(userPath(userDocId)).data.get("unsuccessfulAnswers", 0)
+        request.resource.data.loginId == get(userPath(userDocId)).data.get("loginId", "") &&
+        request.resource.data.name == get(userPath(userDocId)).data.get("name", "") &&
+        request.resource.data.balance == get(userPath(userDocId)).data.get(
+          "balance", get(userPath(userDocId)).data.get("balanceOverride", 0)
+        ) &&
+        request.resource.data.submittedCount == get(userPath(userDocId)).data.get("submittedCount", get(userPath(userDocId)).data.get("submittedJobs", 0)) &&
+        request.resource.data.successfulJobs == get(userPath(userDocId)).data.get("successfulAnswers", 0) &&
+        request.resource.data.unsuccessfulAnswers == get(userPath(userDocId)).data.get("unsuccessfulAnswers", 0)
       );
       allow delete: if isAdmin();
     }

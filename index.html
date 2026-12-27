@@ -3322,11 +3322,21 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             loginId: String(currentUserData.loginId || currentUser.uid)
           })
         });
-        const result = await response.json();
-        if (!result || result.success !== true ||
+        let result = null;
+        try {
+          result = await response.json();
+        } catch (parseError) {
+          console.error("Deposit verifier returned an unreadable response:", {
+            httpStatus: response.status,
+            responseOk: response.ok,
+            errorName: parseError?.name || "ParseError"
+          });
+        }
+        if (!response.ok || !result || result.success !== true ||
             result.status !== "success" || result.balanceUpdated !== true) {
           const code = String(result && result.code || "INVALID_SERVER_RESPONSE");
           console.warn("Deposit verification rejected:", {
+            httpStatus: response.status,
             code,
             status: result && result.status,
             success: result && result.success,
@@ -3336,14 +3346,14 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             AUTH_FAILED: "Your login session could not be verified. Log in again and retry.",
             INVALID_PAYMENT_DETAILS: "Check the payment method, sender number, TrxID and amount.",
             DUPLICATE_TRX: "This TrxID has already been used. Please check the transaction details.",
-            SMS_NOT_FOUND: "Matching payment SMS has not arrived yet, or the submitted details do not match.",
-            MULTIPLE_SMS_MATCHES: "More than one matching SMS was found. Please contact support.",
-            BUSY_TRY_AGAIN: "Another verification is running. Please retry shortly.",
-            SERVICE_ERROR: "The verification service had an error. Please retry later."
+            SMS_NOT_FOUND: "Payment information not found. Check the details and try again.",
+            MULTIPLE_SMS_MATCHES: "Payment verification needs support. Please contact Admin.",
+            BUSY_TRY_AGAIN: "Verification is busy. Please try again shortly.",
+            SERVICE_ERROR: "Deposit verification is temporarily unavailable. Please try again later."
           };
           await showAnswerDeleteDialog({
             title: "Deposit Not Completed",
-            message: messages[code] || ("Deposit was not completed. Error code: " + code),
+            message: messages[code] || "Deposit could not be verified. Please check the payment details or contact Admin.",
             confirmText: "OK"
           });
           return;
@@ -3358,10 +3368,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           confirmText: "OK"
         });
       } catch (err) {
-        console.error("Deposit verification request failed:", err);
+        console.error("Deposit verification request failed:", {
+          errorName: err?.name || "Error",
+          errorMessage: String(err?.message || "Unknown request error").slice(0, 240)
+        });
         await showAnswerDeleteDialog({
-          title: "Verification Connection Error",
-          message: "Could not complete verification due to a connection or server response error. Please retry later.",
+          title: "Deposit Not Completed",
+          message: "Deposit verification could not be completed. Please check your connection and try again.",
           confirmText: "OK"
         });
       } finally {

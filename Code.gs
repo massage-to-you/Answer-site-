@@ -1,109 +1,184 @@
 const PROJECT_ID = "answer-site";
 const FIREBASE_API_KEY = "AIzaSyBwyyYafXD8fAJqyFdT8G7eXXmk_zBCKmE";
-const SECRET_TOKEN = "PASTE_YOUR_EXISTING_SECRET_HERE";
 const SMS_COLLECTION = "projectSmsInbox";
 const REQUEST_COLLECTION = "depositWithdrawRequests";
 const USERS_COLLECTION = "users";
+const SETTINGS_DOCUMENT = "siteSettings/walletGateway";
+const API_ROOT = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
 
 function jsonResponse(data) {
   return ContentService.createTextOutput(JSON.stringify(data))
     .setMimeType(ContentService.MimeType.JSON);
 }
 
-function firestoreBase(collectionName) {
-  return "https://firestore.googleapis.com/v1/projects/" +
-    PROJECT_ID + "/databases/(default)/documents/" + collectionName;
+function secretToken_() {
+  return PropertiesService.getScriptProperties().getProperty("SECRET_TOKEN") || "";
 }
 
-function firestoreHeaders() {
+function firestoreHeaders_() {
   return { Authorization: "Bearer " + ScriptApp.getOAuthToken() };
 }
 
-function getAllDocuments(collectionName) {
-  let pageToken = "";
-  let all = [];
-  do {
-    let url = firestoreBase(collectionName) + "?pageSize=1000";
-    if (pageToken) url += "&pageToken=" + encodeURIComponent(pageToken);
-    const response = UrlFetchApp.fetch(url, {
-      method: "get",
-      headers: firestoreHeaders(),
-      muteHttpExceptions: true
-    });
-    if (response.getResponseCode() !== 200) {
-      throw new Error("Firestore read failed (" + collectionName + "): " +
-        response.getResponseCode() + " " + response.getContentText());
-    }
-    const result = JSON.parse(response.getContentText());
-    all = all.concat(result.documents || []);
-    pageToken = result.nextPageToken || "";
-  } while (pageToken);
-  return all;
+function firestoreFetch_(url, options) {
+  const opts = Object.assign({
+    muteHttpExceptions: true,
+    headers: firestoreHeaders_()
+  }, options || {});
+  opts.headers = Object.assign({}, firestoreHeaders_(), (options && options.headers) || {});
+  return UrlFetchApp.fetch(url, opts);
 }
 
-function fieldValue(fields, key) {
-  const f = (fields || {})[key];
-  if (!f) return "";
-  if (f.stringValue !== undefined) return f.stringValue;
-  if (f.integerValue !== undefined) return Number(f.integerValue);
-  if (f.doubleValue !== undefined) return Number(f.doubleValue);
-  if (f.booleanValue !== undefined) return Boolean(f.booleanValue);
-  if (f.timestampValue !== undefined) return f.timestampValue;
+function firestoreError_(label, response) {
+  const code = response.getResponseCode();
+  const body = response.getContentText() || "";
+  console.error(label + " failed; HTTP " + code + "; " + body.slice(0, 1200));
+  const err = new Error(label + " failed (HTTP " + code + ").");
+  err.httpStatus = code;
+  throw err;
+}
+
+function collectionUrl_(name) {
+  return API_ROOT + "/" + encodeURIComponent(name);
+}
+
+function getAllDocuments_(collectionName) {
+  let token = "";
+  const docs = [];
+  do {
+    let url = collectionUrl_(collectionName) + "?pageSize=1000";
+    if (token) url += "&pageToken=" + encodeURIComponent(token);
+    const response = firestoreFetch_(url, { method: "get" });
+    if (response.getResponseCode() !== 200) firestoreError_("Firestore collection read " + collectionName, response);
+    const result = JSON.parse(response.getContentText() || "{}");
+    (result.documents || []).forEach(function(doc) { docs.push(doc); });
+    token = result.nextPageToken || "";
+  } while (token);
+  return docs;
+}
+
+function fieldValue_(fields, key) {
+  const field = (fields || {})[key];
+  if (!field) return "";
+  if (field.stringValue !== undefined) return field.stringValue;
+  if (field.integerValue !== undefined) return Number(field.integerValue);
+  if (field.doubleValue !== undefined) return Number(field.doubleValue);
+  if (field.booleanValue !== undefined) return Boolean(field.booleanValue);
+  if (field.timestampValue !== undefined) return field.timestampValue;
   return "";
 }
 
-function normalizeNumber(value) {
-  return String(value || "").replace(/\D/g, "").slice(-11);
+function normalizeNumber_(value) {
+  const digits = String(value == null ? "" : value).replace(/\D/g, "");
+  return digits.length > 11 ? digits.slice(-11) : digits;
 }
 
-function normalizeAmount(value) {
-  const n = Number(String(value || "").replace(/,/g, ""));
-  return Number.isFinite(n) ? Math.round(n * 100) : -1;
+function validBangladeshMobile_(value) {
+  return /^01[3-9]\d{8}$/.test(normalizeNumber_(value));
 }
 
-function normalizeTrx(value) {
-  return String(value || "").trim().toUpperCase().replace(/\s+/g, "");
+function amountInPaisa_(value) {
+  const text = String(value == null ? "" : value).replace(/,/g, "").trim();
+  if (!/^\d+(?:\.\d{1,2})?$/.test(text)) return -1;
+  const amount = Number(text);
+  if (!Number.isFinite(amount) || amount <= 0) return -1;
+  return Math.round(amount * 100);
 }
 
-function parseBkashSms(message) {
+function normalizeTrx_(value) {
+  return String(value == null ? "" : value).trim().toUpperCase().replace(/\s+/g, "");
+}
+
+function validTrx_(value) {
+  return /^[A-Z0-9]{6,32}$/.test(normalizeTrx_(value));
+}
+
+function parseBkashSms_(message) {
   const text = String(message || "");
   const amountMatch = text.match(/You have received\s+Tk\s*([\d,]+(?:\.\d{1,2})?)/i);
   const senderMatch = text.match(/\bfrom\s+(\+?\d[\d\s-]{8,})/i);
-  const trxMatch = text.match(/\bTrxID\s+([A-Z0-9]+)/i);
+  const trxMatch = text.match(/\bTrxID\s*[: ]\s*([A-Z0-9]+)/i);
   if (!amountMatch || !senderMatch || !trxMatch) return null;
-  return {
-    method: "Bkash",
-    amount: normalizeAmount(amountMatch[1]),
-    sender: normalizeNumber(senderMatch[1]),
-    trxId: normalizeTrx(trxMatch[1])
-  };
+  const sender = normalizeNumber_(senderMatch[1]);
+  const amount = amountInPaisa_(amountMatch[1]);
+  const trxId = normalizeTrx_(trxMatch[1]);
+  if (!validBangladeshMobile_(sender) || amount <= 0 || !validTrx_(trxId)) return null;
+  return { method: "bkash", sender: sender, amountPaisa: amount, trxId: trxId };
 }
 
-function parseNagadSms(message) {
+function parseNagadSms_(message) {
   const text = String(message || "");
-  const amountMatch = text.match(/Amount:\s*Tk\s*([\d,]+(?:\.\d{1,2})?)/i);
-  const senderMatch = text.match(/Sender:\s*(\+?\d[\d\s-]{8,})/i);
-  const trxMatch = text.match(/TxnID:\s*([A-Z0-9]+)/i);
+  let amountMatch = text.match(/\bAmount\s*:\s*(?:Tk\.?\s*)?([\d,]+(?:\.\d{1,2})?)/i);
+  let senderMatch = text.match(/\bSender\s*:\s*(\+?\d[\d\s-]{8,})/i);
+  let trxMatch = text.match(/\b(?:TxnID|TrxID|Transaction\s*ID)\s*:\s*([A-Z0-9]+)/i);
+  if (!amountMatch) amountMatch = text.match(/\bTk\.?\s*([\d,]+(?:\.\d{1,2})?)/i);
+  if (!senderMatch) senderMatch = text.match(/\bfrom\s+(\+?\d[\d\s-]{8,})/i);
+  if (!trxMatch) trxMatch = text.match(/\b(?:TxnID|TrxID)\s+([A-Z0-9]+)/i);
   if (!amountMatch || !senderMatch || !trxMatch) return null;
+  const sender = normalizeNumber_(senderMatch[1]);
+  const amount = amountInPaisa_(amountMatch[1]);
+  const trxId = normalizeTrx_(trxMatch[1]);
+  if (!validBangladeshMobile_(sender) || amount <= 0 || !validTrx_(trxId)) return null;
+  return { method: "nagad", sender: sender, amountPaisa: amount, trxId: trxId };
+}
+
+function parsePaymentSms_(message, methodHint) {
+  const method = String(methodHint || "").toLowerCase();
+  if (method.indexOf("bkash") !== -1) return parseBkashSms_(message);
+  if (method.indexOf("nagad") !== -1) return parseNagadSms_(message);
+  return parseBkashSms_(message) || parseNagadSms_(message);
+}
+
+function extractForwardPayload_(event) {
+  const params = (event && event.parameter) || {};
+  let body = {};
+  if (event && event.postData && event.postData.contents) {
+    try { body = JSON.parse(event.postData.contents); } catch (error) { body = {}; }
+  }
   return {
-    method: "Nagad",
-    amount: normalizeAmount(amountMatch[1]),
-    sender: normalizeNumber(senderMatch[1]),
-    trxId: normalizeTrx(trxMatch[1])
+    token: params.token || body.token || body.secret || "",
+    message: params.msg || body.msg || body.text || body.message || body.body || "",
+    receivedTime: params.time || body.time || body.receivedTime || new Date().toISOString(),
+    forwarderNumber: params["in-number"] || body.from || body.sender || body.senderNumber || "",
+    sim: params["in-sim"] || body.sim || "",
+    filterName: params["filter-name"] || body.filterName || body.filter || ""
   };
 }
 
-function parsePaymentSms(message, methodHint) {
-  const m = String(methodHint || "").toLowerCase();
-  if (m.includes("bkash")) return parseBkashSms(message);
-  if (m.includes("nagad")) return parseNagadSms(message);
-  return parseBkashSms(message) || parseNagadSms(message);
+function saveForwardedSms_(event) {
+  const data = extractForwardPayload_(event);
+  const secret = secretToken_();
+  if (!secret) throw new Error("SECRET_TOKEN is not configured in Script Properties.");
+  if (String(data.token) !== secret) return "UNAUTHORIZED";
+  if (!String(data.message).trim()) return "MISSING_MESSAGE";
+
+  const parsed = parsePaymentSms_(data.message, data.filterName);
+  const fields = {
+    message: { stringValue: String(data.message) },
+    receivedTime: { stringValue: String(data.receivedTime) },
+    senderNumber: { stringValue: String(data.forwarderNumber) },
+    sim: { stringValue: String(data.sim) },
+    filterName: { stringValue: String(data.filterName) },
+    detectedMethod: { stringValue: parsed ? parsed.method : "" },
+    detectedTrxId: { stringValue: parsed ? parsed.trxId : "" },
+    detectedAmount: { doubleValue: parsed ? parsed.amountPaisa / 100 : 0 },
+    moneySenderNumber: { stringValue: parsed ? parsed.sender : "" },
+    matched: { booleanValue: false },
+    source: { stringValue: "sms-forwarder" }
+  };
+
+  const response = firestoreFetch_(collectionUrl_(SMS_COLLECTION), {
+    method: "post",
+    contentType: "application/json",
+    payload: JSON.stringify({ fields: fields })
+  });
+  const code = response.getResponseCode();
+  if (code !== 200 && code !== 201) firestoreError_("Save forwarded SMS", response);
+  return "SAVED";
 }
 
-function verifyFirebaseUser(idToken) {
+function verifyFirebaseUser_(idToken) {
   if (!idToken) return null;
-  const url = "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" +
-    encodeURIComponent(FIREBASE_API_KEY);
+  const url = "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + encodeURIComponent(FIREBASE_API_KEY);
   const response = UrlFetchApp.fetch(url, {
     method: "post",
     contentType: "application/json",
@@ -111,147 +186,37 @@ function verifyFirebaseUser(idToken) {
     muteHttpExceptions: true
   });
   if (response.getResponseCode() !== 200) return null;
-  const data = JSON.parse(response.getContentText());
+  const data = JSON.parse(response.getContentText() || "{}");
   const user = data.users && data.users[0];
   if (!user || !user.localId || user.disabled === true) return null;
-  if (!user.providerUserInfo || !user.providerUserInfo.length) return null;
   return { uid: String(user.localId), email: String(user.email || "") };
 }
 
-function extractForwardPayload(e) {
-  const p = (e && e.parameter) || {};
-  let body = {};
-  if (e && e.postData && e.postData.contents) {
-    try {
-      body = JSON.parse(e.postData.contents);
-    } catch (_) {
-      body = {};
-    }
-  }
-  return {
-    token: p.token || body.token || body.secret || "",
-    msg: p.msg || body.msg || body.text || body.message || body.body || "",
-    time: p.time || body.time || body.receivedTime || new Date().toISOString(),
-    senderNumber: p["in-number"] || body.from || body.sender || body.senderNumber || "",
-    sim: p["in-sim"] || body.sim || "",
-    filterName: p["filter-name"] || body.filterName || body.filter || ""
-  };
-}
-
-function saveForwardedSms(e) {
-  const dataIn = extractForwardPayload(e);
-  if (!SECRET_TOKEN || SECRET_TOKEN === "PASTE_YOUR_EXISTING_SECRET_HERE") {
-    return "CONFIG_ERROR: Set SECRET_TOKEN";
-  }
-  if (dataIn.token !== SECRET_TOKEN) return "Unauthorized";
-  if (!dataIn.msg) return "Missing message";
-
-  const parsed = parsePaymentSms(dataIn.msg, dataIn.filterName || dataIn.senderNumber);
-  const data = {
-    fields: {
-      message: { stringValue: String(dataIn.msg) },
-      receivedTime: { stringValue: String(dataIn.time) },
-      senderNumber: { stringValue: String(dataIn.senderNumber) },
-      sim: { stringValue: String(dataIn.sim) },
-      filterName: { stringValue: String(dataIn.filterName) },
-      detectedMethod: { stringValue: parsed ? parsed.method : "" },
-      detectedTrxId: { stringValue: parsed ? parsed.trxId : "" },
-      detectedAmount: { doubleValue: parsed ? parsed.amount / 100 : 0 },
-      matched: { booleanValue: false },
-      source: { stringValue: "sms-forwarder-unverified" }
-    }
-  };
-
-  const response = UrlFetchApp.fetch(firestoreBase(SMS_COLLECTION), {
-    method: "post",
-    contentType: "application/json",
-    headers: firestoreHeaders(),
-    payload: JSON.stringify(data),
-    muteHttpExceptions: true
-  });
-  const code = response.getResponseCode();
-  return (code === 200 || code === 201)
-    ? "SAVED"
-    : "SAVE_FAILED: " + response.getContentText();
-}
-
-function findMatchingSms(method, senderNumber, trxId, amount) {
-  const expectedMethod = String(method || "").toLowerCase();
-  const expectedSender = normalizeNumber(senderNumber);
-  const expectedTrx = normalizeTrx(trxId);
-  const expectedAmount = normalizeAmount(amount);
-  const docs = getAllDocuments(SMS_COLLECTION);
-  const matches = [];
-
-  docs.forEach(function(doc) {
-    const f = doc.fields || {};
-    if (fieldValue(f, "matched") === true) return;
-
-    const rawMsg = fieldValue(f, "message");
-    const filterName = String(fieldValue(f, "filterName") || "").toLowerCase();
-    const detectedMethod = String(fieldValue(f, "detectedMethod") || "").toLowerCase();
-    const parsedMethod = detectedMethod || (parseBkashSms(rawMsg) ? "bkash" : (parseNagadSms(rawMsg) ? "nagad" : ""));
-
-    if (expectedMethod.includes("bkash") && parsedMethod !== "bkash" && !filterName.includes("bkash")) return;
-    if (expectedMethod.includes("nagad") && parsedMethod !== "nagad" && !filterName.includes("nagad")) return;
-
-    const sms = parsePaymentSms(rawMsg, method);
-    if (!sms) return;
-    if (sms.trxId === expectedTrx &&
-        sms.sender === expectedSender &&
-        sms.amount === expectedAmount) {
-      matches.push(doc);
+function getWalletSettings_() {
+  const response = firestoreFetch_(API_ROOT + "/" + SETTINGS_DOCUMENT, { method: "get" });
+  if (response.getResponseCode() === 404) return {};
+  if (response.getResponseCode() !== 200) firestoreError_("Read wallet settings", response);
+  const doc = JSON.parse(response.getContentText() || "{}");
+  const f = doc.fields || {};
+  const settings = {};
+  Object.keys(f).forEach(function(key) {
+    settings[key] = fieldValue_(f, key);
+    if (f[key] && f[key].mapValue) {
+      const nested = {};
+      const nestedFields = f[key].mapValue.fields || {};
+      Object.keys(nestedFields).forEach(function(k) { nested[k] = fieldValue_({ value: nestedFields[k] }, "value"); });
+      settings[key] = nested;
     }
   });
-  return matches;
+  return settings;
 }
 
-function findExistingTrx(trxId) {
-  const wanted = normalizeTrx(trxId);
-  const url = "https://firestore.googleapis.com/v1/projects/" +
-    PROJECT_ID + "/databases/(default)/documents:runQuery";
-  const queryBody = {
-    structuredQuery: {
-      from: [{ collectionId: REQUEST_COLLECTION }],
-      where: {
-        fieldFilter: {
-          field: { fieldPath: "trxId" },
-          op: "EQUAL",
-          value: { stringValue: wanted }
-        }
-      },
-      limit: 1
-    }
-  };
-  const response = UrlFetchApp.fetch(url, {
-    method: "post",
-    contentType: "application/json",
-    headers: firestoreHeaders(),
-    payload: JSON.stringify(queryBody),
-    muteHttpExceptions: true
-  });
-  if (response.getResponseCode() === 200) {
-    const rows = JSON.parse(response.getContentText() || "[]");
-    if (Array.isArray(rows) && rows.some(r => r && r.document)) return true;
-  }
-  return getAllDocuments(REQUEST_COLLECTION).some(function(doc) {
-    return normalizeTrx(fieldValue(doc.fields || {}, "trxId")) === wanted;
-  });
-}
+function getUserDocumentByUid_(uid) {
+  const directUrl = collectionUrl_(USERS_COLLECTION) + "/" + encodeURIComponent(uid);
+  const direct = firestoreFetch_(directUrl, { method: "get" });
+  if (direct.getResponseCode() === 200) return JSON.parse(direct.getContentText());
 
-function getUserDocumentByUid(uid) {
-  const directUrl = firestoreBase(USERS_COLLECTION) + "/" + encodeURIComponent(uid);
-  const directResponse = UrlFetchApp.fetch(directUrl, {
-    method: "get",
-    headers: firestoreHeaders(),
-    muteHttpExceptions: true
-  });
-  if (directResponse.getResponseCode() === 200) {
-    return JSON.parse(directResponse.getContentText());
-  }
-
-  const queryUrl = "https://firestore.googleapis.com/v1/projects/" +
-    PROJECT_ID + "/databases/(default)/documents:runQuery";
+  const queryUrl = API_ROOT + ":runQuery";
   const queryBody = {
     structuredQuery: {
       from: [{ collectionId: USERS_COLLECTION }],
@@ -262,92 +227,143 @@ function getUserDocumentByUid(uid) {
           value: { stringValue: String(uid) }
         }
       },
+      limit: 2
+    }
+  };
+  const response = firestoreFetch_(queryUrl, {
+    method: "post",
+    contentType: "application/json",
+    payload: JSON.stringify(queryBody)
+  });
+  if (response.getResponseCode() !== 200) firestoreError_("Find user profile", response);
+  const rows = JSON.parse(response.getContentText() || "[]");
+  const found = rows.filter(function(row) { return row && row.document; });
+  if (found.length !== 1) throw new Error(found.length ? "USER_PROFILE_AMBIGUOUS" : "USER_PROFILE_NOT_FOUND");
+  return found[0].document;
+}
+
+function findExistingTrx_(trxId) {
+  const queryUrl = API_ROOT + ":runQuery";
+  const queryBody = {
+    structuredQuery: {
+      from: [{ collectionId: REQUEST_COLLECTION }],
+      where: {
+        fieldFilter: {
+          field: { fieldPath: "trxId" },
+          op: "EQUAL",
+          value: { stringValue: normalizeTrx_(trxId) }
+        },
+        compositeFilter: undefined
+      },
       limit: 1
     }
   };
-  const response = UrlFetchApp.fetch(queryUrl, {
+  delete queryBody.structuredQuery.where.compositeFilter;
+  const response = firestoreFetch_(queryUrl, {
     method: "post",
     contentType: "application/json",
-    headers: firestoreHeaders(),
-    payload: JSON.stringify(queryBody),
-    muteHttpExceptions: true
+    payload: JSON.stringify(queryBody)
   });
-  if (response.getResponseCode() !== 200) {
-    throw new Error("Could not find user profile: " + response.getContentText());
-  }
+  if (response.getResponseCode() !== 200) firestoreError_("Check duplicate transaction", response);
   const rows = JSON.parse(response.getContentText() || "[]");
-  const row = rows.find(function(item) { return item && item.document; });
-  if (!row) throw new Error("USER_PROFILE_NOT_FOUND");
-  return row.document;
+  return rows.some(function(row) { return row && row.document; });
 }
 
-function createAutoDeposit(user, body, smsDoc) {
-  const trx = normalizeTrx(body.trxId);
-  const digest = Utilities.computeDigest(
-    Utilities.DigestAlgorithm.SHA_256, trx, Utilities.Charset.UTF_8
-  );
-  const suffix = digest.map(function(b) {
-    return ("0" + ((b + 256) % 256).toString(16)).slice(-2);
+function findMatchingSms_(method, senderNumber, trxId, amountPaisa) {
+  const expectedMethod = String(method).toLowerCase();
+  const expectedSender = normalizeNumber_(senderNumber);
+  const expectedTrx = normalizeTrx_(trxId);
+  const docs = getAllDocuments_(SMS_COLLECTION);
+  const matches = [];
+
+  docs.forEach(function(doc) {
+    const fields = doc.fields || {};
+    if (fieldValue_(fields, "matched") === true) return;
+
+    const message = fieldValue_(fields, "message");
+    const parsed = parsePaymentSms_(message, expectedMethod);
+    if (!parsed || parsed.method !== expectedMethod) return;
+
+    const storedSender = normalizeNumber_(fieldValue_(fields, "moneySenderNumber") || parsed.sender);
+    const storedTrx = normalizeTrx_(fieldValue_(fields, "detectedTrxId") || parsed.trxId);
+    const storedMethod = String(fieldValue_(fields, "detectedMethod") || parsed.method).toLowerCase();
+    const storedAmount = amountInPaisa_(fieldValue_(fields, "detectedAmount") || (parsed.amountPaisa / 100));
+
+    if (storedMethod === expectedMethod &&
+        storedSender === expectedSender &&
+        storedTrx === expectedTrx &&
+        parsed.sender === expectedSender &&
+        parsed.trxId === expectedTrx &&
+        parsed.amountPaisa === amountPaisa &&
+        storedAmount === amountPaisa) {
+      matches.push(doc);
+    }
+  });
+  return matches;
+}
+
+function createAutoDeposit_(user, body, smsDoc) {
+  const trxId = normalizeTrx_(body.trxId);
+  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, trxId, Utilities.Charset.UTF_8);
+  const suffix = digest.map(function(byte) {
+    return ("0" + ((byte + 256) % 256).toString(16)).slice(-2);
   }).join("");
-  const requestDocId = "deposit_" + suffix;
+  const requestId = "deposit_" + suffix;
 
-  const userDoc = getUserDocumentByUid(user.uid);
+  const userDoc = getUserDocumentByUid_(user.uid);
+  if (!userDoc.updateTime || !smsDoc.updateTime) throw new Error("SAFE_COMMIT_PRECONDITION_MISSING");
+
   const userFields = userDoc.fields || {};
-  const oldDeposit = Number(fieldValue(userFields, "depositBalance") || 0);
-  const amount = Number(Number(body.amount).toFixed(2));
-  const newDeposit = Number((oldDeposit + amount).toFixed(2));
+  const oldBalanceValue = fieldValue_(userFields, "depositBalance");
+  const oldBalance = Number(oldBalanceValue || 0);
+  if (!Number.isFinite(oldBalance) || oldBalance < 0) throw new Error("INVALID_CURRENT_DEPOSIT_BALANCE");
+
+  const amount = amountPaisa_(body.amount) / 100;
+  const newBalance = Math.round((oldBalance + amount) * 100) / 100;
   const userDocName = userDoc.name;
-  const smsDocName = smsDoc.name;
+  const requestDocName = collectionUrl_(REQUEST_COLLECTION) + "/" + requestId;
+  const now = new Date().toISOString();
+  const smsId = String(smsDoc.name).split("/").pop();
 
-  if (!userDoc.updateTime || !smsDoc.updateTime) {
-    throw new Error("Missing Firestore updateTime; cannot safely commit deposit.");
-  }
-
-  const requestDocName = firestoreBase(REQUEST_COLLECTION) + "/" + requestDocId;
   const requestFields = {
     type: { stringValue: "deposit" },
     uid: { stringValue: user.uid },
-    loginId: { stringValue: String(body.loginId || user.email || user.uid) },
-    method: { stringValue: String(body.method) },
-    accountNumber: { stringValue: normalizeNumber(body.senderNumber) },
-    trxId: { stringValue: trx },
+    loginId: { stringValue: String(fieldValue_(userFields, "loginId") || user.email || user.uid) },
+    method: { stringValue: String(body.method).toLowerCase() },
+    accountNumber: { stringValue: normalizeNumber_(body.senderNumber) },
+    trxId: { stringValue: trxId },
     amount: { doubleValue: amount },
     status: { stringValue: "success" },
-    createdAt: { stringValue: new Date().toISOString() },
+    createdAt: { stringValue: now },
     smsMatchStatus: { stringValue: "matched" },
     balanceUpdated: { booleanValue: true },
     balanceField: { stringValue: "depositBalance" },
-    previousDepositBalance: { doubleValue: oldDeposit },
-    newDepositBalance: { doubleValue: newDeposit },
-    smsInboxId: { stringValue: String(smsDocName.split("/").pop()) },
-    smsMatchedAt: { timestampValue: new Date().toISOString() }
+    previousDepositBalance: { doubleValue: oldBalance },
+    newDepositBalance: { doubleValue: newBalance },
+    smsInboxId: { stringValue: smsId },
+    smsMatchedAt: { timestampValue: now }
   };
 
-  const commitUrl = "https://firestore.googleapis.com/v1/projects/" +
-    PROJECT_ID + "/databases/(default)/documents:commit";
   const commitBody = {
     writes: [
       {
         update: {
           name: userDocName,
-          fields: { depositBalance: { doubleValue: newDeposit } }
+          fields: { depositBalance: { doubleValue: newBalance } }
         },
         updateMask: { fieldPaths: ["depositBalance"] },
         currentDocument: { updateTime: userDoc.updateTime }
       },
       {
-        update: {
-          name: requestDocName,
-          fields: requestFields
-        },
+        update: { name: requestDocName, fields: requestFields },
         currentDocument: { exists: false }
       },
       {
         update: {
-          name: smsDocName,
+          name: smsDoc.name,
           fields: {
             matched: { booleanValue: true },
-            matchedRequestId: { stringValue: requestDocId }
+            matchedRequestId: { stringValue: requestId }
           }
         },
         updateMask: { fieldPaths: ["matched", "matchedRequestId"] },
@@ -356,91 +372,104 @@ function createAutoDeposit(user, body, smsDoc) {
     ]
   };
 
-  const response = UrlFetchApp.fetch(commitUrl, {
+  const response = firestoreFetch_(API_ROOT + ":commit", {
     method: "post",
     contentType: "application/json",
-    headers: firestoreHeaders(),
-    payload: JSON.stringify(commitBody),
-    muteHttpExceptions: true
+    payload: JSON.stringify(commitBody)
   });
-
-  const responseCode = response.getResponseCode();
-  const responseText = response.getContentText();
-  if (responseCode === 200) {
-    return { success: true, status: "success", smsMatchStatus: "matched",
-      balanceUpdated: true, depositBalance: newDeposit };
+  if (response.getResponseCode() === 200) {
+    return {
+      success: true,
+      status: "success",
+      smsMatchStatus: "matched",
+      balanceUpdated: true,
+      depositBalance: newBalance
+    };
   }
 
-  if (responseCode === 409 || /ALREADY_EXISTS|already exists|document already exists/i.test(responseText)) {
+  const errorText = response.getContentText() || "";
+  if (response.getResponseCode() === 409 || /ALREADY_EXISTS|already exists/i.test(errorText)) {
     return { success: false, code: "DUPLICATE_TRX" };
   }
-  if (responseCode === 400 && /FAILED_PRECONDITION|update_time|precondition/i.test(responseText)) {
-    throw new Error("Concurrent profile/SMS update detected. Please submit once again.");
+  if (/FAILED_PRECONDITION|ABORTED|update_time|precondition/i.test(errorText)) {
+    return { success: false, code: "BUSY_TRY_AGAIN" };
   }
-  throw new Error("Atomic deposit commit failed (" + responseCode + "): " + responseText);
+  firestoreError_("Atomic deposit commit", response);
 }
 
-function verifyAndCreateDeposit(body) {
-  const user = verifyFirebaseUser(body.idToken);
+function verifyAndCreateDeposit_(body) {
+  const user = verifyFirebaseUser_(body.idToken);
   if (!user) return { success: false, code: "AUTH_FAILED" };
 
-  const method = String(body.method || "");
-  const sender = String(body.senderNumber || "").trim();
-  const trx = normalizeTrx(body.trxId);
-  const amount = Number(body.amount);
+  const method = String(body.method || "").toLowerCase();
+  const sender = normalizeNumber_(body.senderNumber);
+  const trxId = normalizeTrx_(body.trxId);
+  const amountPaisa = amountPaisa_(body.amount);
 
-  if (!/^(bkash|nagad)$/i.test(method) ||
-      !/^01\d{9}$/.test(normalizeNumber(sender)) ||
-      !trx || !Number.isFinite(amount) || amount <= 0) {
+  if (["bkash", "nagad"].indexOf(method) === -1 ||
+      !validBangladeshMobile_(sender) ||
+      !validTrx_(trxId) ||
+      amountPaisa <= 0) {
     return { success: false, code: "INVALID_PAYMENT_DETAILS" };
   }
 
-  if (findExistingTrx(trx)) {
-    return { success: false, code: "DUPLICATE_TRX" };
+  const settings = getWalletSettings_();
+  const gateway = settings[method] || {};
+  if (gateway.enabled === false || !String(gateway.number || "")) {
+    return { success: false, code: "METHOD_DISABLED" };
+  }
+  const minDeposit = amountPaisa_(settings.minDeposit || 0);
+  if (minDeposit > 0 && amountPaisa < minDeposit) {
+    return { success: false, code: "BELOW_MINIMUM" };
   }
 
-  const matches = findMatchingSms(method, sender, trx, amount);
-  if (matches.length === 0) {
-    return { success: false, code: "SMS_NOT_FOUND" };
-  }
-  if (matches.length !== 1) {
-    return { success: false, code: "INVALID_PAYMENT_DETAILS",
-      message: "More than one matching SMS record was found." };
-  }
+  if (findExistingTrx_(trxId)) return { success: false, code: "DUPLICATE_TRX" };
 
-  return createAutoDeposit(user, body, matches[0]);
+  const matches = findMatchingSms_(method, sender, trxId, amountPaisa);
+  if (matches.length === 0) return { success: false, code: "SMS_NOT_FOUND" };
+  if (matches.length !== 1) return { success: false, code: "MULTIPLE_SMS_MATCHES" };
+
+  return createAutoDeposit_(user, body, matches[0]);
 }
 
-function doGet(e) {
+function doGet(event) {
   try {
-    const p = (e && e.parameter) || {};
-    if (p.action === "health") {
-      return jsonResponse({ ok: true, service: "answer-site-sms-verifier" });
+    const params = (event && event.parameter) || {};
+    if (params.action === "health") {
+      return jsonResponse({ ok: true, service: "answer-site-auto-deposit" });
     }
-    return ContentService.createTextOutput(saveForwardedSms(e));
-  } catch (err) {
-    return ContentService.createTextOutput("SAVE_FAILED: " + err.message);
+    return ContentService.createTextOutput(saveForwardedSms_(event));
+  } catch (error) {
+    console.error("GET handler error: " + String(error && error.stack || error));
+    return ContentService.createTextOutput("SAVE_FAILED");
   }
 }
 
-function doPost(e) {
+function doPost(event) {
+  let lock = null;
   try {
-    const body = JSON.parse(
-      e && e.postData && e.postData.contents
-        ? e.postData.contents : "{}"
-    );
+    const body = JSON.parse(event && event.postData && event.postData.contents ? event.postData.contents : "{}");
     if (body.action === "forwardSms") {
-      return jsonResponse({ status: saveForwardedSms(e) });
+      return jsonResponse({ status: saveForwardedSms_(event) });
     }
     if (body.action !== "verifyAndCreateDeposit") {
       return jsonResponse({ success: false, code: "INVALID_ACTION" });
     }
-    return jsonResponse(verifyAndCreateDeposit(body));
-  } catch (err) {
+
+    lock = LockService.getScriptLock();
+    if (!lock.tryLock(20000)) {
+      return jsonResponse({ success: false, code: "BUSY_TRY_AGAIN" });
+    }
+
+    return jsonResponse(verifyAndCreateDeposit_(body));
+  } catch (error) {
+    console.error("POST handler error: " + String(error && error.stack || error));
     return jsonResponse({
       success: false,
       code: "SERVICE_ERROR",
-      message: String(err && err.message ? err.message : err)
+      message: String(error && error.message || "Deposit service error")
     });
+  } finally {
+    if (lock && lock.hasLock()) lock.releaseLock();
   }
 }

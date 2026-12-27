@@ -3325,17 +3325,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         const result = await response.json();
         if (!result || result.success !== true ||
             result.status !== "success" || result.balanceUpdated !== true) {
-          const messages = {
-            INVALID_PAYMENT_DETAILS: "SMS details did not match. Check sender number, TrxID and amount.",
-            DUPLICATE_TRX: "This Transaction ID has already been used.",
-            SMS_NOT_FOUND: "No matching forwarded SMS was found yet.",
-            AUTH_FAILED: "Your login verification expired. Please log in again.",
-            SERVICE_ERROR: "Verification service is temporarily unavailable."
-          };
-          const backendMessage = result && result.success === true
-            ? "The deposit service is still using the old pending-approval version. Update and redeploy Code.gs first."
-            : (messages[result?.code] || result?.message || "Deposit verification failed.");
-          throw new Error(backendMessage);
+          await showAnswerDeleteDialog({
+            title: "Payment Information Not Found",
+            message: "Payment information not found, try later",
+            confirmText: "OK"
+          });
+          return;
         }
 
         e.target.reset();
@@ -3343,11 +3338,16 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         await loadMyDwHistory();
         await showAnswerDeleteDialog({
           title: "Deposit Successful",
-          message: "SMS matched successfully. Your deposit has been added to your Deposit Balance.",
+          message: "Deposit successful",
           confirmText: "OK"
         });
       } catch (err) {
-        showToast("Deposit request not submitted: " + (err.message || err));
+        console.error("Deposit verification failed:", err);
+        await showAnswerDeleteDialog({
+          title: "Payment Information Not Found",
+          message: "Payment information not found, try later",
+          confirmText: "OK"
+        });
       } finally {
         isSubmittingWallet = false;
         btn.disabled = false;

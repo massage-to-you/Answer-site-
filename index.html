@@ -4494,8 +4494,14 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
 
     const COMMUNITY_INVITE_DISMISSED_KEY = "answerSiteCommunityInviteDismissed";
+    const COMMUNITY_INVITE_LOGIN_PENDING_KEY = "answerSiteCommunityInviteAfterLogin";
     function showCommunityInviteIfNeeded() {
-      if (isDemoMode || sessionStorage.getItem(COMMUNITY_INVITE_DISMISSED_KEY) === "1") return;
+      let loginJustCompleted = false;
+      try {
+        loginJustCompleted = localStorage.getItem(COMMUNITY_INVITE_LOGIN_PENDING_KEY) === "1";
+        if (loginJustCompleted) localStorage.removeItem(COMMUNITY_INVITE_LOGIN_PENDING_KEY);
+      } catch (_) {}
+      if (!loginJustCompleted || isDemoMode || sessionStorage.getItem(COMMUNITY_INVITE_DISMISSED_KEY) === "1") return;
       const contacts = Array.isArray(siteSettingsCache.supportContacts) ? siteSettingsCache.supportContacts : [];
       const url = String(siteSettingsCache.communityInviteUrl || "").trim();
       if (!/^https?:\/\/(t\.me|telegram\.me)\//i.test(url)) return;

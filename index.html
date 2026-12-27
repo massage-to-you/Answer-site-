@@ -4515,11 +4515,22 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       join.href = url;
       backdrop.classList.add("active");
       document.body.style.overflow = "hidden";
+      // In Android WebView, expanded WorkUpJob frames may use a native
+      // overlay that ignores CSS z-index. Temporarily release that overlay
+      // so the Telegram invite always stays above every WorkUpJob window.
+      if (window.AnswerNativeBridge && typeof window.AnswerNativeBridge.setExpandedFrame === "function") {
+        window.AnswerNativeBridge.setExpandedFrame("");
+      }
     }
     function closeCommunityInvite() {
       document.getElementById("communityInviteBackdrop")?.classList.remove("active");
       document.body.style.overflow = "";
       try { sessionStorage.setItem(COMMUNITY_INVITE_DISMISSED_KEY, "1"); } catch (_) {}
+      // Restore the expanded WorkUpJob frame after the invite is dismissed.
+      if (typeof syncExpandedWindowLock === "function") syncExpandedWindowLock();
+      if (typeof window.__answerNativeWorkUpUpdate === "function") {
+        requestAnimationFrame(() => window.__answerNativeWorkUpUpdate());
+      }
     }
     document.getElementById("communityInviteLater")?.addEventListener("click", closeCommunityInvite);
     document.getElementById("communityInviteBackdrop")?.addEventListener("click", event => {

@@ -115,47 +115,10 @@ service cloud.firestore {
     }
 
     // JOB SUBMISSION: VERIFY REWARD
-    function validSubmissionBalance(old, newData, settings) {
-      let reward = settings.get("rewardPerSuccess", 0);
-      let deduction = settings.get("deductionPerFail", 0);
-      let failedIds = old.get("unsuccessfulJobIds", []);
-      let submitted = old.get("submittedCount", 0);
-      let failedCount =
-        failedIds.size() > submitted ? submitted : failedIds.size();
-      let storedBalance = old.get("balance", null);
-      let hasOverride =
-        old.get("balanceOverride", null) is number;
-      let fallbackBalance =
-        (submitted - failedCount) * reward -
-        failedCount * deduction;
-      let oldBalance = storedBalance is number
-        ? storedBalance
-        : (hasOverride
-            ? old.get("balanceOverride", 0)
-            : (fallbackBalance > 0 ? fallbackBalance : 0));
-      let finalBalance = oldBalance + reward;
-
-      return reward is number &&
-        deduction is number &&
-        reward >= 0 &&
-        deduction >= 0 &&
-        failedIds is list &&
-        submitted is number &&
-        submitted >= 0 &&
-        oldBalance is number &&
-        oldBalance >= 0 &&
-        newData.balance is number &&
-        newData.balance >= finalBalance - 0.01 &&
-        newData.balance <= finalBalance + 0.01 &&
-        (
-          (hasOverride &&
-            newData.balanceOverride is number &&
-            newData.balanceOverride >= finalBalance - 0.01 &&
-            newData.balanceOverride <= finalBalance + 0.01) ||
-          (!hasOverride &&
-            newData.get("balanceOverride", null) ==
-              old.get("balanceOverride", null))
-        );
+    // User answer activity never changes Admin-controlled wallet values.
+    function validSubmissionBalance(old, newData) {
+      return newData.get("balance", null) == old.get("balance", null) &&
+        newData.get("balanceOverride", null) == old.get("balanceOverride", null);
     }
 
     // JOB SUBMISSION: VERIFY ATOMIC TRANSACTION
@@ -166,10 +129,6 @@ service cloud.firestore {
         /databases/$(database)/documents/jobs/$(jobId);
       let old = resource.data;
       let newData = request.resource.data;
-      let settings = exists(settingsPath())
-        ? get(settingsPath()).data
-        : {};
-
       return isRegularUser() &&
         (request.auth.uid == userId ||
           resource.data.get("uid", "") == request.auth.uid) &&
@@ -180,13 +139,11 @@ service cloud.firestore {
             "submittedCount",
             "successfulAnswers",
             "successRate",
-            "balance",
-            "balanceOverride",
             "lastSubmittedJobId",
             "updatedAt"
           ]) &&
         validSubmissionStats(old, newData) &&
-        validSubmissionBalance(old, newData, settings) &&
+        validSubmissionBalance(old, newData) &&
         existsAfter(jPath) &&
         !exists(jPath) &&
         getAfter(jPath).data.authorUID ==
@@ -941,17 +898,14 @@ match /users/{userId} {
         exists(userPath(userDocId)) &&
         get(userPath(userDocId)).data.get("uid", userDocId) == request.auth.uid &&
         request.resource.data.keys().hasOnly([
-          "uid", "loginId", "name", "balance", "submittedCount", "successfulJobs", "unsuccessfulAnswers"
+          "uid", "loginId", "name", "submittedCount", "successfulJobs", "unsuccessfulAnswers"
         ]) &&
         request.resource.data.keys().hasAll([
-          "uid", "loginId", "name", "balance", "submittedCount", "successfulJobs", "unsuccessfulAnswers"
+          "uid", "loginId", "name", "submittedCount", "successfulJobs", "unsuccessfulAnswers"
         ]) &&
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.loginId == get(userPath(userDocId)).data.get("loginId", "") &&
         request.resource.data.name == get(userPath(userDocId)).data.get("name", "") &&
-        request.resource.data.balance == get(userPath(userDocId)).data.get(
-          "balance", get(userPath(userDocId)).data.get("balanceOverride", 0)
-        ) &&
         request.resource.data.submittedCount == get(userPath(userDocId)).data.get("submittedCount", get(userPath(userDocId)).data.get("submittedJobs", 0)) &&
         request.resource.data.successfulJobs == get(userPath(userDocId)).data.get("successfulAnswers", 0) &&
         request.resource.data.unsuccessfulAnswers == get(userPath(userDocId)).data.get("unsuccessfulAnswers", 0)

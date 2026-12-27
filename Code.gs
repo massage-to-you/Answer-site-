@@ -330,7 +330,7 @@ function createAutoDeposit_(user, body, smsDoc) {
   const oldBalance = Number(oldBalanceValue || 0);
   if (!Number.isFinite(oldBalance) || oldBalance < 0) throw new Error("INVALID_CURRENT_DEPOSIT_BALANCE");
 
-  const amount = amountPaisa_(body.amount) / 100;
+  const amount = amountInPaisa_(body.amount) / 100;
   const newBalance = Math.round((oldBalance + amount) * 100) / 100;
   const userDocName = userDoc.name;
   const requestDocName = collectionUrl_(REQUEST_COLLECTION) + "/" + requestId;
@@ -416,7 +416,7 @@ function verifyAndCreateDeposit_(body) {
   const method = String(body.method || "").toLowerCase();
   const sender = normalizeNumber_(body.senderNumber);
   const trxId = normalizeTrx_(body.trxId);
-  const amountPaisa = amountPaisa_(body.amount);
+  const amountPaisa = amountInPaisa_(body.amount);
 
   if (["bkash", "nagad"].indexOf(method) === -1 ||
       !validBangladeshMobile_(sender) ||
@@ -430,7 +430,7 @@ function verifyAndCreateDeposit_(body) {
   if (gateway.enabled === false || !String(gateway.number || "")) {
     return { success: false, code: "METHOD_DISABLED" };
   }
-  const minDeposit = amountPaisa_(settings.minDeposit || 0);
+  const minDeposit = amountInPaisa_(settings.minDeposit || 0);
   if (minDeposit > 0 && amountPaisa < minDeposit) {
     return { success: false, code: "BELOW_MINIMUM" };
   }

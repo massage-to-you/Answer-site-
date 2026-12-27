@@ -3338,8 +3338,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         updateDepositSendNumber();
         await loadMyDwHistory();
         await showAnswerDeleteDialog({
-          title: "Deposit Request Submitted",
-          message: "SMS details matched. Your request is Pending Admin Approval; your balance has not been credited.",
+          title: "Deposit Successful",
+          message: "SMS matched successfully. Your deposit has been added to your Deposit Balance.",
           confirmText: "OK"
         });
       } catch (err) {

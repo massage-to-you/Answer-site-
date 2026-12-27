@@ -340,7 +340,7 @@ function createAutoDeposit_(user, body, smsDoc) {
   const amount = amountInPaisa_(body.amount) / 100;
   const newBalance = Math.round((oldBalance + amount) * 100) / 100;
   const userDocName = userDoc.name;
-  const requestDocName = collectionUrl_(REQUEST_COLLECTION) + "/" + requestId;
+  const requestDocName = "projects/" + PROJECT_ID + "/databases/(default)/documents/" + REQUEST_COLLECTION + "/" + requestId;
   const now = new Date().toISOString();
   const smsId = String(smsDoc.name).split("/").pop();
 

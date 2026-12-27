@@ -4556,10 +4556,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         setDisplay("walletStrip", "grid");
         setDisplay("homeBalanceBox", "block");
         setDisplay("homeDepositBox", "block");
-        await loadAllJobs();
+        // Show the demo shell immediately; load job data in the background.
         document.body.style.visibility = "visible";
         hideSmoothReloadSpinner();
         signalNativePageReady();
+        loadAllJobs().catch(err => console.warn("Demo jobs background load failed:", err));
         return;
       }
 
@@ -4637,20 +4638,23 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
       renderUserWallets();
       updateAdminHeaderButtonVisibility();
-      // These account panels are independent; load them concurrently.
-      await Promise.all([
-        loadAllJobs(),
-        loadMyRenewHistory(),
-        loadMySupportTickets()
-      ]);
-      renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
-      loadMyDwHistory();
-      loadProfilePaymentTotals();
-      // Login history is written once on login.html; avoid a duplicate on index load.
-
+      // Show the main portal as soon as authentication and the user profile are ready.
+      // Non-critical panels load after first paint so slow history/jobs queries do not block reload.
       const expired = checkAccountExpiration(userData);
       document.body.style.visibility = "visible";
       applyExpiredAccountState(expired);
+      loadMyDwHistory();
+      loadProfilePaymentTotals();
+
+      Promise.allSettled([
+        loadAllJobs(),
+        loadMyRenewHistory(),
+        loadMySupportTickets()
+      ]).then(() => {
+        renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
+      }).catch(err => console.warn("Background portal data load failed:", err));
+
+      // Login history is written once on login.html; avoid a duplicate on index load.
       if (!expired) {
         let savedView = "home";
         try { savedView = sessionStorage.getItem("answer_site_active_view") || "home"; } catch (_) {}

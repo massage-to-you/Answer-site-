@@ -844,7 +844,8 @@ match /users/{userId} {
       allow create, update: if isAdmin() || (
         isRegularUser() &&
         exists(userPath(userDocId)) &&
-        get(userPath(userDocId)).data.get("uid", userDocId) == request.auth.uid &&
+        (userDocId == request.auth.uid ||
+          get(userPath(userDocId)).data.get("uid", "") == request.auth.uid) &&
         request.resource.data.keys().hasOnly([
           "uid", "loginId", "name", "submittedCount", "successfulJobs", "unsuccessfulAnswers"
         ]) &&

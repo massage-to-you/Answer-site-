@@ -2684,8 +2684,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     let isRenewingWithDeposit = false;
     let dislikeModalOpen = false;
     let siteSettingsCache = {
-      rewardPerSuccess: 0,
-      deductionPerFail: 0,
       depositRenewCost: 4,
       renewAmount: "500 BDT",
       bkashNumber: "",
@@ -5379,7 +5377,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
         const userDocRef = doc(db, "users", currentUserDocId || currentUser.uid);
         const jobRef = doc(db, "jobs", cleanDocId);
-        const settingsRef = doc(db, "siteSettings", "home");
         const now = new Date().toISOString();
 
         const payload = {
@@ -5413,11 +5410,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
         // The job and its reward are committed together. If either write is
         // rejected, Firestore rolls back both writes.
-        submitDiagnosticStage = "Reading Job ID, user profile and reward settings";
+        submitDiagnosticStage = "Reading Job ID and user profile";
         await runTransaction(db, async (transaction) => {
           const jobSnap = await transaction.get(jobRef);
           const userSnap = await transaction.get(userDocRef);
-          const settingsSnap = await transaction.get(settingsRef);
 
           if (jobSnap.exists()) {
             throw new Error("This Job ID has already been submitted.");
@@ -5427,7 +5423,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           }
 
           const freshUser = userSnap.data() || {};
-          const settings = settingsSnap.exists() ? settingsSnap.data() : {};
           submitDiagnosticProfile = {
             loginId,
             authUid: currentUser.uid,
@@ -5455,10 +5450,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             unsuccessfulJobIdsLength: Array.isArray(freshUser.unsuccessfulJobIds)
               ? freshUser.unsuccessfulJobIds.length
               : null,
-            rewardPerSuccess: settings.rewardPerSuccess,
-            rewardPerSuccessType: typeof settings.rewardPerSuccess,
-            deductionPerFail: settings.deductionPerFail,
-            deductionPerFailType: typeof settings.deductionPerFail,
             imagePresent: !!uploadedImageUrl,
             imageLength: uploadedImageUrl.length,
             clientImageRequired: imageIsRequired,
@@ -5574,8 +5565,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             "/" + String(p.expectedNextSuccessful) +
             ", imageUrl=" + String(p.imageUrlPresent) + "/" + String(p.imageUrlLength) +
             ", authorMatches=" + String(p.jobPayloadAuthorMatches) +
-            ", reward=" + String(p.rewardPerSuccess) + " (" + p.rewardPerSuccessType + ")" +
-            ", deduction=" + String(p.deductionPerFail) + " (" + p.deductionPerFailType + ")"
+
           : "";
         showToast("Could not submit answer. Stage: " + submitDiagnosticStage +
           " | Code: " + (err?.code || "unknown") +

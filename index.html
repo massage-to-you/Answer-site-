@@ -4500,9 +4500,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       userSessionStartIso = authSignInTime && !Number.isNaN(Date.parse(authSignInTime))
         ? new Date(authSignInTime).toISOString()
         : new Date().toISOString();
-      await loadFormBuilderConfig();
-      await applySiteSettings();
-      const renewSnap = await getDoc(doc(db,"siteSettings","renewAccount"));
+      // Load independent startup settings together to avoid serial Firestore waits.
+      const [, , renewSnap] = await Promise.all([
+        loadFormBuilderConfig(),
+        applySiteSettings(),
+        getDoc(doc(db,"siteSettings","renewAccount"))
+      ]);
       if(renewSnap.exists()) renewAccountSettingsCache={...renewAccountSettingsCache,...renewSnap.data(),methods:renewSnap.data().methods||{}};
       applyRenewAccountSettings();
 
@@ -4630,12 +4633,15 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
       renderUserWallets();
       updateAdminHeaderButtonVisibility();
-      await loadAllJobs();
+      // These account panels are independent; load them concurrently.
+      await Promise.all([
+        loadAllJobs(),
+        loadMyRenewHistory(),
+        loadMySupportTickets()
+      ]);
       renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
-      await loadMyRenewHistory();
-      await loadMySupportTickets();
-      await loadMyDwHistory();
-      await loadProfilePaymentTotals();
+      loadMyDwHistory();
+      loadProfilePaymentTotals();
       // Login history is written once on login.html; avoid a duplicate on index load.
 
       const expired = checkAccountExpiration(userData);

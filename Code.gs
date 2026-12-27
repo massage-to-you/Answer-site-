@@ -40,8 +40,9 @@ function firestoreError_(label, response) {
   const detail = label + " failed; HTTP " + code + "; " + body.slice(0, 1200);
   console.error(detail);
   Logger.log(detail);
-  const err = new Error(label + " failed (HTTP " + code + "): " + body.slice(0, 600));
+  const err = new Error(label + " failed (HTTP " + code + ")");
   err.httpStatus = code;
+  err.stage = label;
   throw err;
 }
 
@@ -489,7 +490,11 @@ function doPost(event) {
     return jsonResponse({
       success: false,
       code: "SERVICE_ERROR",
-      message: String(error && error.message || "Deposit service error")
+      diagnostic: {
+        stage: String(error && error.stage || "POST_HANDLER"),
+        httpStatus: Number(error && error.httpStatus || 0),
+        errorType: error && error.httpStatus ? "FIRESTORE_API_ERROR" : "SERVER_ERROR"
+      }
     });
   } finally {
     if (lock && lock.hasLock()) lock.releaseLock();

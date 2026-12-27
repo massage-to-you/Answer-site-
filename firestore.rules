@@ -845,7 +845,7 @@ match /users/{userId} {
         isRegularUser() &&
         exists(userPath(userDocId)) &&
         (userDocId == request.auth.uid ||
-          get(userPath(userDocId)).data.get("uid", "") == request.auth.uid) &&
+          getAfter(userPath(userDocId)).data.get("uid", "") == request.auth.uid) &&
         request.resource.data.keys().hasOnly([
           "uid", "loginId", "name", "submittedCount", "successfulJobs", "unsuccessfulAnswers"
         ]) &&
@@ -853,11 +853,11 @@ match /users/{userId} {
           "uid", "loginId", "name", "submittedCount", "successfulJobs", "unsuccessfulAnswers"
         ]) &&
         request.resource.data.uid == request.auth.uid &&
-        request.resource.data.loginId == get(userPath(userDocId)).data.get("loginId", "") &&
-        request.resource.data.name == get(userPath(userDocId)).data.get("name", "") &&
-        request.resource.data.submittedCount == get(userPath(userDocId)).data.get("submittedCount", get(userPath(userDocId)).data.get("submittedJobs", 0)) &&
-        request.resource.data.successfulJobs == get(userPath(userDocId)).data.get("successfulAnswers", 0) &&
-        request.resource.data.unsuccessfulAnswers == get(userPath(userDocId)).data.get("unsuccessfulAnswers", 0)
+        request.resource.data.loginId == getAfter(userPath(userDocId)).data.get("loginId", "") &&
+        request.resource.data.name == getAfter(userPath(userDocId)).data.get("name", "") &&
+        request.resource.data.submittedCount == getAfter(userPath(userDocId)).data.get("submittedCount", getAfter(userPath(userDocId)).data.get("submittedJobs", 0)) &&
+        request.resource.data.successfulJobs == getAfter(userPath(userDocId)).data.get("successfulAnswers", 0) &&
+        request.resource.data.unsuccessfulAnswers == getAfter(userPath(userDocId)).data.get("unsuccessfulAnswers", 0)
       );
       allow delete: if isAdmin();
     }

@@ -415,84 +415,32 @@ service cloud.firestore {
     }
 
     function validNormalArchiveFailureUpdate(
-      userId, archiveId, archived, oldIds, newIds, failureId
-    ) {
-      let submitted = resource.data.get("submittedCount", 0);
-      let nextUnsuccessful =
-        resource.data.get("unsuccessfulAnswers", 0) + 1;
-      let nextSuccessful =
-        submitted > nextUnsuccessful ? submitted - nextUnsuccessful : 0;
-      let deduction = exists(settingsPath())
-        ? get(settingsPath()).data.get("deductionPerFail", 0)
-        : 0;
-      let oldBalance = resource.data.get(
-        "balance", resource.data.get("balanceOverride", 0)
-      );
-
-      return isRegularUser() &&
-        (
-          request.auth.uid == userId ||
-          resource.data.get("uid", "") == request.auth.uid ||
-          (
-            validArchiveFailureAutoArchive(archiveId, archived) &&
-            archived.get("authorUID", "") ==
-              resource.data.get("uid", userId)
-          )
-        ) &&
-        archiveId is string &&
-        archiveId.size() > 0 &&
-        (
-          (
-            validArchiveFailureManualArchive(archived) &&
-            archived.authorUID == request.auth.uid
-          ) ||
-          (
-            validArchiveFailureAutoArchive(archiveId, archived) &&
-            archived.authorUID == resource.data.get("uid", userId)
-          )
-        ) &&
-        (
-          validArchiveFailureAutoArchive(archiveId, archived) ||
-          validArchiveFailureManualArchive(archived)
-        ) &&
-        validArchiveFailureIdChange(oldIds, newIds, failureId) &&
-        submitted is number &&
-        submitted >= 0 &&
-        nextUnsuccessful <= submitted &&
-        request.resource.data.unsuccessfulAnswers == nextUnsuccessful &&
-        request.resource.data.deleteCount == nextUnsuccessful &&
-        request.resource.data.successfulAnswers == nextSuccessful &&
-        request.resource.data.successRate is number &&
-        request.resource.data.successRate >=
-          (submitted > 0 ? nextSuccessful / submitted * 100 - 0.01 : 0) &&
-        request.resource.data.successRate <=
-          (submitted > 0 ? nextSuccessful / submitted * 100 + 0.01 : 0) &&
-        deduction is number &&
-        deduction >= 0 &&
-        oldBalance is number &&
-        request.resource.data.balance is number &&
-        request.resource.data.balance >=
-          (oldBalance > deduction ? oldBalance - deduction : 0) - 0.01 &&
-        request.resource.data.balance <=
-          (oldBalance > deduction ? oldBalance - deduction : 0) + 0.01 &&
-        (
-          resource.data.get("balanceOverride", null) is number
-          ? request.resource.data.get("balanceOverride", null) is number &&
-            request.resource.data.balanceOverride >=
-              (oldBalance > deduction ? oldBalance - deduction : 0) - 0.01 &&
-            request.resource.data.balanceOverride <=
-              (oldBalance > deduction ? oldBalance - deduction : 0) + 0.01
-          : request.resource.data.get("balanceOverride", null) ==
-              resource.data.get("balanceOverride", null)
-        ) &&
-        request.resource.data.diff(resource.data)
-          .affectedKeys().hasOnly([
-            "unsuccessfulAnswers", "deleteCount",
-            "unsuccessfulJobIds", "successfulAnswers",
-            "successRate", "balance", "balanceOverride",
-            "updatedAt", "lastArchivedJobId"
-          ]);
-    }
+       userId, archiveId, archived, oldIds, newIds, failureId
+     ) {
+       let submitted = resource.data.get("submittedCount", 0);
+       let nextUnsuccessful = resource.data.get("unsuccessfulAnswers", 0) + 1;
+       let nextSuccessful = submitted > nextUnsuccessful ? submitted - nextUnsuccessful : 0;
+       return isRegularUser() &&
+         (request.auth.uid == userId || resource.data.get("uid", "") == request.auth.uid ||
+          (validArchiveFailureAutoArchive(archiveId, archived) &&
+           archived.get("authorUID", "") == resource.data.get("uid", userId))) &&
+         archiveId is string && archiveId.size() > 0 &&
+         (validArchiveFailureAutoArchive(archiveId, archived) || validArchiveFailureManualArchive(archived)) &&
+         validArchiveFailureIdChange(oldIds, newIds, failureId) &&
+         submitted is number && submitted >= 0 && nextUnsuccessful <= submitted &&
+         request.resource.data.unsuccessfulAnswers == nextUnsuccessful &&
+         request.resource.data.deleteCount == nextUnsuccessful &&
+         request.resource.data.successfulAnswers == nextSuccessful &&
+         request.resource.data.successRate is number &&
+         request.resource.data.successRate >= (submitted > 0 ? nextSuccessful / submitted * 100 - 0.01 : 0) &&
+         request.resource.data.successRate <= (submitted > 0 ? nextSuccessful / submitted * 100 + 0.01 : 0) &&
+         request.resource.data.get("balance", null) == resource.data.get("balance", null) &&
+         request.resource.data.get("balanceOverride", null) == resource.data.get("balanceOverride", null) &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+           "unsuccessfulAnswers", "deleteCount", "unsuccessfulJobIds",
+           "successfulAnswers", "successRate", "updatedAt", "lastArchivedJobId"
+         ]);
+     }
 
     // Manual delete count update is intentionally independent of wallet fields.
     // This prevents unrelated balance/legacy-field formats from blocking counts.

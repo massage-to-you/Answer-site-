@@ -2295,8 +2295,16 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             <div class="form-help">Upload an image, adjust the 16:9 crop border yourself, then press Apply Crop.</div>
           </div>
           <div class="form-group">
-            <label>YouTube link (optional)</label>
-            <input type="url" id="post-yt-url" class="form-control" placeholder="https://youtube.com/watch?v=...">
+            <label>Category</label>
+            <select id="post-link-category" class="form-control" required onchange="updatePostLinkLabel()">
+              <option value="YouTube">YouTube</option>
+              <option value="Facebook">Facebook</option>
+              <option value="Telegram">Telegram</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label id="post-platform-link-label">YouTube link (optional)</label>
+            <input type="url" id="post-platform-link" class="form-control" placeholder="Paste YouTube link">
           </div>
           <div id="admin-custom-post-fields"></div>
           <button type="submit" class="primary-btn" id="postAnswerSubmitBtn">Submit Answer</button>
@@ -3014,14 +3022,9 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (!uData) return 0;
       const saved = Number(uData.balance);
       if (uData.balance !== undefined && uData.balance !== null && uData.balance !== "" && Number.isFinite(saved)) return Math.max(0, saved);
-      if (uData.balanceOverride !== undefined && uData.balanceOverride !== null && uData.balanceOverride !== "") {
-        const ov = Number(uData.balanceOverride);
-        if (Number.isFinite(ov)) return Math.max(0, ov);
-      }
-      const submitted = Math.max(0, Number(uData.submittedCount || 0));
-      const fail = Math.max(new Set((Array.isArray(uData.unsuccessfulJobIds) ? uData.unsuccessfulJobIds : []).map(String)).size, Math.max(0, Number(uData.unsuccessfulAnswers || 0)));
-      const successful = Math.max(0, submitted - fail);
-      return Math.max(0, successful * Number(siteSettingsCache.rewardPerSuccess || 0) - fail * Number(siteSettingsCache.deductionPerFail || 0));
+      const override = Number(uData.balanceOverride);
+      if (uData.balanceOverride !== undefined && uData.balanceOverride !== null && uData.balanceOverride !== "" && Number.isFinite(override)) return Math.max(0, override);
+      return 0;
     }
 
     function renderUserWallets() {
@@ -3276,7 +3279,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         const withdrawnTotal = Number((Number(currentUserData.withdrawnTotal || 0) + amount).toFixed(2));
         const batch = writeBatch(db);
         batch.update(userRef, {
-          balance: nextBal,
           balanceOverride: nextBal,
           withdrawnTotal
         });
@@ -3891,38 +3893,21 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (metaEl) metaEl.innerHTML = `Submitted Jobs: ${stats.submitted}<br>Unsuccessful Jobs (Updated/Deleted): ${stats.unsuccessful}<br>Successful Jobs: ${stats.successful}`;
     }
 
-    function buildUnsuccessfulProfileUpdate(userData, jobId, archiveId, deductionValue = siteSettingsCache.deductionPerFail) {
-      const oldIds = Array.isArray(userData.unsuccessfulJobIdsV2)
-        ? [...userData.unsuccessfulJobIdsV2] : [];
+    function buildUnsuccessfulProfileUpdate(userData, jobId, archiveId) {
+      const oldIds = Array.isArray(userData.unsuccessfulJobIdsV2) ? [...userData.unsuccessfulJobIdsV2] : [];
       const id = String(jobId || archiveId || "").trim();
       if (!id) throw new Error("Missing Job ID.");
       if (oldIds.some(value => String(value) === id)) return null;
-
       const submitted = Math.max(0, Number(userData.submittedCount || 0));
-      const previousCount = Math.max(0, Number(userData.unsuccessfulAnswers || 0));
-      const nextCount = previousCount + 1;
-      if (nextCount > submitted) {
-        throw new Error("Unsuccessful count cannot exceed submitted jobs.");
-      }
+      const nextCount = Math.max(0, Number(userData.unsuccessfulAnswers || 0)) + 1;
+      if (nextCount > submitted) throw new Error("Unsuccessful count cannot exceed submitted jobs.");
       const successful = Math.max(0, submitted - nextCount);
-      const deduction = Math.max(0, Number(deductionValue || 0));
-      const currentBalance = computeUserBalance(userData);
-      const nextBalance = Number(Math.max(0, currentBalance - deduction).toFixed(2));
-      const update = {
-        unsuccessfulAnswers: nextCount,
-        deleteCount: nextCount,
-        unsuccessfulJobIdsV2: [...oldIds, id],
-        successfulAnswers: successful,
+      return {
+        unsuccessfulAnswers: nextCount, deleteCount: nextCount,
+        unsuccessfulJobIdsV2: [...oldIds, id], successfulAnswers: successful,
         successRate: submitted ? Number((successful / submitted * 100).toFixed(2)) : 0,
-        balance: nextBalance,
-        lastArchivedJobId: String(archiveId || id),
-        updatedAt: new Date().toISOString()
+        lastArchivedJobId: String(archiveId || id), updatedAt: new Date().toISOString()
       };
-      if (typeof userData.balanceOverride === "number" &&
-          Number.isFinite(userData.balanceOverride)) {
-        update.balanceOverride = nextBalance;
-      }
-      return update;
     }
 
     function refreshCurrentUserAfterFailureUpdate(update) {
@@ -3934,6 +3919,14 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
       renderUserWallets();
     }
+
+    window.updatePostLinkLabel = function() {
+      const category = document.getElementById("post-link-category")?.value || "YouTube";
+      const label = document.getElementById("post-platform-link-label");
+      const input = document.getElementById("post-platform-link");
+      if (label) label.textContent = category + " link (optional)";
+      if (input) input.placeholder = "Paste " + category + " link";
+    };
 
     function applyFormBuilderRules() {
       const jobIdInput = document.getElementById("post-job-id");
@@ -4082,19 +4075,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const ranked = [...publicTopUsersCache].map(item => {
         const submitted = Math.max(0, Number(item.submittedCount ?? item.submittedJobs ?? 0) || 0);
         const successful = Math.max(0, Math.min(submitted, Number(item.successfulJobs ?? item.successfulAnswers ?? 0) || 0));
-        const balance = Number(item.balance ?? 0);
         const successRate = submitted > 0 ? successful / submitted * 100 : 0;
-        return {
-          ...item,
-          submittedCount: submitted,
-          successfulJobs: successful,
-          balance: Number.isFinite(balance) ? Math.max(0, balance) : 0,
-          successRate
-        };
+        return { ...item, submittedCount: submitted, successfulJobs: successful, successRate };
       });
       ranked.sort((a, b) =>
-        (b.balance - a.balance) ||
-        (b.successRate - a.successRate) ||
+        (b.submittedCount - a.submittedCount) || (b.successRate - a.successRate) ||
         String(a.loginId || a.uid || "").localeCompare(String(b.loginId || b.uid || ""))
       );
       return ranked.slice(0, 5).map((item, index) => ({ ...item, rank: index + 1 }));
@@ -4135,7 +4120,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
                 <div class="top-user-row">
                   <div class="top-user-number rank-${rank <= 3 ? rank : "other"}">${medal}</div>
                   <div class="top-user-identity"><strong>${escapeHtml(label)}</strong></div>
-                  <div class="top-user-balance"><strong>৳${escapeHtml(balance)}</strong><small>Balance</small></div>
+
                 </div>`;
             }).join("")}
           </div>`;
@@ -4707,7 +4692,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           uid: user.uid,
           loginId: String(currentUserData.loginId || ""),
           name: String(currentUserData.name || ""),
-          balance: Number.isFinite(publicBalance) ? Math.max(0, publicBalance) : 0,
           submittedCount: Math.max(0, Number(currentUserData.submittedCount ?? currentUserData.submittedJobs ?? 0) || 0),
           successfulJobs: Math.max(0, Number(currentUserData.successfulAnswers ?? currentUserData.successfulJobs ?? 0) || 0),
           unsuccessfulAnswers: Math.max(
@@ -5039,7 +5023,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         const jobName = j.jobName || "Untitled Job";
         const ansText = formatAnswerDisplay(j.answer || "");
         const imgSrc = j.image || j.imageUrl || "";
-        const ytLink = j.youtubeLink || "";
+        const ytLink = j.platformLink || j.youtubeLink || "";
+        const ytLabel = j.platformCategory || "YouTube";
         const dislikes = Math.max(Number(j.dislikes || 0), Array.isArray(j.dislikeSuggestions) ? j.dislikeSuggestions.length : 0);
         const sender = j.authorLoginId || j.authorUID || "User";
         const senderUid = String(j.authorUID || "").trim();
@@ -5058,7 +5043,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
               ${dislikes > 0 && Array.isArray(j.dislikeSuggestions) && j.dislikeSuggestions.length ? `<div class="answer-container"><span class="correct-answer-label">Suggested Answer:</span>${j.dislikeSuggestions.slice(0, 2).map(s => `<div class="answer-text"><b>${escapeHtml(s.loginId || s.uid || "User")}:</b> ${escapeHtml(s.suggestedAnswer || "")}</div>`).join("")}</div>` : ""}
               <div class="card-actions">
                 <button type="button" class="copy-btn" onclick="copyAnswerText(decodeURIComponent('${encodeURIComponent(ansText)}'))"><i class="fa-regular fa-copy"></i> Copy Answer</button>
-                ${ytLink ? `<a href="${escapeHtml(ytLink)}" target="_self" rel="noopener noreferrer" class="yt-btn"><i class="fa-brands fa-youtube"></i> Watch Video</a>` : ""}
+                ${ytLink ? `<a href="${escapeHtml(ytLink)}" target="_self" rel="noopener noreferrer" class="yt-btn"><i class="fa-brands fa-youtube"></i> ${escapeHtml(ytLabel)} link</a>` : ""}
                 <button type="button" class="dislike-btn" onclick="openDislikeModal(decodeURIComponent('${encodeURIComponent(j.id)}'), decodeURIComponent('${encodeURIComponent(jobId)}'), decodeURIComponent('${encodeURIComponent(jobName)}'))">
                   <i class="fa-solid fa-thumbs-down"></i> Dislike <span class="dislike-count-badge">${dislikes}/3</span>
                 </button>
@@ -5340,7 +5325,9 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const jobIdRaw = document.getElementById("post-job-id").value.trim();
       const answer = document.getElementById("post-answer-text").value.trim();
       const imageUrl = document.getElementById("post-img-url").value.trim();
-      const youtubeLink = document.getElementById("post-yt-url").value.trim();
+      const platformCategory = document.getElementById("post-link-category")?.value || "YouTube";
+      const platformLink = document.getElementById("post-platform-link")?.value.trim() || "";
+      const youtubeLink = platformLink;
       const imageFieldConfig = (Array.isArray(formBuilderConfig.standardFields) ? formBuilderConfig.standardFields : []).find(x => x && x.key === "image");
       const imageIsRequired = imageFieldConfig ? (imageFieldConfig.visible !== false && imageFieldConfig.required === true) : false;
       if (imageIsRequired && !imageUrl) {
@@ -5408,6 +5395,9 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           answer,
           image: uploadedImageUrl,
           imageUrl: uploadedImageUrl,
+          platformCategory,
+          platformLink,
+          platformLinkLabel: platformCategory + " link",
           youtubeLink,
           customFields: customData,
           authorUID: currentUser.uid,
@@ -5486,7 +5476,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             imageUrlLength: uploadedImageUrl.length,
             jobPayloadAuthorMatches: currentUser.uid === (currentUserDocId || currentUser.uid)
           };
-          const reward = Math.max(0, Number(settings.rewardPerSuccess || 0));
           const nextSubmitted = Math.max(0, Number(freshUser.submittedCount || 0)) + 1;
           // Match Firestore Rules exactly: count the stored list entries without
           // deduplicating or changing their stored types.
@@ -5495,24 +5484,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             : [];
           const failedCount = Math.min(nextSubmitted, failedIds.length);
           const nextSuccessful = Math.max(0, nextSubmitted - failedCount);
-          const hasBalanceOverride = typeof freshUser.balanceOverride === "number" &&
-            Number.isFinite(freshUser.balanceOverride);
+          // Balance is Admin-controlled and is never changed by answer activity.
 
-          // The saved wallet balance is authoritative. Add only this new
-          // successful job's reward; do not recalculate old failure deductions.
-          const savedBalance = Number(freshUser.balance);
-          const overrideBalance = Number(freshUser.balanceOverride);
-          const fallbackBalance = Math.max(0,
-            (Math.max(0, Number(freshUser.submittedCount || 0) - failedCount) * reward)
-            - (failedCount * Math.max(0, Number(settings.deductionPerFail || 0)))
-          );
-          const currentBalance = freshUser.balance !== undefined &&
-            freshUser.balance !== null && freshUser.balance !== "" && Number.isFinite(savedBalance)
-              ? Math.max(0, savedBalance)
-              : (hasBalanceOverride && Number.isFinite(overrideBalance)
-                  ? Math.max(0, overrideBalance)
-                  : fallbackBalance);
-          const finalBalance = Number((currentBalance + reward).toFixed(2));
           const nextSuccessRate = nextSubmitted
             ? Number((nextSuccessful / nextSubmitted * 100).toFixed(2))
             : 0;
@@ -5521,11 +5494,9 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             submittedCount: nextSubmitted,
             successfulAnswers: nextSuccessful,
             successRate: nextSuccessRate,
-            balance: finalBalance,
             lastSubmittedJobId: cleanDocId,
             updatedAt: now
           };
-          if (hasBalanceOverride) userUpdate.balanceOverride = finalBalance;
 
           submitDiagnosticStage = "Committing the new answer and account statistics";
           // Keep the core submission atomic: the job and account statistics
@@ -5552,7 +5523,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             uid: currentUser.uid,
             loginId: String(committedUserData.loginId || currentUser.uid),
             name: String(committedUserData.name || ""),
-            balance: Math.max(0, Number(committedUserData.balance ?? 0) || 0),
             submittedCount: publicSubmitted,
             successfulJobs: Math.max(0, Number(committedUserData.successfulAnswers ?? 0) || 0),
             unsuccessfulAnswers: publicFailed
@@ -5576,7 +5546,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
         const postedOk = await showAnswerDeleteDialog({
           title:"Answer Posted!",
-          message:"Answer submitted successfully! Balance updated.",
+          message:"Answer submitted successfully!",
           confirmText:"OK"
         });
         // OK only closes the success message; no extra reload popup.
@@ -5674,11 +5644,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       try {
       await runTransaction(db, async (transaction) => {
         // All transaction reads must happen before any writes.
-        diagnosticStage = "Reading siteSettings/home for the current deduction";
-        const settingsSnap = await transaction.get(doc(db, "siteSettings", "home"));
-        const currentDeduction = settingsSnap.exists()
-          ? Number(settingsSnap.data().deductionPerFail || 0)
-          : 0;
         diagnosticStage = "Reading jobs/" + normalizedJobId;
         const jobSnap = await transaction.get(jobRef);
         diagnosticStage = "Reading archivedJobs/" + normalizedJobId;
@@ -5697,7 +5662,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
         const userData = userSnap.data() || {};
         const profileUpdate = buildUnsuccessfulProfileUpdate(
-          userData, normalizedJobId, normalizedJobId, currentDeduction
+          userData, normalizedJobId, normalizedJobId
         );
 
         deletedJob = job;
@@ -5726,7 +5691,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             uid: currentUser.uid,
             loginId: String(publicUserData.loginId || currentUser.uid),
             name: String(publicUserData.name || ""),
-            balance: Math.max(0, Number(computeUserBalance(publicUserData)) || 0),
             submittedCount: Math.max(0, Number(publicUserData.submittedCount ?? 0) || 0),
             successfulJobs: Math.max(0, Number(publicUserData.successfulAnswers ?? 0) || 0),
             unsuccessfulAnswers: Math.max(0, Number(publicUserData.unsuccessfulAnswers ?? 0) || 0)

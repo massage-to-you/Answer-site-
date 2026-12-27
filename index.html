@@ -1082,7 +1082,7 @@
     .top-user-row{display:flex;align-items:center;gap:11px;padding:12px 10px;margin-top:7px;border:1px solid rgba(148,163,184,.14);border-radius:11px;background:rgba(255,255,255,.025);min-width:0}
     .top-user-number{width:31px;height:31px;flex:0 0 31px;display:grid;place-items:center;border-radius:9px;background:rgba(56,189,248,.12);color:var(--neon-blue);font-weight:900;font-size:13px}
     .top-user-identity{display:flex;flex:1 1 auto;min-width:0;align-items:center}.top-user-identity strong{font-size:13px;color:var(--text-main);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-    .top-user-balance{display:none!important}
+    .top-user-balance{display:flex;flex:0 0 auto;align-items:center;gap:5px;margin-left:auto;white-space:nowrap}.top-user-balance strong{font-size:13px;font-weight:800;color:var(--success);font-variant-numeric:tabular-nums}.top-user-balance small{font-size:10px;font-weight:600;color:var(--text-muted)}
     .top-users-empty{padding:20px;text-align:center;color:var(--text-muted);background:var(--bg-dark);border:1px dashed var(--border-color);border-radius:12px}
     .ticket-profile-alert{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;margin:4px 0 17px;border-radius:11px;border:1px solid rgba(56,189,248,.32);background:rgba(14,116,144,.12);color:var(--text-main);font-size:12px;line-height:1.65}.ticket-profile-alert i{color:var(--neon-blue);margin-top:2px;flex:0 0 auto}.ticket-profile-alert strong{color:var(--neon-blue)}
     @media(max-width:420px){.top-user-row{gap:8px;padding:10px 8px}.top-user-value{font-size:10px}}
@@ -2684,6 +2684,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     let isRenewingWithDeposit = false;
     let dislikeModalOpen = false;
     let siteSettingsCache = {
+      rewardPerSuccess: 0,
+      deductionPerFail: 0,
       depositRenewCost: 4,
       renewAmount: "500 BDT",
       bkashNumber: "",
@@ -4095,10 +4097,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const normalize = item => {
         const submitted = Math.max(0, Number(item.submittedCount ?? item.submittedJobs ?? 0) || 0);
         const rawSuccess = Number(item.successfulJobs ?? item.successfulAnswers ?? 0);
+        const rawBalance = Number(item.balance ?? 0);
         return {
           ...item,
           submittedCount: submitted,
-          successfulJobs: Math.max(0, Math.min(submitted, Number.isFinite(rawSuccess) ? rawSuccess : 0))
+          successfulJobs: Math.max(0, Math.min(submitted, Number.isFinite(rawSuccess) ? rawSuccess : 0)),
+          balance: Number.isFinite(rawBalance) ? Math.max(0, rawBalance) : 0
         };
       };
       const renderGroup = (title, icon, items) => {
@@ -4110,6 +4114,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
               const u = normalize(raw);
               const rank = Number(u.rank || (idx + 1));
               const label = u.loginId || u.uid || "User";
+              const balance = u.balance.toFixed(2);
               const medal = rank <= 3 ? "👑" : String(rank);
               return `
                 <div class="top-user-row">
@@ -4121,9 +4126,9 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           </div>`;
       };
 
-      const html = topData.showAutoUsers !== false
-        ? renderGroup("Top 5 Users", "fa-chart-line", rankedAuto.slice(0, 5))
-        : "";
+      const html =
+        (topData.showManualUsers !== false ? renderGroup("Admin Selected Top Users", "fa-gem", manual) : "") +
+        (topData.showAutoUsers !== false ? renderGroup("Automatic Top 5", "fa-chart-line", rankedAuto.slice(0, 5)) : "");
       box.innerHTML = html || '<div class="top-users-empty">No Top Users available right now.</div>';
     }
 
@@ -5038,7 +5043,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
               ${dislikes > 0 && Array.isArray(j.dislikeSuggestions) && j.dislikeSuggestions.length ? `<div class="answer-container"><span class="correct-answer-label">Suggested Answer:</span>${j.dislikeSuggestions.slice(0, 2).map(s => `<div class="answer-text"><b>${escapeHtml(s.loginId || s.uid || "User")}:</b> ${escapeHtml(s.suggestedAnswer || "")}</div>`).join("")}</div>` : ""}
               <div class="card-actions">
                 <button type="button" class="copy-btn" onclick="copyAnswerText(decodeURIComponent('${encodeURIComponent(ansText)}'))"><i class="fa-regular fa-copy"></i> Copy Answer</button>
-                ${ytLink ? `<a href="${escapeHtml(ytLink)}" target="_self" rel="noopener noreferrer" class="yt-btn"><i class="fa-solid fa-link"></i> ${escapeHtml(ytLabel)} link</a>` : ""}
+                ${ytLink ? `<a href="${escapeHtml(ytLink)}" target="_self" rel="noopener noreferrer" class="yt-btn"><i class="fa-brands fa-youtube"></i> ${escapeHtml(ytLabel)} link</a>` : ""}
                 <button type="button" class="dislike-btn" onclick="openDislikeModal(decodeURIComponent('${encodeURIComponent(j.id)}'), decodeURIComponent('${encodeURIComponent(jobId)}'), decodeURIComponent('${encodeURIComponent(jobName)}'))">
                   <i class="fa-solid fa-thumbs-down"></i> Dislike <span class="dislike-count-badge">${dislikes}/3</span>
                 </button>
@@ -5377,6 +5382,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
         const userDocRef = doc(db, "users", currentUserDocId || currentUser.uid);
         const jobRef = doc(db, "jobs", cleanDocId);
+        const settingsRef = doc(db, "siteSettings", "home");
         const now = new Date().toISOString();
 
         const payload = {
@@ -5410,10 +5416,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
         // The job and its reward are committed together. If either write is
         // rejected, Firestore rolls back both writes.
-        submitDiagnosticStage = "Reading Job ID and user profile";
+        submitDiagnosticStage = "Reading Job ID, user profile and reward settings";
         await runTransaction(db, async (transaction) => {
           const jobSnap = await transaction.get(jobRef);
           const userSnap = await transaction.get(userDocRef);
+          const settingsSnap = await transaction.get(settingsRef);
 
           if (jobSnap.exists()) {
             throw new Error("This Job ID has already been submitted.");
@@ -5423,6 +5430,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           }
 
           const freshUser = userSnap.data() || {};
+          const settings = settingsSnap.exists() ? settingsSnap.data() : {};
           submitDiagnosticProfile = {
             loginId,
             authUid: currentUser.uid,
@@ -5450,6 +5458,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             unsuccessfulJobIdsLength: Array.isArray(freshUser.unsuccessfulJobIds)
               ? freshUser.unsuccessfulJobIds.length
               : null,
+            rewardPerSuccess: settings.rewardPerSuccess,
+            rewardPerSuccessType: typeof settings.rewardPerSuccess,
+            deductionPerFail: settings.deductionPerFail,
+            deductionPerFailType: typeof settings.deductionPerFail,
             imagePresent: !!uploadedImageUrl,
             imageLength: uploadedImageUrl.length,
             clientImageRequired: imageIsRequired,
@@ -5565,7 +5577,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             "/" + String(p.expectedNextSuccessful) +
             ", imageUrl=" + String(p.imageUrlPresent) + "/" + String(p.imageUrlLength) +
             ", authorMatches=" + String(p.jobPayloadAuthorMatches) +
-
+            ", reward=" + String(p.rewardPerSuccess) + " (" + p.rewardPerSuccessType + ")" +
+            ", deduction=" + String(p.deductionPerFail) + " (" + p.deductionPerFailType + ")"
           : "";
         showToast("Could not submit answer. Stage: " + submitDiagnosticStage +
           " | Code: " + (err?.code || "unknown") +

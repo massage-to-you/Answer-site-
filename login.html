@@ -459,6 +459,10 @@
             const continueToAccount = () => {
               if (accountRedirected) return;
               accountRedirected = true;
+              try {
+                localStorage.setItem("answerSiteCommunityInviteAfterLogin", "1");
+                sessionStorage.removeItem("answerSiteCommunityInviteDismissed");
+              } catch (_) {}
               window.location.replace("index.html");
             };
             window.answerNativeAutofillCommitted = continueToAccount;

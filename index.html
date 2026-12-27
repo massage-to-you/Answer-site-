@@ -3404,8 +3404,9 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
         e.target.reset();
         updateDepositSendNumber();
-        await loadMyDwHistory();
         showDepositStatus("success", "Your payment has been verified and your deposit was added successfully.");
+        try { await loadMyDwHistory(); }
+        catch (historyError) { console.warn("Deposit succeeded, but history refresh failed:", historyError); }
       } catch (err) {
         console.error("Deposit verification request failed:", {
           errorName: err?.name || "Error",

@@ -3355,7 +3355,9 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           const diagnosticText = code === "SERVICE_ERROR" && diagnostic
             ? "\\nDiagnostic: " + String(diagnostic.stage || "POST_HANDLER") +
               (Number(diagnostic.httpStatus) ? " (HTTP " + Number(diagnostic.httpStatus) + ")" : "") +
-              " · " + String(diagnostic.errorType || "SERVER_ERROR")
+              " · " + String(diagnostic.errorType || "SERVER_ERROR") +
+              (diagnostic.apiStatus ? " · " + String(diagnostic.apiStatus).slice(0, 80) : "") +
+              (diagnostic.apiMessage ? "\\nFirestore: " + String(diagnostic.apiMessage).slice(0, 450) : "")
             : "";
           await showAnswerDeleteDialog({
             title: "Deposit Not Completed",

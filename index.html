@@ -2009,17 +2009,21 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 @keyframes communityFadeIn{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.community-invite-backdrop.active{animation:none}}
 
-    /* Final stacking and expanded-window layout fixes */
-    header { z-index: 9000 !important; }
-    .drawer-overlay { z-index: 9100 !important; }
-    .sidebar { z-index: 9200 !important; }
+    /* Keep the fixed app header above every expanded WorkUp window. */
+    header { z-index: 2147483000 !important; }
+    .drawer-overlay { z-index: 2147483001 !important; }
+    .sidebar { z-index: 2147483002 !important; }
     .window-card.expanded {
       top: var(--expanded-top, 96px) !important;
       height: calc(100vh - var(--expanded-top, 96px)) !important;
       height: calc(100dvh - var(--expanded-top, 96px)) !important;
       max-height: calc(100dvh - var(--expanded-top, 96px)) !important;
-      z-index: 9501 !important;
+      z-index: 2147482990 !important;
     }
+    .window-card.expanded .window-header,
+    .window-card.expanded .window-frame-scroll-wrap,
+    .window-card.expanded .window-controls,
+    .window-card.expanded .win-action-btn { z-index: auto !important; }
     .community-invite-backdrop { z-index: 2147483500 !important; }
     .answer-delete-backdrop { z-index: 2147483501 !important; }
     .deposit-status-backdrop { z-index: 2147483502 !important; }

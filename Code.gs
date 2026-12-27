@@ -466,9 +466,11 @@ function doPost(event) {
     try { body = raw ? JSON.parse(raw) : {}; } catch (parseError) { body = {}; }
 
     const params = (event && event.parameter) || {};
+    const hasForwardToken = !!(params.token || params.secret || body.token || body.secret);
+    const hasForwardMessage = !!(params.msg || params.text || params.message || params.body ||
+      body.msg || body.text || body.message || body.body);
     const isForwardRequest = body.action === "forwardSms" ||
-      (!!(params.token || params.secret) &&
-       !!(params.msg || params.text || params.message || params.body));
+      (hasForwardToken && hasForwardMessage);
     if (isForwardRequest) {
       return jsonResponse({ status: saveForwardedSms_(event) });
     }

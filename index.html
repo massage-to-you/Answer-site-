@@ -3323,7 +3323,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           })
         });
         const result = await response.json();
-        if (!result || result.success !== true) {
+        if (!result || result.success !== true ||
+            result.status !== "success" || result.balanceUpdated !== true) {
           const messages = {
             INVALID_PAYMENT_DETAILS: "SMS details did not match. Check sender number, TrxID and amount.",
             DUPLICATE_TRX: "This Transaction ID has already been used.",
@@ -3331,7 +3332,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             AUTH_FAILED: "Your login verification expired. Please log in again.",
             SERVICE_ERROR: "Verification service is temporarily unavailable."
           };
-          throw new Error(messages[result.code] || result.message || "Deposit verification failed.");
+          const backendMessage = result && result.success === true
+            ? "The deposit service is still using the old pending-approval version. Update and redeploy Code.gs first."
+            : (messages[result?.code] || result?.message || "Deposit verification failed.");
+          throw new Error(backendMessage);
         }
 
         e.target.reset();

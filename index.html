@@ -3349,11 +3349,17 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             SMS_NOT_FOUND: "Payment information not found. Check the details and try again.",
             MULTIPLE_SMS_MATCHES: "Payment verification needs support. Please contact Admin.",
             BUSY_TRY_AGAIN: "Verification is busy. Please try again shortly.",
-            SERVICE_ERROR: "Deposit verification is temporarily unavailable. Please try again later."
+            SERVICE_ERROR: "Deposit verification failed because of a server-side error."
           };
+          const diagnostic = result && result.diagnostic;
+          const diagnosticText = code === "SERVICE_ERROR" && diagnostic
+            ? "\\nDiagnostic: " + String(diagnostic.stage || "POST_HANDLER") +
+              (Number(diagnostic.httpStatus) ? " (HTTP " + Number(diagnostic.httpStatus) + ")" : "") +
+              " · " + String(diagnostic.errorType || "SERVER_ERROR")
+            : "";
           await showAnswerDeleteDialog({
             title: "Deposit Not Completed",
-            message: messages[code] || "Deposit could not be verified. Please check the payment details or contact Admin.",
+            message: (messages[code] || "Deposit could not be verified. Please check the payment details or contact Admin.") + diagnosticText,
             confirmText: "OK"
           });
           return;

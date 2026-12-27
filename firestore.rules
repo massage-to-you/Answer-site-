@@ -209,7 +209,8 @@ service cloud.firestore {
         request.resource.data.get("depositBalance", -1);
 
       return isRegularUser() &&
-        request.auth.uid == userId &&
+        (request.auth.uid == userId ||
+          resource.data.get("uid", "") == request.auth.uid) &&
         exists(p) &&
         settings.get("enabled", false) == true &&
         settings.get("depositEnabled", false) == true &&
@@ -714,47 +715,6 @@ service cloud.firestore {
             : false
         )
       );
-    }
-
-    // PUBLIC TOP USERS: safe leaderboard fields only.
-    // Signed-in users can read; only Admin can publish ranking data.
-    match /publicTopUsers/{userId} {
-      allow read: if isSignedIn();
-      // Users can publish only their own limited public leaderboard fields.
-      allow create: if isAdmin() || (
-        isRegularUser() &&
-        request.resource.data.uid == request.auth.uid &&
-        request.resource.data.keys().hasOnly([
-          "uid", "loginId", "name", "balance", "submittedCount", "successfulJobs", "unsuccessfulAnswers"
-        ]) &&
-        request.resource.data.keys().hasAll([
-          "uid", "loginId", "name", "balance", "submittedCount", "successfulJobs", "unsuccessfulAnswers"
-        ]) &&
-        request.resource.data.loginId is string &&
-        request.resource.data.name is string &&
-        request.resource.data.balance is number &&
-        request.resource.data.submittedCount is number &&
-        request.resource.data.successfulJobs is number &&
-        request.resource.data.unsuccessfulAnswers is number
-      );
-      allow update: if isAdmin() || (
-        isRegularUser() &&
-        (resource.data.uid == request.auth.uid || userId == request.auth.uid) &&
-        request.resource.data.uid == request.auth.uid &&
-        request.resource.data.keys().hasOnly([
-          "uid", "loginId", "name", "balance", "submittedCount", "successfulJobs", "unsuccessfulAnswers"
-        ]) &&
-        request.resource.data.keys().hasAll([
-          "uid", "loginId", "name", "balance", "submittedCount", "successfulJobs", "unsuccessfulAnswers"
-        ]) &&
-        request.resource.data.loginId is string &&
-        request.resource.data.name is string &&
-        request.resource.data.balance is number &&
-        request.resource.data.submittedCount is number &&
-        request.resource.data.successfulJobs is number &&
-        request.resource.data.unsuccessfulAnswers is number
-      );
-      allow delete: if isAdmin();
     }
 
     // USER PROFILES

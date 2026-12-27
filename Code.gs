@@ -28,11 +28,19 @@ function firestoreFetch_(url, options) {
   return UrlFetchApp.fetch(url, opts);
 }
 
+function logError_(label, error) {
+  const detail = String(error && error.stack || error && error.message || error || "Unknown error");
+  console.error(label + ": " + detail);
+  Logger.log(label + ": " + detail);
+}
+
 function firestoreError_(label, response) {
   const code = response.getResponseCode();
   const body = response.getContentText() || "";
-  console.error(label + " failed; HTTP " + code + "; " + body.slice(0, 1200));
-  const err = new Error(label + " failed (HTTP " + code + ").");
+  const detail = label + " failed; HTTP " + code + "; " + body.slice(0, 1200);
+  console.error(detail);
+  Logger.log(detail);
+  const err = new Error(label + " failed (HTTP " + code + "): " + body.slice(0, 600));
   err.httpStatus = code;
   throw err;
 }
@@ -135,12 +143,15 @@ function extractForwardPayload_(event) {
     try { body = JSON.parse(event.postData.contents); } catch (error) { body = {}; }
   }
   return {
-    token: params.token || body.token || body.secret || "",
-    message: params.msg || body.msg || body.text || body.message || body.body || "",
-    receivedTime: params.time || body.time || body.receivedTime || new Date().toISOString(),
-    forwarderNumber: params["in-number"] || body.from || body.sender || body.senderNumber || "",
-    sim: params["in-sim"] || body.sim || "",
-    filterName: params["filter-name"] || body.filterName || body.filter || ""
+    token: params.token || params.secret || body.token || body.secret || "",
+    message: params.msg || params.text || params.message || params.body ||
+      body.msg || body.text || body.message || body.body || "",
+    receivedTime: params.time || params.timestamp || body.time || body.receivedTime || new Date().toISOString(),
+    forwarderNumber: params["in-number"] || params.from || params.sender || params.senderNumber ||
+      body.from || body.sender || body.senderNumber || "",
+    sim: params["in-sim"] || params.sim || body.sim || "",
+    filterName: params["filter-name"] || params.filterName || params.filter ||
+      body.filterName || body.filter || ""
   };
 }
 
@@ -440,16 +451,25 @@ function doGet(event) {
     }
     return ContentService.createTextOutput(saveForwardedSms_(event));
   } catch (error) {
-    console.error("GET handler error: " + String(error && error.stack || error));
-    return ContentService.createTextOutput("SAVE_FAILED");
+    logError_("SMS GET handler failed", error);
+    const status = error && error.httpStatus ? "HTTP_" + error.httpStatus : "SCRIPT_ERROR";
+    return ContentService.createTextOutput("SAVE_FAILED:" + status);
   }
 }
 
 function doPost(event) {
   let lock = null;
   try {
-    const body = JSON.parse(event && event.postData && event.postData.contents ? event.postData.contents : "{}");
-    if (body.action === "forwardSms") {
+    let body = {};
+    const raw = event && event.postData && event.postData.contents
+      ? event.postData.contents : "";
+    try { body = raw ? JSON.parse(raw) : {}; } catch (parseError) { body = {}; }
+
+    const params = (event && event.parameter) || {};
+    const isForwardRequest = body.action === "forwardSms" ||
+      (!!(params.token || params.secret) &&
+       !!(params.msg || params.text || params.message || params.body));
+    if (isForwardRequest) {
       return jsonResponse({ status: saveForwardedSms_(event) });
     }
     if (body.action !== "verifyAndCreateDeposit") {
@@ -463,7 +483,7 @@ function doPost(event) {
 
     return jsonResponse(verifyAndCreateDeposit_(body));
   } catch (error) {
-    console.error("POST handler error: " + String(error && error.stack || error));
+    logError_("POST handler failed", error);
     return jsonResponse({
       success: false,
       code: "SERVICE_ERROR",

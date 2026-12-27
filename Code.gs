@@ -43,6 +43,13 @@ function firestoreError_(label, response) {
   const err = new Error(label + " failed (HTTP " + code + ")");
   err.httpStatus = code;
   err.stage = label;
+  try {
+    const parsed = JSON.parse(body || "{}");
+    err.apiMessage = String(parsed.error && parsed.error.message || "").slice(0, 500);
+    err.apiStatus = String(parsed.error && parsed.error.status || "").slice(0, 80);
+  } catch (ignore) {
+    err.apiMessage = body.slice(0, 500);
+  }
   throw err;
 }
 
@@ -493,7 +500,9 @@ function doPost(event) {
       diagnostic: {
         stage: String(error && error.stage || "POST_HANDLER"),
         httpStatus: Number(error && error.httpStatus || 0),
-        errorType: error && error.httpStatus ? "FIRESTORE_API_ERROR" : "SERVER_ERROR"
+        errorType: error && error.httpStatus ? "FIRESTORE_API_ERROR" : "SERVER_ERROR",
+        apiStatus: String(error && error.apiStatus || ""),
+        apiMessage: String(error && error.apiMessage || "").replace(/[\\r\\n]+/g, " ").slice(0, 500)
       }
     });
   } finally {

@@ -1969,6 +1969,15 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     }
 
 
+    .deposit-status-backdrop{z-index:10090}
+    .deposit-status-dialog{animation:answerDeletePop .22s ease}
+    .deposit-status-icon{width:62px;height:62px;margin:0 auto 15px;border-radius:50%;display:grid;place-items:center;font-size:30px;transition:color .2s,background .2s,border-color .2s}
+    .deposit-status-icon.checking{color:#38bdf8;background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.35)}
+    .deposit-status-icon.success{color:#22c55e;background:rgba(34,197,94,.13);border:1px solid rgba(34,197,94,.38);animation:depositStatusPop .35s ease}
+    .deposit-status-icon.error{color:#ef4444;background:rgba(239,68,68,.13);border:1px solid rgba(239,68,68,.38);animation:depositStatusPop .35s ease}
+    .deposit-status-icon .fa-spinner{animation:depositStatusSpin 1s linear infinite}
+    @keyframes depositStatusSpin{to{transform:rotate(360deg)}}
+    @keyframes depositStatusPop{0%{transform:scale(.65);opacity:.4}75%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
     /* My Answer delete confirmation - matches Answer Site theme */
     .answer-delete-backdrop{position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(2,6,23,.78);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);animation:answerDeleteFade .18s ease}
     .answer-delete-dialog{width:min(100%,390px);background:linear-gradient(155deg,#111b32 0%,#0b1223 72%);border:1px solid rgba(56,189,248,.28);border-radius:20px;padding:25px 22px 20px;box-shadow:0 22px 70px rgba(0,0,0,.55),0 0 28px rgba(37,99,235,.13);text-align:center;color:#f8fafc;animation:answerDeletePop .22s ease}
@@ -3277,6 +3286,35 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       }
     };
 
+    function showDepositStatus(state, message) {
+      let overlay = document.getElementById("depositStatusOverlay");
+      if (!overlay) {
+        overlay = document.createElement("div");
+        overlay.id = "depositStatusOverlay";
+        overlay.className = "answer-delete-backdrop deposit-status-backdrop";
+        overlay.innerHTML = '<section class="answer-delete-dialog deposit-status-dialog" role="dialog" aria-modal="true" aria-live="polite"><div class="deposit-status-icon" id="depositStatusIcon"></div><h3 id="depositStatusTitle"></h3><p id="depositStatusMessage"></p><div class="answer-delete-actions" id="depositStatusActions"></div></section>';
+        document.body.appendChild(overlay);
+      }
+      const icon = document.getElementById("depositStatusIcon");
+      const title = document.getElementById("depositStatusTitle");
+      const text = document.getElementById("depositStatusMessage");
+      const actions = document.getElementById("depositStatusActions");
+      const config = state === "checking"
+        ? {icon:'<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>', title:"Checking Your Information", cls:"checking"}
+        : state === "success"
+          ? {icon:'<i class="fa-solid fa-circle-check" aria-hidden="true"></i>', title:"Deposit Successful", cls:"success"}
+          : {icon:'<i class="fa-solid fa-circle-xmark" aria-hidden="true"></i>', title:"Deposit Unsuccessful", cls:"error"};
+      icon.className = "deposit-status-icon " + config.cls;
+      icon.innerHTML = config.icon;
+      title.textContent = config.title;
+      text.textContent = message;
+      actions.innerHTML = state === "checking" ? "" : '<button type="button" class="answer-delete-ok" id="depositStatusOk">OK</button>';
+      if (state !== "checking") {
+        document.getElementById("depositStatusOk").addEventListener("click", () => overlay.remove(), {once:true});
+      }
+      return overlay;
+    }
+
     window.submitDepositRequest = async function(e) {
       e.preventDefault();
       if (isSubmittingWallet || !currentUser) return;
@@ -3307,6 +3345,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       isSubmittingWallet = true;
       const btn = document.getElementById("submitDepositBtn");
       btn.disabled = true;
+      showDepositStatus("checking", "Please wait while we verify your payment details.");
       try {
         const idToken = await currentUser.getIdToken(true);
         const response = await fetch("https://script.google.com/macros/s/AKfycbxDJVKiupDqIf5LBjNb89QopiL9tyKRKdEjIrWRVUvdMNfYIi8Gsl80_Wl3y_IU5A6L/exec", {
@@ -3359,32 +3398,20 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
               (diagnostic.apiStatus ? " · " + String(diagnostic.apiStatus).slice(0, 80) : "") +
               (diagnostic.apiMessage ? "\\nFirestore: " + String(diagnostic.apiMessage).slice(0, 450) : "")
             : "";
-          await showAnswerDeleteDialog({
-            title: "Deposit Not Completed",
-            message: (messages[code] || "Deposit could not be verified. Please check the payment details or contact Admin.") + diagnosticText,
-            confirmText: "OK"
-          });
+          showDepositStatus("error", (messages[code] || "Deposit could not be verified. Please check the payment details or contact Admin.") + diagnosticText);
           return;
         }
 
         e.target.reset();
         updateDepositSendNumber();
         await loadMyDwHistory();
-        await showAnswerDeleteDialog({
-          title: "Deposit Successful",
-          message: "Deposit successful",
-          confirmText: "OK"
-        });
+        showDepositStatus("success", "Your payment has been verified and your deposit was added successfully.");
       } catch (err) {
         console.error("Deposit verification request failed:", {
           errorName: err?.name || "Error",
           errorMessage: String(err?.message || "Unknown request error").slice(0, 240)
         });
-        await showAnswerDeleteDialog({
-          title: "Deposit Not Completed",
-          message: "Deposit verification could not be completed. Please check your connection and try again.",
-          confirmText: "OK"
-        });
+        showDepositStatus("error", "Deposit verification could not be completed. Please check your connection and try again.");
       } finally {
         isSubmittingWallet = false;
         btn.disabled = false;

@@ -3606,10 +3606,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           }
           box.innerHTML = items.map(it => {
             const st = String(it.status || "pending").toLowerCase();
+            const successStatus = ["approved", "success", "successful", "completed", "paid", "verified"].includes(st);
+            const statusClass = successStatus ? "approved" : st === "rejected" || st === "failed" ? "rejected" : "";
             return `<div class="renew-history-item">
               <div class="renew-history-top">
                 <strong>${escapeHtml(String(it.type || "deposit").toUpperCase())} · ${fmtMoney(it.amount)} BDT (${escapeHtml(it.method || "")})</strong>
-                <span class="renew-status ${st === "approved" ? "approved" : st === "rejected" ? "rejected" : ""}">${escapeHtml(st)}</span>
+                <span class="renew-status ${statusClass}">${escapeHtml(st)}</span>
               </div>
               <div class="form-help">Acc: ${escapeHtml(it.accountNumber || "—")}${it.trxId ? ` · Trx: ${escapeHtml(it.trxId)}` : ""} · ${escapeHtml(formatBdDate(it.createdAt))}</div>
             </div>`;
@@ -3995,8 +3997,9 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             const type = String(data.type || data.requestType || "").toLowerCase();
             const status = String(data.status || "").toLowerCase();
             const amount = Number(String(data.amount || 0).replace(/[^0-9.]/g, "")) || 0;
-            if (status === "approved" && type === "withdraw") sum.withdraw += Math.max(0, amount);
-            if (status === "approved" && type === "deposit") sum.deposit += Math.max(0, amount);
+            const isSuccessful = ["approved", "success", "successful", "completed", "paid", "verified"].includes(status);
+            if (isSuccessful && type === "withdraw") sum.withdraw += Math.max(0, amount);
+            if (isSuccessful && type === "deposit") sum.deposit += Math.max(0, amount);
             return sum;
           }, { withdraw: 0, deposit: 0 });
           if (receivedEl) receivedEl.textContent = `${fmtMoney(totals.withdraw)} BDT`;

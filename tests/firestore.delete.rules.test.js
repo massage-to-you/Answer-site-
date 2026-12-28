@@ -202,8 +202,7 @@ describe("Manual delete reads the live deduction setting in the transaction", ()
       const nextBalance = Math.max(0, currentBalance - deduction);
       const update = {
         ...profileUpdate(),
-        balance: nextBalance,
-        balanceOverride: nextBalance
+        balance: nextBalance
       };
 
       tx.set(archiveRef, archiveData(jobSnap.data()));

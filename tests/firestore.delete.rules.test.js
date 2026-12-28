@@ -141,6 +141,15 @@ describe("Answer Site manual delete Firestore rules", () => {
       tx.set(archiveRef, archiveData(jobSnap.data()));
       tx.delete(jobRef);
       tx.update(userRef, profileUpdate());
+      tx.set(doc(db, "publicTopUsers", uid), {
+        uid,
+        loginId: "",
+        name: "",
+        balance: 95,
+        submittedCount: 13,
+        successfulJobs: 12,
+        unsuccessfulAnswers: 1
+      });
     }));
 
     let jobExistsAfter;

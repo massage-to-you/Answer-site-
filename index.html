@@ -3312,7 +3312,16 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       btn.disabled = true;
       try {
         const nextBal = Number((avail - amount).toFixed(2));
-        await addDoc(collection(db, "depositWithdrawRequests"), {
+        const userRef = doc(db, "users", currentUserDocId || currentUser.uid);
+        const publicRef = doc(db, "publicTopUsers", currentUserDocId || currentUser.uid);
+        const requestRef = doc(collection(db, "depositWithdrawRequests"));
+        const withdrawnTotal = Number((Number(currentUserData.withdrawnTotal || 0) + amount).toFixed(2));
+        const now = new Date().toISOString();
+        const batch = writeBatch(db);
+
+        // Create the pending request and deduct the balance atomically.
+        // If any write is denied, none of these changes are committed.
+        batch.set(requestRef, {
           type: "withdraw",
           uid: currentUser.uid,
           loginId: currentUserData.loginId || currentUser.uid,
@@ -3320,15 +3329,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           accountNumber,
           amount: Number(amount.toFixed(2)),
           status: "pending",
-          createdAt: new Date().toISOString()
+          createdAt: now
         });
-        const userRef = doc(db, "users", currentUserDocId || currentUser.uid);
-        const publicRef = doc(db, "publicTopUsers", currentUserDocId || currentUser.uid);
-        const withdrawnTotal = Number((Number(currentUserData.withdrawnTotal || 0) + amount).toFixed(2));
-        const batch = writeBatch(db);
         batch.update(userRef, {
+          balance: nextBal,
           balanceOverride: nextBal,
-          withdrawnTotal
+          withdrawnTotal,
+          updatedAt: now
         });
         batch.set(publicRef, {
           uid: currentUser.uid,

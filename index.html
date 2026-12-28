@@ -2581,10 +2581,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             <input type="text" id="renew-trx-id" class="form-control" placeholder="e.g., 9H7G6F5D4S" required>
           </div>
           <div class="form-group">
-            <label>Amount (Fixed)</label>
-            <input type="text" id="ui-renew-amount" class="form-control" value="500 BDT" readonly style="color:var(--neon-blue); font-weight:700;">
+            <label>Fixed Renewal Amount (Admin Set)</label>
+            <input type="text" id="ui-renew-amount" class="form-control" value="500 BDT" readonly aria-readonly="true" style="color:var(--neon-blue); font-weight:700;">
           </div>
-          <button type="submit" class="primary-btn">Submit Renewal Request</button>
+          <button type="submit" id="submitRenewBtn" class="primary-btn">Verify Payment &amp; Renew</button>
         </form>
         <div class="renew-history-wrap">
           <h4><i class="fa-solid fa-clock-rotate-left"></i> My Request History</h4>
@@ -3494,7 +3494,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       }
     };
 
-    function showDepositStatus(state, message, successTitle = "Deposit Successful") {
+    function showDepositStatus(state, message, successTitle = "Deposit Successful", errorTitle = "Deposit Unsuccessful") {
       let overlay = document.getElementById("depositStatusOverlay");
       if (!overlay) {
         overlay = document.createElement("div");
@@ -3511,7 +3511,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         ? {icon:'<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>', title:"Checking Your Information", cls:"checking"}
         : state === "success"
           ? {icon:'<i class="fa-solid fa-circle-check" aria-hidden="true"></i>', title:successTitle, cls:"success"}
-          : {icon:'<i class="fa-solid fa-circle-xmark" aria-hidden="true"></i>', title:"Deposit Unsuccessful", cls:"error"};
+          : {icon:'<i class="fa-solid fa-circle-xmark" aria-hidden="true"></i>', title:errorTitle, cls:"error"};
       icon.className = "deposit-status-icon " + config.cls;
       icon.innerHTML = config.icon;
       title.textContent = config.title;
@@ -4698,7 +4698,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     const RENEW_METHOD_NAMES = { bkash:"bKash", nagad:"NAGAD", rocket:"Rocket", upay:"Upay" };
     function getRenewMethodConfig(key) { return renewAccountSettingsCache.methods?.[key] || {}; }
     function getEnabledRenewMethods() {
-      return ["bkash","nagad","rocket","upay"].filter(key => {
+      // The existing SMS verifier currently parses bKash and NAGAD payment SMS.
+      return ["bkash","nagad"].filter(key => {
         const item=getRenewMethodConfig(key);
         return item.enabled===true && Boolean(String(item.number||"").trim());
       });
@@ -4719,8 +4720,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if(depositBox)depositBox.style.display=cfg.enabled!==false&&cfg.depositEnabled===true?"":"none";
       const page=document.getElementById("view-renew");
       if(page)page.dataset.renewDisabled=cfg.enabled===false?"true":"false";
-      const submit=page?.querySelector('form button[type="submit"]');
-      if(submit)submit.textContent=cfg.submitLabel||"Submit Renewal Request";
+      const submit=document.getElementById("submitRenewBtn");
+      if(submit)submit.textContent="Verify Payment & Renew";
       const note=document.getElementById("renew-payment-numbers");
       if(note)note.textContent=cfg.instructions||"";
       renderRenewPaymentMethods();
@@ -6379,41 +6380,103 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     window.submitRenew = async function(e) {
       e.preventDefault();
       if (isSubmittingRenew || !currentUser) return;
-      if(renewAccountSettingsCache.enabled===false){showToast("Renew Account is currently disabled by Admin.");return;}
-      const senderMobile = document.getElementById("renew-sender-mobile").value.trim();
-      const trxId = document.getElementById("renew-trx-id").value.trim();
-      const amount = Number(renewAccountSettingsCache.paymentAmount??500).toFixed(2) + " BDT";
-
-      if (!getSelectedPaymentNumber() || !getEnabledRenewMethods().includes(String(selectedPayMethod).toLowerCase())) {
-        showToast("No enabled mobile banking method is available. Please contact Admin.");
+      if (renewAccountSettingsCache.enabled === false) {
+        showToast("Renew Account is currently disabled by Admin.");
         return;
       }
-      if (!senderMobile || !trxId) {
-        showToast("Please enter Sender Mobile Number and Transaction ID.");
+
+      const senderMobile = document.getElementById("renew-sender-mobile").value.trim();
+      const trxId = document.getElementById("renew-trx-id").value.trim();
+      const method = String(selectedPayMethod || "").toLowerCase();
+      const fixedAmount = Number(renewAccountSettingsCache.paymentAmount ?? 500);
+
+      if (!getSelectedPaymentNumber() || !getEnabledRenewMethods().includes(method)) {
+        showToast("Select an enabled bKash or NAGAD payment method.");
+        return;
+      }
+      if (!/^01\d{9}$/.test(senderMobile) || !trxId) {
+        showToast("Enter a valid Sender Mobile Number and Transaction ID.");
+        return;
+      }
+      if (!Number.isFinite(fixedAmount) || fixedAmount <= 0) {
+        showToast("Renewal amount is not configured correctly. Please contact Admin.");
         return;
       }
 
       isSubmittingRenew = true;
+      const btn = document.getElementById("submitRenewBtn");
+      if (btn) btn.disabled = true;
+      showDepositStatus("checking", "Checking your payment SMS and fixed renewal amount.");
+
       try {
-        await addDoc(collection(db, "renewRequests"), {
-          uid: currentUser.uid,
-          loginId: currentUserData.loginId || currentUser.email?.split("@")[0] || currentUser.uid,
-          paymentMethod: RENEW_METHOD_NAMES[String(selectedPayMethod).toLowerCase()] || selectedPayMethod,
-          paymentNumber: getSelectedPaymentNumber(),
-          senderMobile,
-          trxId,
-          amount,
-          validityDays: Math.max(1,Number(renewAccountSettingsCache.validityDays)||30),
-          status: "pending",
-          createdAt: new Date().toISOString()
+        const idToken = await currentUser.getIdToken(true);
+        const response = await fetch("https://script.google.com/macros/s/AKfycbxDJVKiupDqIf5LBjNb89QopiL9tyKRKdEjIrWRVUvdMNfYIi8Gsl80_Wl3y_IU5A6L/exec", {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "verifyAndCreateRenewal",
+            idToken,
+            method,
+            senderNumber: senderMobile,
+            trxId,
+            loginId: String(currentUserData.loginId || currentUser.uid)
+          })
         });
+
+        let result = null;
+        try { result = await response.json(); }
+        catch (parseError) {
+          console.error("Renew verifier returned an unreadable response:", {
+            httpStatus: response.status,
+            errorName: parseError?.name || "ParseError"
+          });
+        }
+
+        if (!response.ok || !result || result.success !== true ||
+            result.status !== "success" || result.renewalUpdated !== true ||
+            !result.validUntil) {
+          const code = String(result && result.code || "INVALID_SERVER_RESPONSE");
+          const messages = {
+            AUTH_FAILED: "Your login session could not be verified. Log in again and retry.",
+            INVALID_PAYMENT_DETAILS: "Check the payment method, sender number and Transaction ID.",
+            DUPLICATE_TRX: "This Transaction ID has already been used.",
+            SMS_NOT_FOUND: "Payment SMS not found or the amount does not match the fixed renewal fee.",
+            MULTIPLE_SMS_MATCHES: "Payment verification needs support. Please contact Admin.",
+            BUSY_TRY_AGAIN: "Payment verification is busy. Please try again shortly.",
+            RENEW_DISABLED: "Renew Account is currently disabled by Admin.",
+            INVALID_RENEW_AMOUNT: "The fixed renewal amount is not configured correctly. Contact Admin.",
+            METHOD_DISABLED: "This payment method is disabled by Admin.",
+            SERVICE_ERROR: "Renew verification failed because of a server-side error."
+          };
+          showDepositStatus("error", messages[code] || "Payment could not be verified. Check the details and try again.", "Account Renewed", "Renewal Unsuccessful");
+          return;
+        }
+
+        const nextValidStr = String(result.validUntil);
+        currentUserData = { ...currentUserData, validUntil: nextValidStr, status: "active" };
+        isCurrentUserExpired = false;
+        const alertEl = document.getElementById("expired-account-alert");
+        if (alertEl) alertEl.style.display = "none";
+        const backBtn = document.getElementById("renewBackHomeBtn");
+        if (backBtn) backBtn.style.display = "";
+        const hamBtn = document.getElementById("hamburgerBtn");
+        if (hamBtn) hamBtn.style.display = "inline-flex";
+        const valInput = document.getElementById("prof-validity");
+        if (valInput) valInput.value = nextValidStr;
+        renderUserWallets();
+
         e.target.reset();
         await loadMyRenewHistory();
-        await showAnswerDeleteDialog({title:"Renewal Request",message:"Renewal request submitted!",confirmText:"OK"});
+        showDepositStatus("success", "Payment verified. Your account is renewed until " + nextValidStr + ".", "Account Renewed");
       } catch (err) {
-        showToast("Could not submit renewal request: " + (err.message || err));
+        console.error("Renew verification request failed:", {
+          errorName: err?.name || "Error",
+          errorMessage: String(err?.message || "Unknown request error").slice(0, 240)
+        });
+        showDepositStatus("error", "Renew verification could not be completed. Check your connection and try again.", "Account Renewed", "Renewal Unsuccessful");
       } finally {
         isSubmittingRenew = false;
+        if (btn) btn.disabled = false;
       }
     };
 

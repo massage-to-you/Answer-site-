@@ -6448,7 +6448,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             METHOD_DISABLED: "This payment method is disabled by Admin.",
             SERVICE_ERROR: "Renew verification failed because of a server-side error."
           };
-          showDepositStatus("error", messages[code] || "Payment could not be verified. Check the details and try again.", "Account Renewed", "Renewal Unsuccessful");
+          showDepositStatus("error", messages[code] || "Payment could not be verified. Check the details and try again.", "Account Renewed", "Account Renew Unsuccessful");
           return;
         }
 
@@ -6467,13 +6467,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
         e.target.reset();
         await loadMyRenewHistory();
-        showDepositStatus("success", "Payment verified. Your account is renewed until " + nextValidStr + ".", "Account Renewed");
+        showDepositStatus("success", "Your account has been renewed successfully. New Validity Date: " + nextValidStr + ".", "Account Renewed");
       } catch (err) {
         console.error("Renew verification request failed:", {
           errorName: err?.name || "Error",
           errorMessage: String(err?.message || "Unknown request error").slice(0, 240)
         });
-        showDepositStatus("error", "Renew verification could not be completed. Check your connection and try again.", "Account Renewed", "Renewal Unsuccessful");
+        showDepositStatus("error", "Renew verification could not be completed. Check your connection and try again.", "Account Renewed", "Account Renew Unsuccessful");
       } finally {
         isSubmittingRenew = false;
         if (btn) btn.disabled = false;

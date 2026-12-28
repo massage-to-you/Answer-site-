@@ -4312,6 +4312,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       });
       ranked.sort((a, b) =>
         (b.submittedCount - a.submittedCount) || (b.successRate - a.successRate) ||
+        (Number(b.balance || 0) - Number(a.balance || 0)) ||
         String(a.loginId || a.uid || "").localeCompare(String(b.loginId || b.uid || ""))
       );
       return ranked.slice(0, 5).map((item, index) => ({ ...item, rank: index + 1 }));
@@ -4971,6 +4972,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           uid: user.uid,
           loginId: String(currentUserData.loginId || ""),
           name: String(currentUserData.name || ""),
+          balance: Math.max(0, Number(currentUserData.balance ?? 0) || 0),
           submittedCount: Math.max(0, Number(currentUserData.submittedCount ?? currentUserData.submittedJobs ?? 0) || 0),
           successfulJobs: Math.max(0, Number(currentUserData.successfulAnswers ?? currentUserData.successfulJobs ?? 0) || 0),
           unsuccessfulAnswers: Math.max(
@@ -5864,6 +5866,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             uid: currentUser.uid,
             loginId: String(committedUserData.loginId || currentUser.uid),
             name: String(committedUserData.name || ""),
+            balance: Math.max(0, Number(committedUserData.balance ?? currentUserData.balance ?? 0) || 0),
             submittedCount: publicSubmitted,
             successfulJobs: Math.max(0, Number(committedUserData.successfulAnswers ?? 0) || 0),
             unsuccessfulAnswers: publicFailed

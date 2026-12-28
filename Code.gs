@@ -174,7 +174,7 @@ function saveForwardedSms_(event) {
   const fields = {
     message: { stringValue: String(data.message) },
     receivedTime: { stringValue: String(data.receivedTime) },
-    senderNumber: { stringValue: String(data.forwarderNumber) },
+    senderNumber: { stringValue: parsed ? parsed.method.toUpperCase() : String(data.forwarderNumber) },
     sim: { stringValue: String(data.sim) },
     filterName: { stringValue: String(data.filterName) },
     detectedMethod: { stringValue: parsed ? parsed.method : "" },

@@ -1488,16 +1488,13 @@ function renderUserProfilePage(u){
   detail("ACCOUNT CREATED",bdDate(u.createdAt))+
   detail("UPDATED AT",bdDate(u.updatedAt));
  $("userProfileAnswerCount").textContent=related.length+" Answers";
- $("userProfileAnswers").innerHTML=related.length?related.map(j=>{
-  const jobId=j.jobId||j.id||j.docId||"—";
-  const answer=j.answer||j.submittedAnswer||j.userAnswer||"No answer text saved.";
-  const image=j.imageUrl||j.pictureUrl||j.image||j.photoUrl||"";
-  const link=j.answerUrl||j.url||j.link||"";
-  const safeLink=/^https?:\/\//i.test(String(link))?String(link):"";
-  const safeImage=/^(https?:\/\/|data:image\/)/i.test(String(image))?String(image):"";
+ $("userProfileAnswers").innerHTML=related.length?'<div class="table-wrap"><table style="min-width:650px"><thead><tr><th>JOB ID</th><th>JOB NAME</th><th>ANSWER</th><th>SUBMITTED AT</th><th>ACTION</th></tr></thead><tbody>'+related.map(j=>{
+  const jobId=String(j.id||j.jobId||j.docId||"—");
+  const jobName=j.jobName||j.title||j.name||"—";
+  const answer=j.answer||j.submittedAnswer||j.userAnswer||"—";
   const submitted=j.submittedAt||j.submitTime||j.createdAt||j.timestamp||j.date;
-  return '<article class="user-profile-answer"><div class="user-profile-answer-head"><div><h4>Job ID: '+esc(jobId)+'</h4><div class="user-profile-answer-meta"><span>'+esc(j.jobName||j.title||"Untitled Job")+'</span><span>Submitted: '+esc(bdDate(submitted))+'</span></div></div><span class="tag info">Submitted</span></div><div class="answer-text">'+esc(answer)+'</div>'+(safeLink?'<div class="small">Answer link: <a href="'+esc(safeLink)+'" target="_blank" rel="noopener noreferrer">'+esc(safeLink)+'</a></div>':"")+(safeImage?'<img src="'+esc(safeImage)+'" alt="Submitted answer image" loading="lazy">':"")+'</article>';
- }).join(""):"No active submitted answers found for this user.";
+  return '<tr><td>'+esc(jobId)+'</td><td>'+esc(jobName)+'</td><td><span style="display:block;max-width:240px;white-space:pre-wrap;overflow-wrap:anywhere">'+esc(answer)+'</span></td><td>'+esc(bdDate(submitted))+'</td><td><div class="actions" style="margin:0;flex-wrap:nowrap"><button type="button" class="btn secondary" data-profile-answer-details="'+esc(j.id)+'">Details</button><button type="button" class="btn danger" data-profile-answer-delete="'+esc(j.id)+'">Delete</button></div></td></tr>';
+ }).join("")+'</tbody></table></div>':"No active submitted answers found for this user.";
  $("userProfileRenew").innerHTML=reqs.length?reqs.map(r=>'<div class="detail" style="margin:6px 0"><b>'+esc(r.status||"pending")+'</b> · '+esc(bdDate(r.createdAt||r.timestamp))+'<br>'+esc(r.paymentMethod||"Renew")+' · '+esc(r.amount||"")+' · Trx: '+esc(r.trxId||"—")+' · Sender: '+esc(r.senderMobile||"—")+'</div>').join(""):"No renew requests found for this user.";
 }
 function openProfile(id){
@@ -1532,6 +1529,12 @@ function openProfile(id){
  renderUserProfilePage(u);
  go("userprofile");
 }
+$("userProfileAnswers").addEventListener("click",e=>{
+ const details=e.target.closest("[data-profile-answer-details]");
+ const remove=e.target.closest("[data-profile-answer-delete]");
+ if(details)showJobDetails(details.dataset.profileAnswerDetails);
+ if(remove)deleteJob(remove.dataset.profileAnswerDelete);
+});
 $("userProfileBack").addEventListener("click",()=>go("users"));
 $("userProfileEdit").addEventListener("click",()=>openModal("profileModal"));
 
@@ -2541,6 +2544,7 @@ async function deleteJob(id){
   await batch.commit();
   await logAction("Deleted job",id);
   await loadJobs();
+  if(selectedUserId){const profileUser=users.find(u=>u.id===selectedUserId);if(profileUser)renderUserProfilePage(profileUser);}
   toast("Job deleted.");
  }catch(e){toast("Delete failed: "+(e.code||e.message))}
 }

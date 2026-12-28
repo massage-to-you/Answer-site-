@@ -958,6 +958,17 @@
       margin: 0 auto;
     }
 
+    /* My Answers uses the page's outer frame; remove its extra inner panel boundary. */
+    .my-answer-panel {
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      padding: 0;
+      max-width: none;
+      margin: 0;
+    }
+
     .panel-header {
       display: flex;
       align-items: center;
@@ -2352,7 +2363,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     <!-- ================= 4. MY ANSWER VIEW (Matched from index.html.txt) ================= -->
     <section id="view-my-answer" class="view-section">
       <div class="section-marquee" id="my-answer-marquee"><span id="my-answer-marquee-text">My Answers</span></div>
-      <div class="panel-card">
+      <div class="my-answer-panel">
         <div class="panel-header">
           <button type="button" class="back-home-btn" onclick="goToOurHomePage()"><i class="fa-solid fa-house"></i></button>
           <h3>My Answers</h3>

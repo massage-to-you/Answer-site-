@@ -125,33 +125,47 @@ service cloud.firestore {
 
     // JOB SUBMISSION: VERIFY ATOMIC TRANSACTION
     function validPaidSubmissionUserUpdate(userId) {
-      let jobId =
-        request.resource.data.lastSubmittedJobId;
+      let jobId = request.resource.data.get("lastSubmittedJobId", "");
       let jPath =
         /databases/$(database)/documents/jobs/$(jobId);
       let old = resource.data;
       let newData = request.resource.data;
+      let oldSubmitted = old.get("submittedCount", 0);
+      let failedIds = old.get("unsuccessfulJobIds", []);
+      let oldFailed = old.get("unsuccessfulAnswers", failedIds.size());
+      let nextSubmitted = oldSubmitted + 1;
+      let nextSuccessful = nextSubmitted - oldFailed;
+      let expectedRate = nextSuccessful / nextSubmitted * 100;
+      let oldBalance = old.get("balance", 0);
       let afterJob = getAfter(jPath).data;
 
       return isRegularUser() &&
         (request.auth.uid == userId ||
-          resource.data.get("uid", "") == request.auth.uid) &&
+          old.get("uid", "") == request.auth.uid) &&
         jobId is string &&
         jobId.size() > 0 &&
-        request.resource.data.diff(resource.data)
-          .affectedKeys().hasOnly([
-            "submittedCount",
-            "successfulAnswers",
-            "successRate",
-            "balance",
-            "lastSubmittedJobId",
-            "updatedAt"
-          ]) &&
-        validSubmissionStats(old, newData) &&
-        validSubmissionBalance(old, newData, {}) &&
+        oldSubmitted is number &&
+        oldFailed is number &&
+        oldFailed >= 0 &&
+        oldFailed <= nextSubmitted &&
+        failedIds is list &&
+        oldBalance is number &&
+        oldBalance >= 0 &&
+        newData.balance is number &&
+        newData.balance == oldBalance &&
+        newData.submittedCount == nextSubmitted &&
+        newData.successfulAnswers == nextSuccessful &&
+        newData.successRate is number &&
+        newData.successRate >= expectedRate - 0.02 &&
+        newData.successRate <= expectedRate + 0.02 &&
+        newData.diff(old).affectedKeys().hasOnly([
+          "submittedCount", "successfulAnswers", "successRate",
+          "balance", "lastSubmittedJobId", "updatedAt"
+        ]) &&
         existsAfter(jPath) &&
         !exists(jPath) &&
         afterJob.authorUID == request.auth.uid &&
+        afterJob.authorUserDocId == userId &&
         afterJob.id == jobId &&
         hasRequiredJobImage(afterJob) &&
         afterJob.get("likes", 0) == 0 &&
@@ -571,7 +585,8 @@ service cloud.firestore {
 
       // Manual delete atomically updates the wallet and unsuccessful counters.
       return isRegularUser() &&
-        request.auth.uid == userId &&
+        (request.auth.uid == userId ||
+          resource.data.get("uid", "") == request.auth.uid) &&
         archiveId is string &&
         archiveId.size() > 0 &&
         existsAfter(aPath) &&

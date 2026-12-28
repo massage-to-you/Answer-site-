@@ -450,8 +450,13 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
 
     <div class="panel" style="margin-top:12px">
      <div class="panel-head"><h3><i class="fa-list-check"></i> Standard Form Fields</h3><span class="tag">EDITABLE</span></div>
-     <div class="small" style="margin-bottom:10px">Edit label, input type, length limit, Show/Hide and Mandatory/Optional for every standard field.</div>
+     <div class="small" style="margin-bottom:10px">Edit label, input type, length limit, Show/Hide and Mandatory/Optional for standard fields. Configure category names and link requirements below.</div>
      <div id="standardFieldsList"></div>
+    </div>
+    <div class="panel" style="margin-top:12px">
+     <div class="panel-head"><h3><i class="fa-solid fa-layer-group"></i> Platform Categories</h3><span class="tag">EDITABLE</span></div>
+     <div class="small" style="margin-bottom:10px">Edit category names and choose Mandatory or Optional. Categories are always visible.</div>
+     <div id="platformCategoriesList"></div>
     </div>
 
     <div class="panel" style="margin-top:12px">
@@ -2512,6 +2517,8 @@ const STANDARD_FIELD_DEFAULTS=[
  {key:"youtubeLink",label:"YouTube Video Link",type:"url",maxLength:300,visible:true,required:false}
 ];
 let standardFields=STANDARD_FIELD_DEFAULTS.map(x=>({...x}));
+const PLATFORM_CATEGORY_DEFAULTS=[{key:"YouTube",name:"YouTube",required:false},{key:"Facebook",name:"Facebook",required:false},{key:"Telegram",name:"Telegram",required:false}];
+let platformCategories=PLATFORM_CATEGORY_DEFAULTS.map(x=>({...x}));
 
 function renderTypeOptions(selected){
  const types=[
@@ -2538,6 +2545,12 @@ function renderStandardFields(){
    </div>
   </div>
  `).join("");
+
+ $("platformCategoriesList").innerHTML=platformCategories.map((c,i)=>`
+  <div class="detail" style="margin:8px 0"><div class="form-grid">
+   <div class="field"><label>${esc(c.key)} CATEGORY NAME</label><input data-category-name="${i}" value="${esc(c.name)}" maxlength="40"></div>
+   <div class="field" style="display:flex;align-items:center;padding-top:18px"><label class="small"><input type="checkbox" data-category-required="${i}" ${c.required?"checked":""}> Mandatory (Required)</label></div>
+  </div></div>`).join("");
 }
 
 function renderFields(){
@@ -2580,6 +2593,8 @@ async function loadFields(){
     visible:x.visible!==false
    };
   });
+  const savedCategories=Array.isArray(d.platformCategories)?d.platformCategories:[];
+  platformCategories=PLATFORM_CATEGORY_DEFAULTS.map(base=>{const x=savedCategories.find(v=>v&&v.key===base.key)||{};return {...base,name:String(x.name||base.name),required:typeof x.required==="boolean"?x.required:base.required};});
   $("jobIdLength").value=Number.isInteger(Number(d.jobIdLength))?Number(d.jobIdLength):5;
   $("jobIdDigitsOnly").value=String(d.jobIdDigitsOnly!==false);
   $("defaultNumberLength").value=Number.isInteger(Number(d.defaultNumberLength))?Number(d.defaultNumberLength):11;
@@ -2620,6 +2635,11 @@ function syncBuilderDomToState(){
    required:req?req.checked:Boolean(f.required),
    visible:vis?vis.checked:(f.visible!==false)
   };
+ });
+ platformCategories=platformCategories.map((c,i)=>{
+  const name=document.querySelector(`[data-category-name="${i}"]`);
+  const required=document.querySelector(`[data-category-required="${i}"]`);
+  return {...c,name:name?name.value:c.name,required:required?required.checked:Boolean(c.required)};
  });
 }
 
@@ -2674,6 +2694,7 @@ async function saveFormBuilderHandler(){
   const payload={
    fields:cleanCustom,
    standardFields:cleanStandard,
+   platformCategories:platformCategories.map(c=>({key:c.key,name:String(c.name||c.key).trim()||c.key,required:Boolean(c.required)})),
    jobIdLength:length,
    jobIdDigitsOnly:$("jobIdDigitsOnly").value==="true",
    defaultNumberLength:defNumLen,

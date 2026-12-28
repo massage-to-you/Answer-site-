@@ -43,8 +43,8 @@
     }
 
     body {
-      /* Prevent the default/placeholder portal from flashing before Firebase restores the account. */
-      visibility: hidden;
+      /* Keep the portal visible while Firebase restores the signed-in account. */
+      visibility: visible;
       background-color: var(--bg-dark);
       background-image:
         radial-gradient(circle at 15% 10%, rgba(37, 99, 235, 0.15) 0%, transparent 40%),

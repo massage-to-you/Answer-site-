@@ -2614,8 +2614,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           <button type="button" class="wd-tab-btn" id="tabDepositBtn" onclick="switchWalletTab('deposit')"><i class="fa-solid fa-arrow-down-to-bracket"></i> Deposit</button>
         </div>
 
-        <div id="walletNumbersInfo" class="form-help" style="margin-bottom:14px;"></div>
-
         <form id="withdrawForm" onsubmit="submitWithdrawRequest(event)">
           <div class="form-group">
             <label>Withdraw Method</label>
@@ -3243,19 +3241,19 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (hlText) hlText.textContent = headline;
       if (hlBox) hlBox.style.display = showHl ? "block" : "none";
 
-      const infoEl = document.getElementById("walletNumbersInfo");
-      if (infoEl) {
-        const lines = [];
-        ["bkash", "nagad", "rocket", "upay"].forEach(k => {
-          const item = walletGatewayCache[k];
-          if (item && item.enabled !== false && item.number) {
-            lines.push(`${k.toUpperCase()}: ${item.number}`);
-          }
-        });
-        if (walletGatewayCache.minDeposit > 0) lines.push(`Min Deposit: ${fmtMoney(walletGatewayCache.minDeposit)} BDT`);
-        if (walletGatewayCache.minWithdraw > 0) lines.push(`Min Withdraw: ${fmtMoney(walletGatewayCache.minWithdraw)} BDT`);
-        if (walletGatewayCache.instructionNote) lines.push(walletGatewayCache.instructionNote);
-        infoEl.innerHTML = lines.length ? lines.map(x => `<div>• ${escapeHtml(x)}</div>`).join("") : "";
+      const minWithdrawAmount = Math.max(0, Number(walletGatewayCache.minWithdraw) || 0);
+      const minDepositAmount = Math.max(0, Number(walletGatewayCache.minDeposit) || 0);
+      const withdrawAmountInput = document.getElementById("wdAmount");
+      const depositAmountInput = document.getElementById("dpAmount");
+      if (withdrawAmountInput) {
+        withdrawAmountInput.min = String(minWithdrawAmount > 0 ? minWithdrawAmount : 0.01);
+        withdrawAmountInput.placeholder = minWithdrawAmount > 0 ? `Minimum ${fmtMoney(minWithdrawAmount)} BDT` : "Enter amount";
+        withdrawAmountInput.setAttribute("aria-label", minWithdrawAmount > 0 ? `Withdraw amount in BDT. Minimum ${fmtMoney(minWithdrawAmount)} BDT` : "Withdraw amount in BDT");
+      }
+      if (depositAmountInput) {
+        depositAmountInput.min = String(minDepositAmount > 0 ? minDepositAmount : 0.01);
+        depositAmountInput.placeholder = minDepositAmount > 0 ? `Minimum ${fmtMoney(minDepositAmount)} BDT` : "Enter amount";
+        depositAmountInput.setAttribute("aria-label", minDepositAmount > 0 ? `Deposit amount in BDT. Minimum ${fmtMoney(minDepositAmount)} BDT` : "Deposit amount in BDT");
       }
       ["wdMethod", "dpMethod"].forEach(id => {
         const select = document.getElementById(id);

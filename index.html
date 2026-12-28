@@ -984,6 +984,14 @@
     }
 
     /* My Answers uses the page's outer frame; remove its extra inner panel boundary. */
+    .my-answer-filter{margin:0 0 16px;max-width:100%}
+    .my-answer-filter>label{display:block;margin:0 0 7px;color:var(--text-muted);font-size:12px;font-weight:700}
+    .my-answer-filter>label i{color:var(--neon-blue);margin-right:5px}
+    .my-answer-filter-controls{display:flex;align-items:center;gap:9px}
+    .my-answer-filter-controls input[type="date"]{min-width:0;flex:1;color-scheme:dark}
+    .my-answer-show-all{flex:0 0 auto;min-height:42px;padding:0 15px;border:1px solid var(--border-color);border-radius:9px;background:rgba(56,189,248,.12);color:var(--neon-blue);font-size:12px;font-weight:800;cursor:pointer}
+    .my-answer-show-all:active{transform:scale(.97)}
+    @media(max-width:360px){.my-answer-filter-controls{gap:6px}.my-answer-show-all{padding:0 11px}}
     .my-answer-panel {
       background: transparent;
       border: 0;
@@ -2448,6 +2456,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         <div class="panel-header">
           <button type="button" class="back-home-btn" onclick="goToOurHomePage()"><i class="fa-solid fa-house"></i></button>
           <h3>My Answers</h3>
+        </div>
+        <div class="my-answer-filter">
+          <label for="myAnswerDateFilter"><i class="fa-solid fa-calendar-days"></i> Filter by submission date</label>
+          <div class="my-answer-filter-controls">
+            <input type="date" id="myAnswerDateFilter" class="form-control" aria-label="Choose submission date">
+            <button type="button" id="myAnswerShowAll" class="my-answer-show-all"><i class="fa-solid fa-list"></i> All</button>
+          </div>
         </div>
         <div id="myAnswerList"></div>
       </div>
@@ -5939,24 +5954,54 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       }
     };
 
-    /* ================= MY ANSWER SECTION (MATCHED TO INDEX.HTML.TXT) ================= */
+    /* ================= MY ANSWER SECTION ================= */
+    let myAnswerSelectedDate = "";
+
+    function getMyAnswerSubmittedDateKey(item) {
+      const raw = item.submittedAt || item.submitTime || item.createdAt || item.timestamp || item.date || "";
+      if (!raw) return "";
+      try {
+        let date;
+        if (raw && typeof raw.toDate === "function") date = raw.toDate();
+        else if (raw instanceof Date) date = raw;
+        else if (typeof raw === "number") date = new Date(raw < 1000000000000 ? raw * 1000 : raw);
+        else if (typeof raw === "object" && typeof raw.seconds === "number") date = new Date(raw.seconds * 1000);
+        else date = new Date(raw);
+        if (!date || Number.isNaN(date.getTime())) return "";
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, "0");
+        const day = String(date.getDate()).padStart(2, "0");
+        return year + "-" + month + "-" + day;
+      } catch (_) {
+        return "";
+      }
+    }
+
     function renderMyAnswers() {
       const list = document.getElementById("myAnswerList");
       if (!list || !currentUser) return;
       const currentUserId = String(currentUserData.loginId || currentUser.email?.split("@")[0] || "").trim();
       const currentAuthUid = String(currentUser.uid || "").trim();
       const mine = allJobsCache.filter(item => {
-        if (item.visible === false) return false;
+        if (item.visible === false || item.archived) return false;
         const author = String(item.authorUID || "").trim();
         const loginAuthor = String(item.authorLoginId || "").trim();
         return (currentAuthUid && author === currentAuthUid) ||
                (currentUserId && (author === currentUserId || loginAuthor === currentUserId));
       });
-      if (!mine.length) {
-        list.innerHTML = `<p style="color:var(--text-muted);font-size:14px;">You have not posted any answers yet.</p>`;
+      const filtered = myAnswerSelectedDate
+        ? mine.filter(item => getMyAnswerSubmittedDateKey(item) === myAnswerSelectedDate)
+        : mine;
+      const filter = document.getElementById("myAnswerDateFilter");
+      if (filter && filter.value !== myAnswerSelectedDate) filter.value = myAnswerSelectedDate;
+      if (!filtered.length) {
+        const message = mine.length
+          ? "No answers were submitted on the selected date."
+          : "You have not posted any answers yet.";
+        list.innerHTML = `<p style="color:var(--text-muted);font-size:14px;">${message}</p>`;
         return;
       }
-      list.innerHTML = mine.map(item => {
+      list.innerHTML = filtered.map(item => {
         const key = String(item.docId || item.id || "");
         return `
           <article class="my-ans-item">
@@ -5971,6 +6016,17 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           </article>`;
       }).join("");
     }
+
+    document.getElementById("myAnswerDateFilter")?.addEventListener("change", event => {
+      myAnswerSelectedDate = String(event.target.value || "");
+      renderMyAnswers();
+    });
+    document.getElementById("myAnswerShowAll")?.addEventListener("click", () => {
+      myAnswerSelectedDate = "";
+      const filter = document.getElementById("myAnswerDateFilter");
+      if (filter) filter.value = "";
+      renderMyAnswers();
+    });
 
     function showMyAnswerDetails(item) {
       const overlay = document.createElement("div");

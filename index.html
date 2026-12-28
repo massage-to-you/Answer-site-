@@ -43,7 +43,8 @@
     }
 
     body {
-      visibility: visible;
+      /* Prevent the default/placeholder portal from flashing before Firebase restores the account. */
+      visibility: hidden;
       background-color: var(--bg-dark);
       background-image:
         radial-gradient(circle at 15% 10%, rgba(37, 99, 235, 0.15) 0%, transparent 40%),
@@ -2069,7 +2070,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       </a>
       <a href="login.html" class="demo-login-page-btn" id="demoLoginPageBtn" title="Go to Login Page"><i class="fa-solid fa-right-to-bracket"></i><span>Login</span></a>
       <button type="button" class="header-reload-btn" id="siteReloadBtn" onclick="window.location.reload()" title="Reload current page" aria-label="Reload current page"><i class="fa-solid fa-rotate-right"></i></button>
-      <div class="uid-badge" id="ui-user-uid">UID: 1234</div>
+      <div class="uid-badge" id="ui-user-uid">Loading...</div>
     </div>
   </header>
 

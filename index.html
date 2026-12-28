@@ -5147,6 +5147,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       } catch (err) {
         console.warn("Could not load jobs:", err);
       }
+
+      // A saved My Answer view may render before this async query completes
+      // during page reload. Refresh it as soon as the latest jobs are cached.
+      const myAnswerView = document.getElementById("view-my-answer");
+      if (myAnswerView?.classList.contains("active")) {
+        renderMyAnswers();
+      }
     }
 
     function normalizeJobId(val) {

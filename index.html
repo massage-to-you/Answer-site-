@@ -2753,7 +2753,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     import app, { auth, db } from "./firebase.js";
     import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
     import {
-      collection, getDocs, getDoc, doc, setDoc, addDoc, updateDoc, deleteDoc,
+      collection, getDocs, getDoc, getDocsFromCache, getDocFromCache, doc, setDoc, addDoc, updateDoc, deleteDoc,
       query, where, limit, serverTimestamp, onSnapshot, increment, arrayUnion, Timestamp, writeBatch,
       runTransaction
     } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
@@ -4820,8 +4820,22 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       // Fetch the account profile at the same time as startup settings.
       // The previous sequence waited for settings before even starting the profile read.
       const profilePromise = (async () => {
+        const profileRef = doc(db, "users", user.uid);
         try {
-          const directSnap = await getDoc(doc(db, "users", user.uid));
+          // Use the last successful account snapshot immediately on reload.
+          const cachedProfile = await getDocFromCache(profileRef);
+          if (cachedProfile.exists()) {
+            currentUserDocId = cachedProfile.id;
+            // Firestore's realtime listener below will also refresh this data;
+            // this one-shot read makes sure the latest server state is requested.
+            getDoc(profileRef).catch(e => console.warn("Background profile refresh failed:", e));
+            return cachedProfile.data() || {};
+          }
+        } catch (cacheError) {
+          // First visit / cleared browser storage: continue with normal server read.
+        }
+        try {
+          const directSnap = await getDoc(profileRef);
           if (directSnap.exists()) {
             currentUserDocId = directSnap.id;
             return directSnap.data() || {};
@@ -5998,22 +6012,25 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     async function loadMyAnswers() {
       const list = document.getElementById("myAnswerList");
       if (!list || !currentUser) return;
-      list.innerHTML = '<p style="color:var(--text-muted);font-size:13px;">Loading your answers...</p>';
       const loginId = String(currentUserData.loginId || currentUser.email?.split("@")[0] || "").trim();
-      try {
-        const queries = [
-          getDocs(query(collection(db, "jobs"), where("authorUID", "==", currentUser.uid), limit(100))),
-          ...(loginId ? [
-            getDocs(query(collection(db, "jobs"), where("authorUID", "==", loginId), limit(100))),
-            getDocs(query(collection(db, "jobs"), where("authorLoginId", "==", loginId), limit(100)))
-          ] : [])
-        ];
-        const snapshots = await Promise.all(queries);
+      const ownAnswerQueries = [
+        query(collection(db, "jobs"), where("authorUID", "==", currentUser.uid), limit(100)),
+        ...(loginId ? [
+          query(collection(db, "jobs"), where("authorUID", "==", loginId), limit(100)),
+          query(collection(db, "jobs"), where("authorLoginId", "==", loginId), limit(100))
+        ] : [])
+      ];
+
+      const applySnapshots = (snapshots) => {
         const unique = new Map();
         snapshots.forEach(snap => snap.docs.forEach(d => {
           const data = d.data();
-          if (data.visible !== false && !data.archived) unique.set(d.id, { ...data, id: d.id, docId: d.id });
+          if (data.visible !== false && !data.archived) {
+            unique.set(d.id, { ...data, id: d.id, docId: d.id });
+          }
         }));
+        // Replace this user's previous cached list instead of retaining deleted
+        // or archived entries from an older local snapshot.
         allJobsCache = [
           ...allJobsCache.filter(item => {
             const author = String(item.authorUID || "");
@@ -6023,9 +6040,36 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           ...unique.values()
         ];
         renderMyAnswers();
+      };
+
+      // First paint from the device's IndexedDB cache. This normally completes
+      // before a network request and prevents the loading screen on every reload.
+      try {
+        const cachedSnapshots = await Promise.all(
+          ownAnswerQueries.map(q => getDocsFromCache(q).catch(() => null))
+        );
+        const usableCache = cachedSnapshots.filter(Boolean);
+        if (usableCache.length) applySnapshots(usableCache);
+        else list.innerHTML = '<p style="color:var(--text-muted);font-size:13px;">Refreshing your answers...</p>';
+      } catch (cacheError) {
+        console.debug("My Answers local cache not ready:", cacheError);
+      }
+
+      // Always refresh from Firestore after the cached first paint. Server data
+      // replaces the cached list so newly added, updated, deleted and archived
+      // answers are reflected without requiring another reload.
+      try {
+        const serverSnapshots = await Promise.all(ownAnswerQueries.map(q => getDocs(q)));
+        applySnapshots(serverSnapshots);
       } catch (err) {
-        console.warn("Could not load My Answer:", err);
-        list.innerHTML = '<p style="color:var(--text-muted);font-size:13px;">Could not load your answers. Please try again.</p>';
+        console.warn("Could not refresh My Answer from Firestore:", err);
+        if (!allJobsCache.some(item =>
+          String(item.authorUID || "") === currentUser.uid ||
+          String(item.authorUID || "") === loginId ||
+          String(item.authorLoginId || "") === loginId
+        )) {
+          list.innerHTML = '<p style="color:var(--text-muted);font-size:13px;">Could not load your answers. Check your connection and try again.</p>';
+        }
       }
     }
     window.renderMyAnswers = loadMyAnswers;

@@ -2179,7 +2179,7 @@ function autoTopPayload(){
  const ranked=users.map(u=>{
   const submitted=Math.max(0,Number(u.submittedCount??u.submittedJobs??0)||0);
   const success=Math.max(0,Math.min(submitted,Number(u.successfulAnswers??u.successfulJobs??0)||0));
-  return {uid:String(u.id),loginId:String(loginOf(u)||u.id),name:String(u.name||""),submittedCount:submitted,submittedJobs:submitted,successfulJobs:success};
+  return {uid:String(u.id),loginId:String(loginOf(u)||u.id),name:String(u.name||""),submittedCount:submitted,submittedJobs:submitted,successfulJobs:success,balance:Math.max(0,Number(u.balance||0)||0)};
  });
  ranked.sort((a,b)=>(b.submittedCount-a.submittedCount)||((b.submittedCount?b.successfulJobs/b.submittedCount:0)-(a.submittedCount?a.successfulJobs/a.submittedCount:0))||(Number(b.balance||0)-Number(a.balance||0))||a.loginId.localeCompare(b.loginId));
  return ranked.map((item,index)=>({...item,rank:index+1}));

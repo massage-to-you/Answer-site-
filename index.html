@@ -5926,7 +5926,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         if (submitted && !Number.isNaN(date.getTime())) submittedText = date.toLocaleString();
         else if (submitted) submittedText = String(submitted);
       } catch (_) { submittedText = String(submitted || "Not available"); }
-      const safeImage = (imageUrl.startsWith("https://") || imageUrl.startsWith("http://")) ? imageUrl : "";
+      const safeImage = (/^https?:\/\//i.test(imageUrl) || /^data:image\/(?:jpeg|jpg|png|webp|gif);base64,/i.test(imageUrl)) ? imageUrl : "";
       const safeLink = (jobLink.startsWith("https://") || jobLink.startsWith("http://")) ? jobLink : "";
       overlay.innerHTML = `
         <section class="my-answer-details-dialog" role="dialog" aria-modal="true" aria-labelledby="myAnswerDetailsTitle">

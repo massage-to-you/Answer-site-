@@ -38,7 +38,6 @@ async function seedBase() {
       successfulAnswers: 13,
       successRate: 100,
       balance: 100,
-      balanceOverride: 100,
       unsuccessfulJobIdsV2: []
     });
     await setDoc(doc(db, "siteSettings", "home"), {
@@ -67,7 +66,6 @@ function profileUpdate() {
     successfulAnswers: 12,
     successRate: 92.31,
     balance: 95,
-    balanceOverride: 95,
     lastArchivedJobId: jobId,
     updatedAt: new Date().toISOString()
   };
@@ -167,7 +165,6 @@ describe("Answer Site manual delete Firestore rules", () => {
     expect(userDataAfter.successfulAnswers).toBe(12);
     expect(userDataAfter.successRate).toBe(92.31);
     expect(userDataAfter.balance).toBe(95);
-    expect(userDataAfter.balanceOverride).toBe(95);
     expect(userDataAfter.unsuccessfulJobIdsV2).toEqual([jobId]);
   });
 
@@ -219,7 +216,6 @@ describe("Manual delete reads the live deduction setting in the transaction", ()
     await testEnv.withSecurityRulesDisabled(async (ctx) => {
       const userAfter = await getDoc(doc(ctx.firestore(), "users", uid));
       expect(userAfter.data().balance).toBe(95);
-      expect(userAfter.data().balanceOverride).toBe(95);
     });
   });
 });

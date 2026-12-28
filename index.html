@@ -3491,7 +3491,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (myDwHistoryUnsubscribe) myDwHistoryUnsubscribe();
       box.innerHTML = '<div class="form-help">Loading withdraw and deposit history...</div>';
       myDwHistoryUnsubscribe = onSnapshot(
-        query(collection(db, "depositWithdrawRequests"), where("uid", "==", currentUser.uid)),
+        query(collection(db, "depositWithdrawRequests"), where("uid", "==", currentUser.uid), limit(50)),
         qSnap => {
           const items = qSnap.docs.map(d => ({ ...d.data(), id: d.id, docId: d.id })).sort((a, b) => {
             const ta = a.createdAt?.toDate ? a.createdAt.toDate().getTime() : (Date.parse(a.createdAt || 0) || 0);
@@ -3783,7 +3783,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const box = document.getElementById("renewRequestHistory");
       if (!box || !currentUser) return;
       try {
-        const snap = await getDocs(query(collection(db, "renewRequests"), where("uid", "==", currentUser.uid)));
+        const snap = await getDocs(query(collection(db, "renewRequests"), where("uid", "==", currentUser.uid), limit(50)));
         const items = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => {
           const ta = a.createdAt?.toDate ? a.createdAt.toDate().getTime() : (Date.parse(a.createdAt || a.timestamp || 0) || 0);
           const tb = b.createdAt?.toDate ? b.createdAt.toDate().getTime() : (Date.parse(b.createdAt || b.timestamp || 0) || 0);
@@ -3852,7 +3852,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const box = document.getElementById("myTicketsHistory");
       if (!box || !currentUser) return;
       try {
-        const snap = await getDocs(query(collection(db, "supportTickets"), where("uid", "==", currentUser.uid)));
+        const snap = await getDocs(query(collection(db, "supportTickets"), where("uid", "==", currentUser.uid), limit(50)));
         const items = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => Date.parse(b.updatedAt || b.createdAt || 0) - Date.parse(a.updatedAt || a.createdAt || 0));
         if (!items.length) {
           box.innerHTML = '<div class="form-help">No support tickets submitted yet.</div>';
@@ -4872,7 +4872,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       loadProfilePaymentTotals();
 
       Promise.allSettled([
-        loadAllJobs(),
         loadMyRenewHistory(),
         loadMySupportTickets()
       ]).then(() => {
@@ -4964,7 +4963,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         if (matched) matched.classList.add("active");
       }
 
-      if (viewName === "my-answer") renderMyAnswers();
+      if (viewName === "my-answer") loadMyAnswers();
       // Top Users is maintained by the single onSnapshot listener started after auth.
       // Do not call the removed one-shot loader (it caused a ReferenceError and
       // interrupted menu closing). Render the latest cached snapshot immediately;
@@ -5808,10 +5807,40 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         </div>
       `).join("");
     }
-    window.renderMyAnswers = async function() {
-      await loadAllJobs();
-      renderMyAnswers();
-    };
+    async function loadMyAnswers() {
+      const list = document.getElementById("myAnswerList");
+      if (!list || !currentUser) return;
+      list.innerHTML = '<p style="color:var(--text-muted);font-size:13px;">Loading your answers...</p>';
+      const loginId = String(currentUserData.loginId || currentUser.email?.split("@")[0] || "").trim();
+      try {
+        const queries = [
+          getDocs(query(collection(db, "jobs"), where("authorUID", "==", currentUser.uid), limit(100))),
+          ...(loginId ? [
+            getDocs(query(collection(db, "jobs"), where("authorUID", "==", loginId), limit(100))),
+            getDocs(query(collection(db, "jobs"), where("authorLoginId", "==", loginId), limit(100)))
+          ] : [])
+        ];
+        const snapshots = await Promise.all(queries);
+        const unique = new Map();
+        snapshots.forEach(snap => snap.docs.forEach(d => {
+          const data = d.data();
+          if (data.visible !== false && !data.archived) unique.set(d.id, { ...data, id: d.id, docId: d.id });
+        }));
+        allJobsCache = [
+          ...allJobsCache.filter(item => {
+            const author = String(item.authorUID || "");
+            const loginAuthor = String(item.authorLoginId || "");
+            return author !== currentUser.uid && author !== loginId && loginAuthor !== loginId;
+          }),
+          ...unique.values()
+        ];
+        renderMyAnswers();
+      } catch (err) {
+        console.warn("Could not load My Answer:", err);
+        list.innerHTML = '<p style="color:var(--text-muted);font-size:13px;">Could not load your answers. Please try again.</p>';
+      }
+    }
+    window.renderMyAnswers = loadMyAnswers;
 
     async function softDeleteMyAnswer(jobId) {
       if (!currentUser) throw new Error("Please login again.");

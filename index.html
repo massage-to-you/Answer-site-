@@ -2115,6 +2115,25 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     .community-invite-backdrop { z-index: 2147483500 !important; }
     .answer-delete-backdrop { z-index: 2147483501 !important; }
     .deposit-status-backdrop { z-index: 2147483502 !important; }
+
+    /* Premium native-app visual polish: richer depth, contrast and tactile controls. */
+    :root{--bg-dark:#030712;--bg-card:#0b1426;--bg-card-hover:#111f38;--primary-blue:#2563eb;--neon-blue:#38bdf8;--blue-glow:rgba(37,99,235,.42);--border-color:rgba(71,145,201,.22);--text-main:#f4f8ff;--text-muted:#a5b4c8}
+    body{background-color:#030712;background-image:radial-gradient(ellipse at 50% -12%,rgba(30,91,173,.23),transparent 48%),radial-gradient(ellipse at -12% 48%,rgba(8,145,178,.10),transparent 38%),radial-gradient(ellipse at 112% 82%,rgba(37,99,235,.13),transparent 42%),linear-gradient(180deg,#050b19 0%,#030712 55%,#050b17 100%);background-attachment:fixed}
+    header{background:rgba(4,10,22,.92);border-bottom:1px solid rgba(56,189,248,.20);box-shadow:0 8px 28px rgba(0,0,0,.28);backdrop-filter:blur(18px) saturate(145%);-webkit-backdrop-filter:blur(18px) saturate(145%)}
+    main{isolation:isolate}
+    .panel-header h3,.section-title,.page-title{color:#f5f9ff;text-shadow:0 2px 14px rgba(56,189,248,.10)}
+    .form-control{background:linear-gradient(180deg,rgba(3,8,20,.98),rgba(7,15,30,.98));border:1px solid rgba(111,145,184,.25);border-radius:13px;color:#f8fbff;box-shadow:inset 0 2px 7px rgba(0,0,0,.34),0 1px 0 rgba(255,255,255,.025);transition:border-color .2s ease,background .2s ease,box-shadow .2s ease}
+    .form-control::placeholder{color:#77869b;opacity:1}
+    .form-control:focus{border-color:rgba(56,189,248,.48);box-shadow:inset 0 2px 7px rgba(0,0,0,.30),0 0 0 3px rgba(37,99,235,.10)}
+    .primary-btn,.update-btn,.back-home-btn,.menu-btn{box-shadow:0 5px 14px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.12)}
+    .primary-btn{background:linear-gradient(135deg,#2878f0 0%,#1d4ed8 58%,#1743b8 100%);border:1px solid rgba(125,190,255,.24);border-radius:13px;text-shadow:0 1px 2px rgba(0,0,0,.22)}
+    .primary-btn:active,.menu-btn:active,.back-home-btn:active{transform:scale(.975)}
+    .headline-box{background:linear-gradient(135deg,rgba(14,48,91,.72),rgba(8,17,34,.96) 72%);border:1px solid rgba(56,189,248,.24);box-shadow:0 12px 28px rgba(0,0,0,.26),inset 0 1px 0 rgba(255,255,255,.045)}
+    .post-category-option,.pay-pill{background:linear-gradient(155deg,rgba(17,29,51,.98),rgba(7,14,28,.98));border-color:rgba(112,145,184,.26);box-shadow:0 5px 14px rgba(0,0,0,.20),inset 0 1px 0 rgba(255,255,255,.035)}
+    .post-category-option.is-selected,.pay-pill.is-selected{box-shadow:0 0 0 1px rgba(56,189,248,.15),0 8px 22px rgba(37,99,235,.20),inset 0 1px 0 rgba(255,255,255,.08)}
+    .wd-mini-card,.result-box,.info-accordion,.faq-item,.support-channel-card,.my-answer-card,.job-card,.history-card{background:linear-gradient(155deg,rgba(15,27,48,.96),rgba(7,14,28,.98));box-shadow:0 8px 22px rgba(0,0,0,.20),inset 0 1px 0 rgba(255,255,255,.035)}
+    .app-fixed-footer{background:rgba(3,8,19,.96);border-top:1px solid rgba(56,189,248,.20);box-shadow:0 -8px 24px rgba(0,0,0,.28);backdrop-filter:blur(14px)}
+    @media(prefers-reduced-motion:no-preference){.form-control,.primary-btn,.post-category-option,.pay-pill,.support-channel-card{transition-duration:.22s}}
 </style>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./app-icon.svg" type="image/svg+xml">

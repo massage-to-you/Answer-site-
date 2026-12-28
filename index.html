@@ -1080,11 +1080,15 @@
     .my-ans-details-btn{background:rgba(56,189,248,.13);border-color:rgba(56,189,248,.55);color:#7dd3fc}
     .my-ans-delete-btn{background:#dc2626;border-color:#ef4444;color:#fff}
     .my-ans-delete-btn:hover{background:#b91c1c}
-    .my-answer-details-backdrop{position:fixed;inset:0;z-index:10040;background:rgba(2,6,23,.82);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px}
-    .my-answer-details-dialog{width:min(100%,520px);max-height:88vh;overflow:auto;background:#0d172b;color:#e5eefb;border:1px solid rgba(56,189,248,.3);border-radius:18px;box-shadow:0 24px 70px #0009}
+    .my-answer-details-backdrop{position:fixed;inset:0;z-index:10040;background:rgba(2,6,23,.82);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;animation:myAnswerBackdropIn .24s ease-out both}
+    .my-answer-details-dialog{width:min(100%,520px);max-height:88vh;overflow:auto;background:#0d172b;color:#e5eefb;border:1px solid rgba(56,189,248,.3);border-radius:18px;box-shadow:0 24px 70px #0009;animation:myAnswerDialogIn .34s cubic-bezier(.2,.75,.25,1) both;transform-origin:center}
+    @keyframes myAnswerBackdropIn{from{opacity:0}to{opacity:1}}
+    @keyframes myAnswerDialogIn{from{opacity:0;transform:translateY(28px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+    @media(prefers-reduced-motion:reduce){.my-answer-details-backdrop,.my-answer-details-dialog{animation:none}}
     .my-answer-details-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:16px 18px;background:#0d172b;border-bottom:1px solid rgba(148,163,184,.15)}
     .my-answer-details-head h3{margin:0;font-size:17px;color:#fff}
-    .my-answer-details-close{border:0;background:transparent;color:#cbd5e1;font-size:28px;line-height:1;cursor:pointer}
+    .my-answer-details-close{border:1px solid rgba(239,68,68,.45);background:rgba(239,68,68,.12);color:#f87171;font-size:13px;font-weight:800;line-height:1;cursor:pointer;padding:9px 13px;border-radius:9px;transition:background .2s ease,transform .2s ease}
+    .my-answer-details-close:hover{background:#dc2626;color:#fff;transform:translateY(-1px)}
     .my-answer-details-body{padding:16px 18px 20px}
     .my-answer-details-image{display:block;width:auto;max-width:100%;max-height:135px;object-fit:contain;background:#060913;border-radius:10px;margin:6px auto 14px;cursor:zoom-in}
     .my-answer-picture-label{display:block;margin:0 0 5px;color:#94a3b8;font-size:12px;font-weight:700;letter-spacing:.04em}
@@ -5930,7 +5934,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const safeLink = (jobLink.startsWith("https://") || jobLink.startsWith("http://")) ? jobLink : "";
       overlay.innerHTML = `
         <section class="my-answer-details-dialog" role="dialog" aria-modal="true" aria-labelledby="myAnswerDetailsTitle">
-          <div class="my-answer-details-head"><h3 id="myAnswerDetailsTitle">Answer Details</h3><button type="button" class="my-answer-details-close" aria-label="Close">×</button></div>
+          <div class="my-answer-details-head"><h3 id="myAnswerDetailsTitle">Answer Details</h3><button type="button" class="my-answer-details-close" aria-label="Cancel">Cancel</button></div>
           <div class="my-answer-details-body">
             ${safeImage ? `<div class="my-answer-picture"><span class="my-answer-picture-label">Picture</span><img class="my-answer-details-image" src="${escapeHtml(safeImage)}" alt="Submitted picture" loading="lazy"></div>` : ""}
             <div class="my-answer-detail-row"><span>Job ID</span><strong>${escapeHtml(item.jobId || item.id || "—")}</strong></div>

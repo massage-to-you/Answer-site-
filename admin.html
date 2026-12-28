@@ -2510,11 +2510,11 @@ $("renewBody").addEventListener("click",async e=>{
 });
 
 const STANDARD_FIELD_DEFAULTS=[
- {key:"jobName",label:"Job Name",type:"text",maxLength:120,visible:true,required:true},
- {key:"jobId",label:"Job ID",type:"text",maxLength:20,visible:true,required:true},
- {key:"answer",label:"Answer",type:"textarea",maxLength:2000,visible:true,required:true},
- {key:"image",label:"Image Upload",type:"image",maxLength:250,visible:true,required:false},
- {key:"youtubeLink",label:"YouTube Video Link",type:"url",maxLength:300,visible:true,required:false}
+ {key:"jobName",label:"Job Name",type:"text",maxLength:120,visible:true,required:true,order:10},
+ {key:"jobId",label:"Job ID",type:"text",maxLength:20,visible:true,required:true,order:20},
+ {key:"answer",label:"Answer",type:"textarea",maxLength:2000,visible:true,required:true,order:30},
+ {key:"image",label:"Image Upload",type:"image",maxLength:250,visible:true,required:false,order:40},
+ {key:"youtubeLink",label:"YouTube Video Link",type:"url",maxLength:300,visible:true,required:false,order:50}
 ];
 let standardFields=STANDARD_FIELD_DEFAULTS.map(x=>({...x}));
 const PLATFORM_CATEGORY_DEFAULTS=[{key:"YouTube",name:"YouTube",required:false},{key:"Facebook",name:"Facebook",required:false},{key:"Telegram",name:"Telegram",required:false}];
@@ -2537,7 +2537,8 @@ function renderStandardFields(){
    <div class="form-grid-3">
     <div class="field"><label>FIELD NAME / LABEL</label><input data-standard-label="${i}" value="${esc(f.label)}" maxlength="80"></div>
     <div class="field"><label>FIELD TYPE</label><select data-standard-type="${i}">${renderTypeOptions(f.type||"text")}</select></div>
-    <div class="field"><label>MAX LENGTH (CHARS / DIGITS)</label><input type="number" min="1" max="5000" data-standard-maxlen="${i}" value="${esc(f.maxLength??120)}"></div>
+    <div class="field"><label>MAX LENGTH</label><input type="number" min="1" max="5000" data-standard-maxlen="${i}" value="${esc(f.maxLength??120)}"></div>
+    <div class="field"><label>DISPLAY ORDER</label><input type="number" min="1" max="999" data-standard-order="${i}" value="${esc(f.order??((i+1)*10))}"></div>
    </div>
    <div class="actions">
     <label class="small"><input type="checkbox" data-standard-required="${i}" ${f.required?"checked":""}> Mandatory (Required)</label>
@@ -2559,7 +2560,8 @@ function renderFields(){
    <div class="form-grid-3">
     <div class="field"><label>FIELD LABEL</label><input data-field-label="${i}" value="${esc(f.label||"")}" maxlength="80"></div>
     <div class="field"><label>FIELD TYPE</label><select data-field-type="${i}">${renderTypeOptions(f.type||"text")}</select></div>
-    <div class="field"><label>MAX LENGTH (CHARS / DIGITS)</label><input type="number" min="1" max="5000" data-field-maxlen="${i}" value="${esc(f.maxLength??(f.type==="number"?Number($("defaultNumberLength").value)||11:120))}"></div>
+    <div class="field"><label>MAX LENGTH</label><input type="number" min="1" max="5000" data-field-maxlen="${i}" value="${esc(f.maxLength??(f.type==="number"?Number($("defaultNumberLength").value)||11:120))}"></div>
+    <div class="field"><label>DISPLAY ORDER</label><input type="number" min="1" max="999" data-field-order="${i}" value="${esc(f.order??(80+i*10))}"></div>
    </div>
    <div class="actions">
     <label class="small"><input type="checkbox" data-field-required="${i}" ${f.required?"checked":""}> Mandatory (Required)</label>
@@ -2579,7 +2581,8 @@ async function loadFields(){
    type:String(f.type||"text"),
    maxLength:Number.isFinite(Number(f.maxLength))&&Number(f.maxLength)>0?Number(f.maxLength):120,
    required:Boolean(f.required),
-   visible:f.visible!==false
+   visible:f.visible!==false,
+   order:Number.isFinite(Number(f.order))?Number(f.order):80
   })):[];
   const saved=Array.isArray(d.standardFields)?d.standardFields:[];
   standardFields=STANDARD_FIELD_DEFAULTS.map(base=>{
@@ -2590,7 +2593,8 @@ async function loadFields(){
     type:String(x.type||base.type),
     maxLength:Number.isFinite(Number(x.maxLength))&&Number(x.maxLength)>0?Number(x.maxLength):base.maxLength,
     required:typeof x.required==="boolean"?x.required:base.required,
-    visible:x.visible!==false
+    visible:x.visible!==false,
+    order:Number.isFinite(Number(x.order))?Number(x.order):base.order
    };
   });
   const savedCategories=Array.isArray(d.platformCategories)?d.platformCategories:[];
@@ -2613,7 +2617,9 @@ function syncBuilderDomToState(){
   const ml=document.querySelector(`[data-field-maxlen="${i}"]`);
   const req=document.querySelector(`[data-field-required="${i}"]`);
   const vis=document.querySelector(`[data-field-visible="${i}"]`);
+  const ord=document.querySelector(`[data-field-order="${i}"]`);
   return {
+   order:ord?Math.max(1,Number(ord.value)||80+i*10):(f.order??80+i*10),
    label:lbl?lbl.value:f.label,
    type:tp?tp.value:f.type,
    maxLength:ml?Math.max(1,Number(ml.value)||120):(f.maxLength||120),
@@ -2627,8 +2633,10 @@ function syncBuilderDomToState(){
   const ml=document.querySelector(`[data-standard-maxlen="${i}"]`);
   const req=document.querySelector(`[data-standard-required="${i}"]`);
   const vis=document.querySelector(`[data-standard-visible="${i}"]`);
+  const ord=document.querySelector(`[data-standard-order="${i}"]`);
   return {
    ...f,
+   order:ord?Math.max(1,Number(ord.value)||((i+1)*10)):(f.order??((i+1)*10)),
    label:lbl?lbl.value:f.label,
    type:tp?tp.value:f.type,
    maxLength:ml?Math.max(1,Number(ml.value)||120):(f.maxLength||120),
@@ -2646,7 +2654,7 @@ function syncBuilderDomToState(){
 function addCustomFieldHandler(){
  syncBuilderDomToState();
  const numLen=Math.max(1,Number($("defaultNumberLength").value)||11);
- fields.push({label:"New Field",type:"text",maxLength:numLen,required:false,visible:true});
+ fields.push({label:"New Field",type:"text",maxLength:numLen,required:false,visible:true,order:80+fields.length*10});
  renderFields();
 }
 $("addFieldBtn").addEventListener("click",addCustomFieldHandler);
@@ -2679,7 +2687,8 @@ async function saveFormBuilderHandler(){
    type:String(f.type||"text"),
    maxLength:Math.max(1,Math.min(5000,Number(f.maxLength)||defNumLen)),
    required:Boolean(f.required),
-   visible:f.visible!==false
+   visible:f.visible!==false,
+   order:Math.max(1,Number(f.order)||80+idx*10)
   }));
   const cleanStandard=standardFields.map(f=>({
    key:f.key,
@@ -2687,9 +2696,10 @@ async function saveFormBuilderHandler(){
    type:String(f.type),
    maxLength:Math.max(1,Math.min(5000,Number(f.maxLength)||120)),
    required:Boolean(f.required),
-   visible:f.visible!==false
+   visible:f.visible!==false,
+   order:Math.max(1,Number(f.order)||((STANDARD_FIELD_DEFAULTS.findIndex(x=>x.key===f.key)+1)*10))
   }));
-  fields=cleanCustom;
+  fields=cleanStandard;
   standardFields=cleanStandard;
   const payload={
    fields:cleanCustom,

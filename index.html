@@ -4852,7 +4852,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         resolveInitialProfileSnapshot();
       };
       onSnapshot(doc(db, "users", currentUserDocId || user.uid), userSnap => {
+        // Firestore may emit an empty/stale local-cache snapshot before the
+        // authoritative server snapshot. Never replace the profile loaded at
+        // startup with that cache result or mark the app ready from it.
+        if (userSnap.metadata?.fromCache === true) return;
         if (!userSnap.exists()) {
+          console.error("Authenticated user's Firestore profile document is missing:", currentUserDocId || user.uid);
+          window.__answerProfileMissing = true;
           finishInitialProfileSnapshot();
           return;
         }
@@ -4898,6 +4904,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       renderUserWallets();
       updateAdminHeaderButtonVisibility();
       await initialProfileSnapshotReady;
+      if (window.__answerProfileMissing) {
+        document.body.style.visibility = "visible";
+        hideSmoothReloadSpinner();
+        signalNativePageReady();
+        await window.uiAlert("Your account profile could not be found in the database. Please contact support.", "Profile Not Found");
+        return;
+      }
       // Do not release the app shell until the initial Home data is also ready.
       // loadAllJobs handles its own read errors and always settles.
       await loadAllJobs();

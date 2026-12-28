@@ -869,10 +869,7 @@ const successRateOf=u=>{
 };
 const calcBalanceOf=(u)=>{
  const saved=Number(u?.balance);
- if(u?.balance!==undefined && u?.balance!==null && u?.balance!=="" && Number.isFinite(saved))return Math.max(0,saved);
- const override=Number(u?.balanceOverride);
- if(u?.balanceOverride!==undefined && u?.balanceOverride!==null && u?.balanceOverride!=="" && Number.isFinite(override))return Math.max(0,override);
- return 0;
+ return u?.balance!==undefined && u?.balance!==null && u?.balance!=="" && Number.isFinite(saved) ? Math.max(0,saved) : 0;
 };
 
 const DEFAULT_NOTIFICATION_TEMPLATES = {"answer_dislike":{"title":"Answer Dislike","message":"Your answer for Job ID {jobId} received dislike #{dislikeCount}. Dislikers: {dislikerIds}"},"dislike_submitted":{"title":"Dislike submitted","message":"Your dislike submitted successfully. ({jobId})."},"auto_deposit_renew_approved":{"title":"Account Renewed","message":"Your account renewal of {amount} BDT from Deposit Balance has been automatically approved! Your account is now valid until {validUntil}."},"deposit_approved":{"title":"Deposit Request Approved","message":"Your deposit request of {amount} BDT ({method}) has been approved by Admin. Trx ID: {trxId}"},"deposit_rejected":{"title":"Deposit Request Rejected","message":"Your deposit request of {amount} BDT ({method}) has been rejected by Admin. Trx ID: {trxId}"},"withdraw_approved":{"title":"Withdraw Request Approved","message":"Your withdraw request of {amount} BDT ({method}) has been approved by Admin. Trx ID: {trxId}"},"withdraw_rejected":{"title":"Withdraw Request Rejected","message":"Your withdraw request of {amount} BDT ({method}) has been rejected by Admin. Trx ID: {trxId}"},"renew_approved":{"title":"Renew Account Request Approved","message":"Your account renewal request ({amount}) has been approved! Your account is now valid until {validUntil}."},"renew_rejected":{"title":"Renew Account Request Rejected","message":"Your account renewal request ({amount}) has been rejected by Admin. Please contact support or try again."},"ticket_reply":{"title":"Support Ticket Reply: {subject}","message":"{reply}"}};
@@ -1367,7 +1364,6 @@ async function setUsersBalanceZero(targetUsers,actionLabel){
   for(let i=0;i<unique.length;i+=400){
    const batch=writeBatch(db);
    unique.slice(i,i+400).forEach(u=>{
-    batch.update(doc(db,"users",u.id),{balance:0,balanceOverride:0,balanceResetAt:new Date().toISOString(),balanceResetBy:ADMIN_UID,updatedAt:new Date().toISOString()});
     batch.set(doc(db,"publicTopUsers",u.id),{
      uid:String(u.uid||u.id),loginId:String(loginOf(u)||u.id),name:String(u.name||""),
      submittedCount:Math.max(0,Number(u.submittedCount??u.submittedJobs??0)||0),
@@ -1512,7 +1508,6 @@ $("saveProfileBtn").addEventListener("click",async()=>{
    validUntil,
    depositBalance:Number(depositVal.toFixed(2)),
    balance:syncedBal,
-   balanceOverride:null,
    submittedCount:submitted,
    deletedCount:deleted,
    successfulAnswers:success,
@@ -1806,19 +1801,12 @@ $("dwBody").addEventListener("click",async e=>{
     const curDep=Number(uData.depositBalance||0);
     tx.update(userRef,{depositBalance:Number((curDep+amt).toFixed(2)),updatedAt:now});
    }else if(rType==="withdraw" && nextStatus==="rejected"){
-    const curBal=Number(uData.balanceOverride ?? uData.balance ?? calcBalanceOf(uData));
+    const curBal=calcBalanceOf(uData);
     const refundedBal=Number((curBal+amt).toFixed(2));
-    const refundedData={
-     ...uData,
-     balance:refundedBal,
-     balanceOverride:refundedBal,
-     withdrawnTotal:Math.max(0,Number((Number(uData.withdrawnTotal||0)-amt).toFixed(2))),
-     updatedAt:now
-    };
+    const refundedTotal=Math.max(0,Number((Number(uData.withdrawnTotal||0)-amt).toFixed(2)));
     tx.update(userRef,{
      balance:refundedBal,
-     balanceOverride:refundedBal,
-     withdrawnTotal:refundedData.withdrawnTotal,
+     withdrawnTotal:refundedTotal,
      updatedAt:now
     });
     tx.set(doc(db,"publicTopUsers",String(reqItem.uid)),{

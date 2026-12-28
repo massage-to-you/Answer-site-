@@ -85,7 +85,7 @@ beforeEach(async () => {
 
 describe("Answer Site atomic job submission rules", () => {
   it("allows the production-shaped atomic job create and user statistics update", async () => {
-    const db = testEnv.authenticatedContext(uid).firestore();
+    const db = testEnv.authenticatedContext(uid, { firebase: { sign_in_provider: "password" } }).firestore();
     const jobRef = doc(db, "jobs", jobId);
     const userRef = doc(db, "users", uid);
 
@@ -120,7 +120,7 @@ describe("Answer Site atomic job submission rules", () => {
   });
 
   it("rejects a job without the authenticated author's UID", async () => {
-    const db = testEnv.authenticatedContext(uid).firestore();
+    const db = testEnv.authenticatedContext(uid, { firebase: { sign_in_provider: "password" } }).firestore();
     const jobRef = doc(db, "jobs", jobId);
 
     await assertFails(

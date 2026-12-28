@@ -875,7 +875,10 @@ match /users/{userId} {
       allow create, update: if isAdmin() || (
         isRegularUser() &&
         exists(userPath(userDocId)) &&
-        get(userPath(userDocId)).data.get("uid", userDocId) == request.auth.uid &&
+        // The document path is the authenticated UID. Some legacy profiles
+        // store the login ID (for example "user021") in their uid field,
+        // so do not reject an owner based on that legacy field value.
+        userDocId == request.auth.uid &&
         request.resource.data.keys().hasOnly([
           "uid", "loginId", "name", "balance", "submittedCount", "successfulJobs", "unsuccessfulAnswers"
         ]) &&

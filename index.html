@@ -2116,6 +2116,19 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     .answer-delete-backdrop { z-index: 2147483501 !important; }
     .deposit-status-backdrop { z-index: 2147483502 !important; }
 
+    /* Premium wallet summary cards in My Profile */
+    .profile-wallet-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0 20px}
+    .profile-wallet-card{position:relative;overflow:hidden;min-width:0;padding:16px 13px 14px;border:1px solid rgba(92,145,205,.27);border-radius:18px;background:linear-gradient(145deg,rgba(17,35,64,.98),rgba(7,15,31,.98));box-shadow:inset 0 1px 0 rgba(255,255,255,.055),0 12px 26px rgba(0,0,0,.24);transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease}
+    .profile-wallet-card:before{content:"";position:absolute;top:-38px;right:-34px;width:100px;height:100px;border-radius:50%;background:var(--wallet-glow);filter:blur(3px);pointer-events:none}
+    .profile-wallet-card:after{content:"";position:absolute;left:13px;right:13px;bottom:0;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--wallet-accent),transparent);opacity:.8}
+    .payment-received-card{--wallet-accent:#34d399;--wallet-glow:rgba(16,185,129,.17)}
+    .total-deposit-card{--wallet-accent:#38bdf8;--wallet-glow:rgba(14,165,233,.18)}
+    .profile-wallet-card-top{position:relative;z-index:1;display:flex;align-items:center;gap:9px;margin-bottom:15px}
+    .profile-wallet-icon{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border-radius:11px;color:var(--wallet-accent);background:color-mix(in srgb,var(--wallet-accent) 13%,transparent);border:1px solid color-mix(in srgb,var(--wallet-accent) 28%,transparent);font-size:14px}
+    .profile-wallet-label{color:#b9c8dc;font-size:clamp(11px,3.1vw,13px);font-weight:700;line-height:1.25}
+    .profile-wallet-amount{position:relative;z-index:1;display:block;color:var(--wallet-accent);font-size:clamp(17px,4.8vw,22px);font-weight:800;letter-spacing:-.45px;line-height:1.25;white-space:nowrap;font-variant-numeric:tabular-nums;text-shadow:0 0 18px color-mix(in srgb,var(--wallet-accent) 22%,transparent)}
+    .profile-wallet-caption{position:relative;z-index:1;display:block;margin-top:7px;color:#8192aa;font-size:10px;line-height:1.35}
+    @media(max-width:360px){.profile-wallet-cards{gap:8px}.profile-wallet-card{padding:13px 9px}.profile-wallet-card-top{gap:6px}.profile-wallet-icon{width:29px;height:29px;flex-basis:29px}.profile-wallet-caption{font-size:9px}}
     /* Premium native-app visual polish: richer depth, contrast and tactile controls. */
     :root{--bg-dark:#030712;--bg-card:#0b1426;--bg-card-hover:#111f38;--primary-blue:#2563eb;--neon-blue:#38bdf8;--blue-glow:rgba(37,99,235,.42);--border-color:rgba(71,145,201,.22);--text-main:#f4f8ff;--text-muted:#a5b4c8}
     body{background-color:#030712;background-image:radial-gradient(ellipse at 50% -12%,rgba(30,91,173,.23),transparent 48%),radial-gradient(ellipse at -12% 48%,rgba(8,145,178,.10),transparent 38%),radial-gradient(ellipse at 112% 82%,rgba(37,99,235,.13),transparent 42%),linear-gradient(180deg,#050b19 0%,#030712 55%,#050b17 100%);background-attachment:fixed}
@@ -2381,9 +2394,17 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         <h4 style="color:var(--neon-blue); margin-bottom:14px;">Your Account Details</h4>
         <div class="form-group"><label>Your Login ID</label><input type="text" class="form-control" id="prof-uid-pass" value="Login ID: Loading..." readonly></div>
         <div class="form-group" id="profileValiditySection"><label>Validity Date</label><input type="text" class="form-control" id="prof-validity" value="Not set" readonly style="color: var(--success); font-weight:600;"></div>
-        <div class="profile-stats-row" id="profileWalletStatsSection" style="margin:14px 0;">
-          <div class="success-meta"><strong>Payment Received</strong><br><span id="profile-payment-received">0.00 BDT</span></div>
-          <div class="success-meta"><strong>Total Deposit</strong><br><span id="profile-total-deposit">0.00 BDT</span></div>
+        <div class="profile-wallet-cards" id="profileWalletStatsSection">
+          <div class="profile-wallet-card payment-received-card">
+            <div class="profile-wallet-card-top"><span class="profile-wallet-icon"><i class="fa-solid fa-arrow-down-left"></i></span><span class="profile-wallet-label">Payment Received</span></div>
+            <strong class="profile-wallet-amount" id="profile-payment-received">0.00 BDT</strong>
+            <span class="profile-wallet-caption">Total successful withdrawals</span>
+          </div>
+          <div class="profile-wallet-card total-deposit-card">
+            <div class="profile-wallet-card-top"><span class="profile-wallet-icon"><i class="fa-solid fa-wallet"></i></span><span class="profile-wallet-label">Total Deposit</span></div>
+            <strong class="profile-wallet-amount" id="profile-total-deposit">0.00 BDT</strong>
+            <span class="profile-wallet-caption">Total successful deposits</span>
+          </div>
         </div>
         <div class="profile-stats">
           <h4 style="color:var(--neon-blue);margin-bottom:12px;">Your Job Success Rate</h4>

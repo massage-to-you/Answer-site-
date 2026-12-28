@@ -4887,9 +4887,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           finishInitialProfileSnapshot();
         }
       }, err => {
-        console.warn("User visibility settings listener failed:", err);
-        clearTimeout(profileSnapshotFallback);
-        finishInitialProfileSnapshot();
+        // A failed server profile read is NOT a ready state. Keep both the
+        // website loading overlay and native splash visible; never expose
+        // placeholder wallet values as if the Home page had loaded.
+        console.error("Initial user profile could not be loaded from Firestore:", err);
       });
       const loginIdDisplay = userData?.loginId || user.email?.split("@")[0] || user.uid;
       document.getElementById("ui-user-uid").textContent = "ID: " + loginIdDisplay;
@@ -4911,9 +4912,14 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         await window.uiAlert("Your account profile could not be found in the database. Please contact support.", "Profile Not Found");
         return;
       }
-      // Do not release the app shell until the initial Home data is also ready.
-      // loadAllJobs handles its own read errors and always settles.
-      await loadAllJobs();
+      // Do not release the app shell until the initial Home jobs query succeeds.
+      // On a Firestore read error, keep the loading interface visible instead of
+      // showing an incomplete Home page with empty data.
+      const initialHomeJobsLoaded = await loadAllJobs();
+      if (!initialHomeJobsLoaded) {
+        await window.uiAlert("Home data could not be loaded. Please check your connection and reload the app.", "Loading Failed");
+        return;
+      }
       // Re-render from the latest server profile immediately before showing the page.
       renderUserWallets();
       updateAdminHeaderButtonVisibility();
@@ -5198,7 +5204,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           .map(d => ({ ...d.data(), id: d.id, docId: d.id }))
           .filter(j => j.visible !== false && !j.archived);
       } catch (err) {
-        console.warn("Could not load jobs:", err);
+        console.error("Could not load Home jobs from Firestore:", err);
+        return false;
       }
 
       // A saved My Answer view may render before this async query completes
@@ -5207,6 +5214,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (myAnswerView?.classList.contains("active")) {
         renderMyAnswers();
       }
+      return true;
     }
 
     function normalizeJobId(val) {

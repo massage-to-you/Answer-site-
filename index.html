@@ -1028,9 +1028,11 @@
     .pay-pill[data-wallet-method="bKash"], .pay-pill[data-renew-method="bkash"] { --wallet-color:#e2136e; }
     .pay-pill[data-wallet-method="NAGAD"], .pay-pill[data-renew-method="nagad"] { --wallet-color:#f6921e; }
     .pay-pill[data-wallet-method="Rocket"], .pay-pill[data-renew-method="rocket"] { --wallet-color:#8c3494; }
-    .pay-pill[data-wallet-method="Upay"], .pay-pill[data-renew-method="upay"] { --wallet-color:#00a859; }
-    .pay-pill.active { border:2px solid var(--wallet-color); background:color-mix(in srgb,var(--wallet-color) 12%,#0d1324); color:#fff; box-shadow:0 0 0 1px color-mix(in srgb,var(--wallet-color) 18%,transparent),0 5px 18px color-mix(in srgb,var(--wallet-color) 16%,transparent); }
-    .pay-pill:active { transform:scale(.97); }
+    .pay-pill[data-wallet-method="Upay"], .pay-pill[data-renew-method="upay"] { --wallet-color:#f5c400; }
+    .pay-pill.active { border:2px solid var(--wallet-color); background:color-mix(in srgb,var(--wallet-color) 12%,#0d1324); color:#fff; box-shadow:0 0 0 1px color-mix(in srgb,var(--wallet-color) 18%,transparent),0 5px 18px color-mix(in srgb,var(--wallet-color) 16%,transparent); animation:walletSelectZoom .34s cubic-bezier(.2,.8,.25,1); }
+    @keyframes walletSelectZoom { 0%{transform:scale(.88)} 58%{transform:scale(1.08)} 100%{transform:scale(1)} }
+    .pay-pill:active { transform:scale(.94); }
+    .pay-pill span { display:none; }
     @media(max-width:380px) { .payment-methods { gap:7px; } .pay-pill { min-height:92px; padding:9px 3px; gap:7px; font-size:11px; } .pay-pill img { width:46px; height:46px; min-width:46px; } }
 
     .my-ans-item {

@@ -3884,8 +3884,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (profileWalletTotalsUnsubscribe) profileWalletTotalsUnsubscribe();
       const receivedEl = document.getElementById("profile-payment-received");
       const depositEl = document.getElementById("profile-total-deposit");
-      if (depositEl) depositEl.textContent = "Loading...";
-      if (receivedEl) receivedEl.textContent = "Loading...";
+      if (depositEl) depositEl.textContent = "0.00 BDT";
+      if (receivedEl) receivedEl.textContent = "0.00 BDT";
       profileWalletTotalsUnsubscribe = onSnapshot(
         query(collection(db, "depositWithdrawRequests"), where("uid", "==", currentUser.uid)),
         snap => {
@@ -4732,14 +4732,45 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       userSessionStartIso = authSignInTime && !Number.isNaN(Date.parse(authSignInTime))
         ? new Date(authSignInTime).toISOString()
         : new Date().toISOString();
-      // Load independent startup settings together to avoid serial Firestore waits.
-      const [, , renewSnap] = await Promise.all([
+      // Fetch the account profile at the same time as startup settings.
+      // The previous sequence waited for settings before even starting the profile read.
+      const profilePromise = (async () => {
+        try {
+          const directSnap = await getDoc(doc(db, "users", user.uid));
+          if (directSnap.exists()) {
+            currentUserDocId = directSnap.id;
+            return directSnap.data() || {};
+          }
+          const qSnap = await getDocs(query(collection(db, "users"), where("uid", "==", user.uid), limit(1)));
+          if (!qSnap.empty) {
+            currentUserDocId = qSnap.docs[0].id;
+            return qSnap.docs[0].data() || {};
+          }
+          currentUserDocId = user.uid;
+        } catch (e) {
+          currentUserDocId = user.uid;
+          console.warn("Could not fetch user doc:", e);
+        }
+        return {};
+      })();
+
+      const startupResults = await Promise.allSettled([
         loadFormBuilderConfig(),
         applySiteSettings(),
-        getDoc(doc(db,"siteSettings","renewAccount"))
+        getDoc(doc(db,"siteSettings","renewAccount")),
+        profilePromise
       ]);
-      if(renewSnap.exists()) renewAccountSettingsCache={...renewAccountSettingsCache,...renewSnap.data(),methods:renewSnap.data().methods||{}};
+      const renewResult = startupResults[2];
+      if (renewResult.status === "fulfilled" && renewResult.value.exists()) {
+        const renewData = renewResult.value.data() || {};
+        renewAccountSettingsCache = {...renewAccountSettingsCache,...renewData,methods:renewData.methods||{}};
+      } else if (renewResult.status === "rejected") {
+        console.warn("Could not load renewal settings:", renewResult.reason);
+      }
       applyRenewAccountSettings();
+      const profileResult = startupResults[3];
+      const userData = profileResult.status === "fulfilled" ? (profileResult.value || {}) : {};
+      if (profileResult.status === "rejected") console.warn("Account profile startup failed:", profileResult.reason);
 
       if (isDemoMode) {
         currentUserDocId = null;
@@ -4794,26 +4825,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (!isDemoMode) {
         startNotificationsListener();
         startSessionControlListener();
-      }
-
-      let userData = {};
-      try {
-        const directSnap = await getDoc(doc(db, "users", user.uid));
-        if (directSnap.exists()) {
-          currentUserDocId = directSnap.id;
-          userData = directSnap.data();
-        } else {
-          const qSnap = await getDocs(query(collection(db, "users"), where("uid", "==", user.uid), limit(1)));
-          if (!qSnap.empty) {
-            currentUserDocId = qSnap.docs[0].id;
-            userData = qSnap.docs[0].data();
-          } else {
-            currentUserDocId = user.uid;
-          }
-        }
-      } catch (e) {
-        currentUserDocId = user.uid;
-        console.warn("Could not fetch user doc:", e);
       }
 
       if (userData && String(userData.status || "").toLowerCase() === "blocked") {

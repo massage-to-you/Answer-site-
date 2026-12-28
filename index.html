@@ -1071,16 +1071,29 @@
     .pay-pill span { display:none; }
     @media(max-width:380px) { .payment-methods { gap:7px; } .pay-pill { min-height:70px; padding:10px 5px; font-size:11px; } .pay-pill img { width:46px; height:46px; min-width:46px; } }
 
-    .my-ans-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      background: var(--bg-dark);
-      border: 1px solid var(--border-color);
-      padding: 12px 16px;
-      border-radius: 10px;
-      margin-bottom: 10px;
-    }
+    .my-ans-item { display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--bg-dark);border:1px solid var(--border-color);padding:13px 14px;border-radius:12px;margin-bottom:10px; }
+    .my-ans-info{min-width:0;flex:1 1 180px}
+    .my-ans-job-name{display:block;color:#fff;font-size:14px;overflow-wrap:anywhere}
+    .my-ans-job-id{font-size:12px;color:var(--neon-blue);margin-top:5px}
+    .my-ans-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+    .my-ans-details-btn,.my-ans-delete-btn{border:1px solid transparent;border-radius:8px;padding:8px 13px;font-size:12px;font-weight:700;cursor:pointer}
+    .my-ans-details-btn{background:rgba(56,189,248,.13);border-color:rgba(56,189,248,.55);color:#7dd3fc}
+    .my-ans-delete-btn{background:#dc2626;border-color:#ef4444;color:#fff}
+    .my-ans-delete-btn:hover{background:#b91c1c}
+    .my-answer-details-backdrop{position:fixed;inset:0;z-index:10040;background:rgba(2,6,23,.82);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px}
+    .my-answer-details-dialog{width:min(100%,520px);max-height:88vh;overflow:auto;background:#0d172b;color:#e5eefb;border:1px solid rgba(56,189,248,.3);border-radius:18px;box-shadow:0 24px 70px #0009}
+    .my-answer-details-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:16px 18px;background:#0d172b;border-bottom:1px solid rgba(148,163,184,.15)}
+    .my-answer-details-head h3{margin:0;font-size:17px;color:#fff}
+    .my-answer-details-close{border:0;background:transparent;color:#cbd5e1;font-size:28px;line-height:1;cursor:pointer}
+    .my-answer-details-body{padding:16px 18px 20px}
+    .my-answer-details-image{display:block;width:100%;max-height:260px;object-fit:contain;background:#060913;border-radius:10px;margin:0 0 14px}
+    .my-answer-detail-row{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:10px 0;border-bottom:1px solid rgba(148,163,184,.12);font-size:13px}
+    .my-answer-detail-row span,.my-answer-detail-block>span{color:#94a3b8;flex:0 0 90px}
+    .my-answer-detail-row strong{text-align:right;overflow-wrap:anywhere;color:#f8fafc}
+    .my-answer-detail-row a{color:#38bdf8}
+    .my-answer-detail-block{padding-top:13px;font-size:13px}
+    .my-answer-detail-block p{white-space:pre-wrap;overflow-wrap:anywhere;color:#bbf7d0;line-height:1.55;margin:8px 0 0}
+    @media(max-width:420px){.my-ans-actions{width:100%}.my-ans-actions button{flex:1}.my-answer-details-body{padding:13px}.my-answer-detail-row span,.my-answer-detail-block>span{flex-basis:76px}}
 
     .update-btn {
       background: rgba(56, 189, 248, 0.15);
@@ -5880,21 +5893,58 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
                (currentUserId && (author === currentUserId || loginAuthor === currentUserId));
       });
       if (!mine.length) {
-        list.innerHTML = `<p style="color:var(--text-muted); font-size:14px;">You have not posted any answers yet.</p>`;
+        list.innerHTML = `<p style="color:var(--text-muted);font-size:14px;">You have not posted any answers yet.</p>`;
         return;
       }
-      list.innerHTML = mine.map(item => `
-        <div class="my-ans-item">
-          <div class="my-ans-info">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:nowrap;">
-              <strong style="color:#fff;min-width:0;overflow-wrap:anywhere;">${escapeHtml(item.jobName)}</strong>
-              <button type="button" class="update-btn" data-delete-answer="${escapeHtml(item.docId || item.id)}" style="flex:0 0 auto;">Delete</button>
+      list.innerHTML = mine.map(item => {
+        const key = String(item.docId || item.id || "");
+        return `
+          <article class="my-ans-item">
+            <div class="my-ans-info">
+              <strong class="my-ans-job-name">${escapeHtml(item.jobName || "Untitled Job")}</strong>
+              <div class="my-ans-job-id">Job ID: ${escapeHtml(item.jobId || item.id || "—")}</div>
             </div>
-            <div style="font-size:12px; color:var(--neon-blue);">Job ID: ${escapeHtml(item.jobId || item.id)}</div>
-            <div style="font-size:12px; color:var(--success); font-weight:700; margin-top:4px; white-space:pre-wrap;">${escapeHtml(item.answer)}</div>
+            <div class="my-ans-actions">
+              <button type="button" class="my-ans-details-btn" data-answer-details="${escapeHtml(key)}">Details</button>
+              <button type="button" class="my-ans-delete-btn" data-delete-answer="${escapeHtml(key)}">Delete</button>
+            </div>
+          </article>`;
+      }).join("");
+    }
+
+    function showMyAnswerDetails(item) {
+      const overlay = document.createElement("div");
+      overlay.className = "my-answer-details-backdrop";
+      const imageUrl = String(item.imageUrl || item.imageURL || item.picture || item.photoUrl || "").trim();
+      const jobLink = String(item.jobLink || item.link || item.url || "").trim();
+      const submitted = item.submittedAt || item.submitTime || item.createdAt || item.timestamp || item.date || "";
+      let submittedText = "Not available";
+      try {
+        const date = submitted?.toDate ? submitted.toDate() : (submitted instanceof Date ? submitted : (typeof submitted === "number" ? new Date(submitted) : new Date(submitted)));
+        if (submitted && !Number.isNaN(date.getTime())) submittedText = date.toLocaleString();
+        else if (submitted) submittedText = String(submitted);
+      } catch (_) { submittedText = String(submitted || "Not available"); }
+      const safeImage = /^https?:\\/\\//i.test(imageUrl) ? imageUrl : "";
+      const safeLink = /^https?:\\/\\//i.test(jobLink) ? jobLink : "";
+      overlay.innerHTML = `
+        <section class="my-answer-details-dialog" role="dialog" aria-modal="true" aria-labelledby="myAnswerDetailsTitle">
+          <div class="my-answer-details-head"><h3 id="myAnswerDetailsTitle">Answer Details</h3><button type="button" class="my-answer-details-close" aria-label="Close">×</button></div>
+          <div class="my-answer-details-body">
+            ${safeImage ? `<img class="my-answer-details-image" src="${escapeHtml(safeImage)}" alt="Submitted picture" loading="lazy">` : ""}
+            <div class="my-answer-detail-row"><span>Job ID</span><strong>${escapeHtml(item.jobId || item.id || "—")}</strong></div>
+            <div class="my-answer-detail-row"><span>Job Name</span><strong>${escapeHtml(item.jobName || "—")}</strong></div>
+            <div class="my-answer-detail-row"><span>Category</span><strong>${escapeHtml(item.category || item.jobCategory || item.catagory || "—")}</strong></div>
+            <div class="my-answer-detail-row"><span>Link</span><strong>${safeLink ? `<a href="${escapeHtml(safeLink)}" target="_blank" rel="noopener noreferrer">Open link</a>` : "Not available"}</strong></div>
+            <div class="my-answer-detail-block"><span>Answer</span><p>${escapeHtml(item.answer || "—")}</p></div>
+            <div class="my-answer-detail-row"><span>Submitted</span><strong>${escapeHtml(submittedText)}</strong></div>
           </div>
-        </div>
-      `).join("");
+        </section>`;
+      const close = () => { document.removeEventListener("keydown", onKey); overlay.remove(); };
+      const onKey = event => { if (event.key === "Escape") close(); };
+      overlay.addEventListener("click", event => { if (event.target === overlay) close(); });
+      overlay.querySelector(".my-answer-details-close")?.addEventListener("click", close);
+      document.addEventListener("keydown", onKey);
+      document.body.appendChild(overlay);
     }
     async function loadMyAnswers() {
       const list = document.getElementById("myAnswerList");
@@ -6055,6 +6105,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     }
 
     document.getElementById("myAnswerList")?.addEventListener("click", async e => {
+      const detailsBtn = e.target.closest("[data-answer-details]");
+      if (detailsBtn) {
+        const detailItem = allJobsCache.find(a => String(a.docId || a.id) === String(detailsBtn.dataset.answerDetails));
+        if (detailItem) showMyAnswerDetails(detailItem);
+        return;
+      }
       const deleteBtn = e.target.closest("[data-delete-answer]");
       if (!deleteBtn) return;
       const jobId = deleteBtn.dataset.deleteAnswer;

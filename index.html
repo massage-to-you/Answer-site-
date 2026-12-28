@@ -3333,16 +3333,25 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           withdrawnTotal,
           updatedAt: now
         });
-        batch.set(publicRef, {
-          uid: currentUser.uid,
-          loginId: String(currentUserData.loginId || currentUser.uid),
-          name: String(currentUserData.name || ""),
-          balance: nextBal,
-          submittedCount: Math.max(0, Number(currentUserData.submittedCount || 0)),
-          successfulJobs: Math.max(0, Number(currentUserData.successfulAnswers || 0)),
-          unsuccessfulAnswers: Math.max(0, Number(currentUserData.unsuccessfulAnswers || 0))
-        });
         await batch.commit();
+
+        // Leaderboard sync is secondary: it must never block a valid withdrawal.
+        try {
+          const publicBatch = writeBatch(db);
+          publicBatch.set(publicRef, {
+            uid: currentUser.uid,
+            loginId: String(currentUserData.loginId || currentUser.uid),
+            name: String(currentUserData.name || ""),
+            balance: nextBal,
+            submittedCount: Math.max(0, Number(currentUserData.submittedCount || 0)),
+            successfulJobs: Math.max(0, Number(currentUserData.successfulAnswers || 0)),
+            unsuccessfulAnswers: Math.max(0, Number(currentUserData.unsuccessfulAnswers || 0))
+          });
+          await publicBatch.commit();
+        } catch (syncErr) {
+          console.warn("Withdrawal succeeded; public leaderboard sync will need retry:", syncErr);
+        }
+
         currentUserData.balance = nextBal;
         currentUserData.withdrawnTotal = Number((Number(currentUserData.withdrawnTotal || 0) + amount).toFixed(2));
         renderUserWallets();

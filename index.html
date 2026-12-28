@@ -4023,7 +4023,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           label: found?.label || fallbackLabel,
           required: typeof found?.required === "boolean" ? found.required : fallbackReq,
           visible: found ? found.visible !== false : fallbackVis,
-          maxLength: found?.maxLength || null
+          maxLength: found?.maxLength || null,
+          order: Number.isFinite(Number(found?.order)) ? Number(found.order) : ({jobName:10,jobId:20,answer:30,image:40,youtubeLink:50}[key] || 50)
         };
       };
 
@@ -4048,6 +4049,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (jobNameEl) {
         const grp = jobNameEl.closest(".form-group");
         if (grp) {
+          grp.dataset.formOrderKey="jobName";
+          grp.dataset.formOrder=String(jobNameCfg.order);
           const lbl = grp.querySelector("label");
           if (lbl) lbl.textContent = jobNameCfg.label;
           grp.style.display = jobNameCfg.visible ? "" : "none";
@@ -4059,6 +4062,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (jobIdInput) {
         const grp = jobIdInput.closest(".form-group");
         if (grp) {
+          grp.dataset.formOrderKey="jobId";
+          grp.dataset.formOrder=String(jobIdCfg.order);
           const lbl = grp.querySelector("label");
           if (lbl) lbl.textContent = jobIdCfg.label;
           grp.style.display = jobIdCfg.visible ? "" : "none";
@@ -4070,6 +4075,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (ansEl) {
         const grp = ansEl.closest(".form-group");
         if (grp) {
+          grp.dataset.formOrderKey="answer";
+          grp.dataset.formOrder=String(answerCfg.order);
           const lbl = grp.querySelector("label");
           if (lbl) lbl.textContent = answerCfg.label;
           grp.style.display = answerCfg.visible ? "" : "none";
@@ -4081,6 +4088,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const imgGrp = document.querySelector('[data-post-field="image"]');
       const imgFileInput = document.getElementById("post-img-file");
       if (imgGrp) {
+        imgGrp.dataset.formOrderKey="image";
+        imgGrp.dataset.formOrder=String(imageCfg.order);
         const lbl = imgGrp.querySelector("label");
         if (lbl) lbl.textContent = imageCfg.label + (imageCfg.visible && imageCfg.required ? " *" : "");
         imgGrp.style.display = imageCfg.visible ? "" : "none";
@@ -4091,12 +4100,19 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (ytEl) {
         const grp = ytEl.closest(".form-group");
         if (grp) {
+          grp.dataset.formOrderKey="youtubeLink";
+          grp.dataset.formOrder=String(ytCfg.order);
           const lbl = grp.querySelector("label");
           if (lbl) lbl.textContent = ytCfg.label;
           grp.style.display = ytCfg.visible ? "" : "none";
         }
         ytEl.required = Boolean(ytCfg.visible && ytCfg.required);
       }
+      const categoryGroup = categorySelect?.closest(".form-group");
+      const platformLink = document.getElementById("post-platform-link");
+      const platformLinkGroup = platformLink?.closest(".form-group");
+      if (categoryGroup) { categoryGroup.dataset.formOrderKey="platformCategory"; categoryGroup.dataset.formOrder="60"; }
+      if (platformLinkGroup) { platformLinkGroup.dataset.formOrderKey="platformLink"; platformLinkGroup.dataset.formOrder="70"; }
       window.updatePostLinkLabel();
 
       const container = document.getElementById("admin-custom-post-fields");
@@ -4122,6 +4138,20 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         }
         return `<div class="form-group"><label>${lblText}</label><input type="text" class="form-control admin-custom-field-input" data-field-label="${escapeHtml(f.label || `Field ${idx + 1}`)}" data-field-type="text" maxlength="${maxLen}" ${reqAttr}></div>`;
       }).join("");
+      Array.from(container.querySelectorAll(".form-group")).forEach((group, idx) => {
+        const cfg = customFields[idx] || {};
+        group.dataset.formOrderKey = "custom:" + idx;
+        group.dataset.formOrder = String(Number.isFinite(Number(cfg.order)) ? Number(cfg.order) : 80 + idx * 10);
+      });
+      const form = container.closest("form");
+      if (form) {
+        const groups = Array.from(form.querySelectorAll(":scope > .form-group"))
+          .filter(group => group.dataset.formOrderKey);
+        groups.sort((x,y) => Number(x.dataset.formOrder)-Number(y.dataset.formOrder) || x.dataset.formOrderKey.localeCompare(y.dataset.formOrderKey));
+        const submit = form.querySelector("#postAnswerSubmitBtn");
+        groups.forEach(group => form.insertBefore(group, submit));
+        container.remove();
+      }
     }
 
     async function loadFormBuilderConfig() {

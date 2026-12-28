@@ -958,6 +958,18 @@
       margin: 0 auto;
     }
 
+    /* Keep one consistent outer app frame: remove decorative borders from
+       inner section containers and their section-heading separators. */
+    .panel-card,
+    .result-box,
+    .info-accordion {
+      border: 0 !important;
+      box-shadow: none !important;
+    }
+    .panel-header {
+      border-bottom: 0 !important;
+    }
+
     /* My Answers uses the page's outer frame; remove its extra inner panel boundary. */
     .my-answer-panel {
       background: transparent;

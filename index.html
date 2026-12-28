@@ -1161,10 +1161,14 @@
       margin-bottom: 10px;
     }
 
-    .top-users-group{background:linear-gradient(145deg,rgba(15,31,56,.92),rgba(10,19,36,.96));border:1px solid var(--border-color);border-radius:15px;padding:13px;margin:12px 0;box-shadow:0 8px 24px rgba(0,0,0,.12)}
-    .top-users-group-title{display:flex;align-items:center;gap:8px;color:var(--neon-blue);font-size:13px;font-weight:800;margin:2px 2px 10px}
+    /* Top Users follows the app's main content boundary; no nested section/card boxes. */
+    #view-top-users>.top-users-content{width:100%;max-width:none;margin:0;padding:0;background:transparent;border:0;box-shadow:none;border-radius:0}
+    #view-top-users .top-users-group{background:transparent;border:0;border-radius:0;padding:0;margin:12px 0;box-shadow:none}
+    #view-top-users .top-users-group-title{display:flex;align-items:center;gap:8px;color:var(--neon-blue);font-size:13px;font-weight:800;margin:2px 0 10px}
     .top-users-group-title i{font-size:14px}
-    .top-user-row{display:flex;align-items:center;gap:11px;padding:12px 10px;margin-top:7px;border:1px solid rgba(148,163,184,.14);border-radius:11px;background:rgba(255,255,255,.025);min-width:0}
+    #view-top-users .top-user-row{display:flex;align-items:center;gap:11px;padding:12px 0;margin-top:7px;border:0;border-bottom:1px solid rgba(148,163,184,.12);border-radius:0;background:transparent;min-width:0}
+    #view-top-users .top-user-row:last-child{border-bottom:0}
+    #view-top-users .top-users-empty{padding:16px 0;text-align:center;color:var(--text-muted);background:transparent;border:0;border-radius:0}
     .top-user-number{width:31px;height:31px;flex:0 0 31px;display:grid;place-items:center;border-radius:9px;background:rgba(56,189,248,.12);color:var(--neon-blue);font-weight:900;font-size:13px}
     .top-user-identity{display:flex;flex:1 1 auto;min-width:0;align-items:center}.top-user-identity strong{font-size:13px;color:var(--text-main);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
     .top-user-balance{display:flex;flex:0 0 auto;align-items:center;gap:5px;margin-left:auto;white-space:nowrap}.top-user-balance strong{font-size:13px;font-weight:800;color:var(--success);font-variant-numeric:tabular-nums}.top-user-balance small{font-size:10px;font-weight:600;color:var(--text-muted)}
@@ -2451,7 +2455,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     <!-- ================= TOP USERS VIEW ================= -->
     <section id="view-top-users" class="view-section">
       <div class="section-marquee" id="top-users-marquee"><span id="top-users-marquee-text">Top Users</span></div>
-      <div class="panel-card">
+      <div class="top-users-content">
         <div class="panel-header"><button type="button" class="back-home-btn" onclick="goToOurHomePage()"><i class="fa-solid fa-house"></i></button><h3>Top Users</h3></div>
         <p class="form-help">Admin-selected user ranking.</p>
         <div id="topUsersList" class="success-meta">Loading Top Users...</div>

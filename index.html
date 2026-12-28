@@ -2134,6 +2134,22 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     .wd-mini-card,.result-box,.info-accordion,.faq-item,.support-channel-card,.my-answer-card,.job-card,.history-card{background:linear-gradient(155deg,rgba(15,27,48,.96),rgba(7,14,28,.98));box-shadow:0 8px 22px rgba(0,0,0,.20),inset 0 1px 0 rgba(255,255,255,.035)}
     .app-fixed-footer{background:rgba(3,8,19,.96);border-top:1px solid rgba(56,189,248,.20);box-shadow:0 -8px 24px rgba(0,0,0,.28);backdrop-filter:blur(14px)}
     @media(prefers-reduced-motion:no-preference){.form-control,.primary-btn,.post-category-option,.pay-pill,.support-channel-card{transition-duration:.22s}}
+    /* Restore the visible outlines for the three Home information accordions. */
+    #homeNoticePanel.info-accordion,
+    #homeGuidePanel.info-accordion,
+    #homeRulesPanel.info-accordion {
+      border: 1px solid rgba(56, 189, 248, 0.30) !important;
+      border-radius: 14px !important;
+      background: linear-gradient(145deg, rgba(13, 24, 46, 0.96), rgba(8, 15, 30, 0.98)) !important;
+      box-shadow: 0 7px 20px rgba(0, 0, 0, 0.20), inset 0 1px 0 rgba(148, 205, 255, 0.05) !important;
+      overflow: hidden;
+    }
+    #homeNoticePanel .info-accordion-toggle,
+    #homeGuidePanel .info-accordion-toggle,
+    #homeRulesPanel .info-accordion-toggle {
+      background: transparent;
+      border: 0;
+    }
 </style>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./app-icon.svg" type="image/svg+xml">
@@ -4840,23 +4856,20 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         }
       })();
 
-      const startupResults = await Promise.allSettled([
-        loadFormBuilderConfig(),
-        applySiteSettings(),
-        getDoc(doc(db,"siteSettings","renewAccount")),
-        profilePromise
-      ]);
-      const renewResult = startupResults[2];
-      if (renewResult.status === "fulfilled" && renewResult.value.exists()) {
-        const renewData = renewResult.value.data() || {};
-        renewAccountSettingsCache = {...renewAccountSettingsCache,...renewData,methods:renewData.methods||{}};
-      } else if (renewResult.status === "rejected") {
-        console.warn("Could not load renewal settings:", renewResult.reason);
-      }
-      applyRenewAccountSettings();
-      const profileResult = startupResults[3];
-      const userData = profileResult.status === "fulfilled" ? profileResult.value : null;
-      if (profileResult.status === "rejected") console.error("Account profile startup failed:", profileResult.reason);
+      // Settings are secondary UI data. Start their reads in parallel, but never
+      // hold the first Home render while waiting for settings/network responses.
+      loadFormBuilderConfig().catch(err => console.warn("Background form settings load failed:", err));
+      applySiteSettings().catch(err => console.warn("Background Home settings load failed:", err));
+      getDoc(doc(db,"siteSettings","renewAccount")).then(renewSnap => {
+        if (renewSnap.exists()) {
+          const renewData = renewSnap.data() || {};
+          renewAccountSettingsCache = {...renewAccountSettingsCache,...renewData,methods:renewData.methods||{}};
+          applyRenewAccountSettings();
+        }
+      }).catch(err => console.warn("Could not load renewal settings:", err));
+
+      // Only the signed-in user's profile is required before showing account data.
+      const userData = await profilePromise;
 
       if (isDemoMode) {
         currentUserDocId = null;

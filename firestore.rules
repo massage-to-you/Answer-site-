@@ -101,7 +101,6 @@ service cloud.firestore {
         /databases/$(database)/documents/jobs/$(jobId);
       let nextSubmitted = resource.data.get("submittedCount", 0) + 1;
       let nextSuccessful = resource.data.get("successfulAnswers", 0) + 1;
-      let expectedRate = nextSuccessful / nextSubmitted * 100;
       let afterJob = getAfter(jPath).data;
 
       return isRegularUser() &&
@@ -114,8 +113,8 @@ service cloud.firestore {
         request.resource.data.submittedCount == nextSubmitted &&
         request.resource.data.successfulAnswers == nextSuccessful &&
         request.resource.data.successRate is number &&
-        request.resource.data.successRate >= expectedRate - 0.02 &&
-        request.resource.data.successRate <= expectedRate + 0.02 &&
+        request.resource.data.successRate * nextSubmitted >= nextSuccessful * 100 - 2 &&
+        request.resource.data.successRate * nextSubmitted <= nextSuccessful * 100 + 2 &&
         request.resource.data.balance is number &&
         request.resource.data.balance == resource.data.get("balance", 0) &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([

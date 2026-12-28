@@ -455,7 +455,11 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
     </div>
     <div class="panel" style="margin-top:12px">
      <div class="panel-head"><h3><i class="fa-solid fa-layer-group"></i> Platform Categories</h3><span class="tag">EDITABLE</span></div>
-     <div class="small" style="margin-bottom:10px">Edit category names and choose Mandatory or Optional. Categories are always visible.</div>
+     <div class="small" style="margin-bottom:10px">Set one title and one Mandatory/Optional rule for the whole Category selector. YouTube, Facebook and Telegram are individual choices inside this single field.</div>
+     <div class="form-grid">
+      <div class="field"><label>CATEGORY FIELD TITLE</label><input id="categoryFieldTitle" maxlength="80" value="Category" placeholder="Category"></div>
+      <div class="field"><label>CATEGORY FIELD REQUIREMENT</label><select id="categoryFieldRequired"><option value="false">Optional</option><option value="true">Mandatory</option></select></div>
+     </div>
      <div id="platformCategoriesList"></div>
     </div>
 
@@ -2519,6 +2523,7 @@ const STANDARD_FIELD_DEFAULTS=[
 let standardFields=STANDARD_FIELD_DEFAULTS.map(x=>({...x}));
 const PLATFORM_CATEGORY_DEFAULTS=[{key:"YouTube",name:"YouTube",required:false},{key:"Facebook",name:"Facebook",required:false},{key:"Telegram",name:"Telegram",required:false}];
 let platformCategories=PLATFORM_CATEGORY_DEFAULTS.map(x=>({...x}));
+let categoryFieldConfig={label:"Category",required:false};
 
 function renderTypeOptions(selected){
  const types=[
@@ -2548,10 +2553,7 @@ function renderStandardFields(){
  `).join("");
 
  $("platformCategoriesList").innerHTML=platformCategories.map((c,i)=>`
-  <div class="detail" style="margin:8px 0"><div class="form-grid">
-   <div class="field"><label>${esc(c.key)} CATEGORY NAME</label><input data-category-name="${i}" value="${esc(c.name)}" maxlength="40"></div>
-   <div class="field" style="display:flex;align-items:center;padding-top:18px"><label class="small"><input type="checkbox" data-category-required="${i}" ${c.required?"checked":""}> Mandatory (Required)</label></div>
-  </div></div>`).join("");
+  <div class="detail" style="margin:8px 0"><div class="field"><label>${esc(c.key)} OPTION NAME</label><input data-category-name="${i}" value="${esc(c.name)}" maxlength="40"></div></div>`).join("");
 }
 
 function renderFields(){
@@ -2598,7 +2600,10 @@ async function loadFields(){
    };
   });
   const savedCategories=Array.isArray(d.platformCategories)?d.platformCategories:[];
-  platformCategories=PLATFORM_CATEGORY_DEFAULTS.map(base=>{const x=savedCategories.find(v=>v&&v.key===base.key)||{};return {...base,name:String(x.name||base.name),required:typeof x.required==="boolean"?x.required:base.required};});
+  platformCategories=PLATFORM_CATEGORY_DEFAULTS.map(base=>{const x=savedCategories.find(v=>v&&v.key===base.key)||{};return {...base,name:String(x.name||base.name)};});
+  categoryFieldConfig={label:String(d.categoryFieldLabel||"Category"),required:Boolean(d.categoryFieldRequired)};
+  $("categoryFieldTitle").value=categoryFieldConfig.label;
+  $("categoryFieldRequired").value=String(categoryFieldConfig.required);
   $("jobIdLength").value=Number.isInteger(Number(d.jobIdLength))?Number(d.jobIdLength):5;
   $("jobIdDigitsOnly").value=String(d.jobIdDigitsOnly!==false);
   $("defaultNumberLength").value=Number.isInteger(Number(d.defaultNumberLength))?Number(d.defaultNumberLength):11;
@@ -2646,9 +2651,12 @@ function syncBuilderDomToState(){
  });
  platformCategories=platformCategories.map((c,i)=>{
   const name=document.querySelector(`[data-category-name="${i}"]`);
-  const required=document.querySelector(`[data-category-required="${i}"]`);
-  return {...c,name:name?name.value:c.name,required:required?required.checked:Boolean(c.required)};
+  return {...c,name:name?name.value:c.name};
  });
+ categoryFieldConfig={
+  label:String($("categoryFieldTitle").value||"Category").trim()||"Category",
+  required:$("categoryFieldRequired").value==="true"
+ };
 }
 
 function addCustomFieldHandler(){
@@ -2704,7 +2712,9 @@ async function saveFormBuilderHandler(){
   const payload={
    fields:cleanCustom,
    standardFields:cleanStandard,
-   platformCategories:platformCategories.map(c=>({key:c.key,name:String(c.name||c.key).trim()||c.key,required:Boolean(c.required)})),
+   platformCategories:platformCategories.map(c=>({key:c.key,name:String(c.name||c.key).trim()||c.key})),
+   categoryFieldLabel:categoryFieldConfig.label,
+   categoryFieldRequired:Boolean(categoryFieldConfig.required),
    jobIdLength:length,
    jobIdDigitsOnly:$("jobIdDigitsOnly").value==="true",
    defaultNumberLength:defNumLen,

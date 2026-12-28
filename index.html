@@ -310,10 +310,26 @@
       white-space: pre-wrap;
     }
 
+    :root { --app-footer-height: calc(46px + env(safe-area-inset-bottom, 0px)); }
+
+    /* Fixed app footer */
+    .app-fixed-footer{
+      position:fixed;left:0;right:0;bottom:0;height:var(--app-footer-height);
+      display:flex;align-items:center;justify-content:center;
+      padding:0 16px env(safe-area-inset-bottom, 0px);
+      background:#060913;border-top:1px solid var(--border-color);
+      color:var(--neon-blue);font-size:13px;font-weight:800;letter-spacing:.45px;
+      z-index:350;box-sizing:border-box;
+    }
+    main{padding-bottom:calc(60px + var(--app-footer-height));}
+
     /* ================= SIDEBAR DRAWER ================= */
     .drawer-overlay {
       position: fixed;
-      inset: 0;
+      top: 0;
+      right: 0;
+      bottom: var(--app-footer-height);
+      left: 0;
       background: rgba(0, 0, 0, 0.65);
       backdrop-filter: blur(4px);
       z-index: 390;
@@ -330,8 +346,11 @@
       left: -290px;
       width: 280px;
       max-width: 85vw;
-      height: 100vh;
+      top: 0;
+      bottom: var(--app-footer-height);
+      height: auto;
       background: var(--bg-card);
+      border-bottom: 1px solid var(--border-color);
       border-right: 1px solid var(--border-color);
       z-index: 400;
       padding: 24px 16px;
@@ -350,11 +369,7 @@
        The three-line header button stays in its original position. */
     @media (max-width: 768px) {
       .drawer-overlay { top: 38px; }
-      .sidebar {
-        top: 38px;
-        height: calc(100vh - 38px);
-        height: calc(100dvh - 38px);
-      }
+      .sidebar { top: 38px; }
     }
 
     .sidebar-header {
@@ -2605,6 +2620,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     </section>
 
   </main>
+
+  <footer id="appFixedFooter" class="app-fixed-footer" aria-label="App footer">Answer Site</footer>
 
   <div id="cropModal" class="crop-modal" role="dialog" aria-modal="true" aria-labelledby="cropTitle">
     <div class="crop-dialog">

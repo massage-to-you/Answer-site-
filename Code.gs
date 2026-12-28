@@ -174,10 +174,10 @@ function saveForwardedSms_(event) {
   const fields = {
     message: { stringValue: String(data.message) },
     receivedTime: { stringValue: String(data.receivedTime) },
-    senderNumber: { stringValue: parsed ? parsed.method.toUpperCase() : String(data.forwarderNumber) },
+    senderNumber: { stringValue: parsed ? (parsed.method === "bkash" ? "bKash" : "NAGAD") : String(data.forwarderNumber) },
     sim: { stringValue: String(data.sim) },
     filterName: { stringValue: String(data.filterName) },
-    detectedMethod: { stringValue: parsed ? parsed.method : "" },
+    detectedMethod: { stringValue: parsed ? (parsed.method === "bkash" ? "bKash" : "NAGAD") : "" },
     detectedTrxId: { stringValue: parsed ? parsed.trxId : "" },
     detectedAmount: { doubleValue: parsed ? parsed.amountPaisa / 100 : 0 },
     moneySenderNumber: { stringValue: parsed ? parsed.sender : "" },

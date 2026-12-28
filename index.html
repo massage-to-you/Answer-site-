@@ -1021,28 +1021,17 @@
       box-shadow: 0 0 20px var(--blue-glow);
     }
 
-    .payment-methods { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-bottom:18px; }
-    .pay-pill { display:flex; align-items:center; justify-content:flex-start; text-align:left; gap:14px; min-height:88px; padding:12px 16px; font-size:16px; font-weight:800; border-radius:14px; }
-    .pay-pill img { width:58px; height:58px; min-width:58px; object-fit:contain; border-radius:10px; background:#fff; padding:4px; }
-    @media (max-width:380px) { .pay-pill { gap:9px; padding:9px; font-size:14px; } .pay-pill img { width:50px; height:50px; min-width:50px; } }
-
-    .pay-pill {
-      background: var(--bg-dark);
-      border: 1px solid var(--border-color);
-      color: var(--text-muted);
-      padding: 12px;
-      border-radius: 10px;
-      text-align: center;
-      font-weight: 600;
-      cursor: pointer;
-      transition: 0.2s;
-    }
-
-    .pay-pill.active {
-      background: rgba(37, 99, 235, 0.2);
-      border-color: var(--neon-blue);
-      color: #fff;
-    }
+    .payment-methods { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:18px; }
+    .pay-pill { --wallet-color:#38bdf8; min-width:0; min-height:104px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:9px; padding:12px 6px; background:rgba(13,19,36,.9); border:1px solid rgba(148,163,184,.25); border-radius:12px; color:#cbd5e1; text-align:center; font-size:12px; font-weight:700; cursor:pointer; transition:border-color .18s ease,background .18s ease,transform .18s ease,box-shadow .18s ease; }
+    .pay-pill img { width:54px; height:54px; min-width:54px; object-fit:contain; border-radius:10px; background:#fff; padding:4px; }
+    .pay-pill span { display:block; line-height:1.25; }
+    .pay-pill[data-wallet-method="bKash"], .pay-pill[data-renew-method="bkash"] { --wallet-color:#e2136e; }
+    .pay-pill[data-wallet-method="NAGAD"], .pay-pill[data-renew-method="nagad"] { --wallet-color:#f6921e; }
+    .pay-pill[data-wallet-method="Rocket"], .pay-pill[data-renew-method="rocket"] { --wallet-color:#8c3494; }
+    .pay-pill[data-wallet-method="Upay"], .pay-pill[data-renew-method="upay"] { --wallet-color:#00a859; }
+    .pay-pill.active { border:2px solid var(--wallet-color); background:color-mix(in srgb,var(--wallet-color) 12%,#0d1324); color:#fff; box-shadow:0 0 0 1px color-mix(in srgb,var(--wallet-color) 18%,transparent),0 5px 18px color-mix(in srgb,var(--wallet-color) 16%,transparent); }
+    .pay-pill:active { transform:scale(.97); }
+    @media(max-width:380px) { .payment-methods { gap:7px; } .pay-pill { min-height:92px; padding:9px 3px; gap:7px; font-size:11px; } .pay-pill img { width:46px; height:46px; min-width:46px; } }
 
     .my-ans-item {
       display: flex;
@@ -3190,7 +3179,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         ["bkash", "nagad", "rocket", "upay"].forEach(k => {
           const item = walletGatewayCache[k];
           if (item && item.enabled !== false && item.number) {
-            lines.push(`${k.toUpperCase()} (${item.type || "Personal"}): ${item.number}`);
+            lines.push(`${k.toUpperCase()}: ${item.number}`);
           }
         });
         if (walletGatewayCache.minDeposit > 0) lines.push(`Min Deposit: ${fmtMoney(walletGatewayCache.minDeposit)} BDT`);
@@ -3236,7 +3225,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         wrap.innerHTML=available.map(option=>{
           const key=String(option.value).toLowerCase(),item=walletGatewayCache[key]||{};
           const logo=String(item.logo||WALLET_METHOD_LOGOS[key]||"");
-          return '<button type="button" class="pay-pill '+(key===selected?"active":"")+'" data-wallet-method="'+escapeHtml(option.value)+'" data-wallet-select="'+selectId+'"><img src="'+escapeHtml(logo)+'" alt="'+escapeHtml(WALLET_METHOD_NAMES[key]||key)+' logo" loading="lazy"><span>'+escapeHtml(WALLET_METHOD_NAMES[key]||key)+' · '+escapeHtml(item.type||"Personal")+'</span></button>';
+          return '<button type="button" class="pay-pill '+(key===selected?"active":"")+'" data-wallet-method="'+escapeHtml(option.value)+'" data-wallet-select="'+selectId+'"><img src="'+escapeHtml(logo)+'" alt="'+escapeHtml(WALLET_METHOD_NAMES[key]||key)+' logo" loading="lazy"><span>'+escapeHtml(WALLET_METHOD_NAMES[key]||key)+'</span></button>';
         }).join("");
       });
     }
@@ -4596,7 +4585,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         return;
       }
       if(!methods.includes(String(selectedPayMethod).toLowerCase()))selectedPayMethod=methods[0];
-      wrap.innerHTML=methods.map(key=>{const item=getRenewMethodConfig(key);const logo=String(item.logo||RENEW_METHOD_LOGOS[key]);return `<button type="button" class="pay-pill ${key===selectedPayMethod.toLowerCase()?"active":""}" data-renew-method="${key}"><img src="${escapeHtml(logo)}" alt="${RENEW_METHOD_NAMES[key]} logo" loading="lazy"><span>${RENEW_METHOD_NAMES[key]} · ${escapeHtml(item.type||"Personal")}</span></button>`;}).join("");
+      wrap.innerHTML=methods.map(key=>{const item=getRenewMethodConfig(key);const logo=String(item.logo||RENEW_METHOD_LOGOS[key]);return `<button type="button" class="pay-pill ${key===selectedPayMethod.toLowerCase()?"active":""}" data-renew-method="${key}"><img src="${escapeHtml(logo)}" alt="${RENEW_METHOD_NAMES[key]} logo" loading="lazy"><span>${RENEW_METHOD_NAMES[key]}</span></button>`;}).join("");
       updatePaymentNumberDisplay();
     }
     function getSelectedPaymentNumber() { return String(getRenewMethodConfig(String(selectedPayMethod).toLowerCase()).number||"").trim(); }

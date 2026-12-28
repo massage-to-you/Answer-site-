@@ -2419,8 +2419,8 @@ function showJobDetails(id){
  const entries=Object.entries(job).filter(([key])=>key!=="id");
  $("jobDetailsContent").innerHTML=entries.map(([key,value])=>{
   const label=key.replace(/([A-Z])/g," $1").replace(/[_-]/g," ").replace(/^./,c=>c.toUpperCase());
-  const isImage=(typeof value==="string")&&(/^(https?:\\/\\/|data:image\\/)/i.test(value))&&(/image|photo|picture|avatar|thumbnail/i.test(key)||String(value).startsWith("data:image/"));
-  const isLink=(typeof value==="string")&&/^https?:\\/\\//i.test(value);
+  const isImage=(typeof value==="string")&&(value.startsWith("https://")||value.startsWith("http://")||value.startsWith("data:image/"))&&(/image|photo|picture|avatar|thumbnail/i.test(key)||value.startsWith("data:image/"));
+  const isLink=(typeof value==="string")&&(value.startsWith("https://")||value.startsWith("http://"));
   let content;
   if(isImage)content=`<img src="${esc(value)}" alt="${esc(label)}" style="display:block;width:100%;max-width:420px;max-height:300px;object-fit:contain;border-radius:9px;margin-top:6px;background:#020617">`;
   else if(isLink)content=`<a href="${esc(value)}" target="_blank" rel="noopener noreferrer" style="color:#7dd3fc;overflow-wrap:anywhere">Open link</a><div class="small">${esc(value)}</div>`;

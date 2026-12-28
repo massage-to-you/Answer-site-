@@ -4948,7 +4948,15 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       // Ask that WebView to navigate its own history; do not reload its URL.
       if (window.AnswerNativeBridge &&
           typeof window.AnswerNativeBridge.goBackFrame === "function") {
-        window.AnswerNativeBridge.goBackFrame(frameId);
+        try {
+          window.AnswerNativeBridge.goBackFrame(frameId);
+        } catch (error) {
+          showToast("Android Back connection failed. Please update the APK and reopen the app.");
+        }
+        return;
+      }
+      if (navigator.userAgent.includes("AnswerSiteAndroid")) {
+        showToast("Android Back connection is unavailable. Please update the APK.");
         return;
       }
 

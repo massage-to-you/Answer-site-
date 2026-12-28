@@ -120,42 +120,17 @@ service cloud.firestore {
       let deduction = settings.get("deductionPerFail", 0);
       let failedIds = old.get("unsuccessfulJobIds", []);
       let submitted = old.get("submittedCount", 0);
-      let failedCount =
-        failedIds.size() > submitted ? submitted : failedIds.size();
+      let failedCount = failedIds.size() > submitted ? submitted : failedIds.size();
       let storedBalance = old.get("balance", null);
-      let hasOverride =
-        old.get("balanceOverride", null) is number;
-      let fallbackBalance =
-        (submitted - failedCount) * reward -
-        failedCount * deduction;
-      let oldBalance = storedBalance is number
-        ? storedBalance
-        : (hasOverride
-            ? old.get("balanceOverride", 0)
-            : (fallbackBalance > 0 ? fallbackBalance : 0));
+      let fallbackBalance = (submitted - failedCount) * reward - failedCount * deduction;
+      let oldBalance = storedBalance is number ? storedBalance : (fallbackBalance > 0 ? fallbackBalance : 0);
       let finalBalance = oldBalance + reward;
-
-      return reward is number &&
-        deduction is number &&
-        reward >= 0 &&
-        deduction >= 0 &&
-        failedIds is list &&
-        submitted is number &&
-        submitted >= 0 &&
-        oldBalance is number &&
-        oldBalance >= 0 &&
+      return reward is number && deduction is number && reward >= 0 && deduction >= 0 &&
+        failedIds is list && submitted is number && submitted >= 0 &&
+        oldBalance is number && oldBalance >= 0 &&
         newData.balance is number &&
         newData.balance >= finalBalance - 0.01 &&
-        newData.balance <= finalBalance + 0.01 &&
-        (
-          (hasOverride &&
-            newData.balanceOverride is number &&
-            newData.balanceOverride >= finalBalance - 0.01 &&
-            newData.balanceOverride <= finalBalance + 0.01) ||
-          (!hasOverride &&
-            newData.get("balanceOverride", null) ==
-              old.get("balanceOverride", null))
-        );
+        newData.balance <= finalBalance + 0.01;
     }
 
     // JOB SUBMISSION: VERIFY ATOMIC TRANSACTION
@@ -181,7 +156,7 @@ service cloud.firestore {
             "successfulAnswers",
             "successRate",
             "balance",
-            "balanceOverride",
+            ,
             "lastSubmittedJobId",
             "updatedAt"
           ]) &&
@@ -468,9 +443,7 @@ service cloud.firestore {
       let deduction = exists(settingsPath())
         ? get(settingsPath()).data.get("deductionPerFail", 0)
         : 0;
-      let oldBalance = resource.data.get(
-        "balance", resource.data.get("balanceOverride", 0)
-      );
+      let oldBalance = resource.data.get("balance", 0);
 
       return isRegularUser() &&
         (
@@ -518,21 +491,12 @@ service cloud.firestore {
           (oldBalance > deduction ? oldBalance - deduction : 0) - 0.01 &&
         request.resource.data.balance <=
           (oldBalance > deduction ? oldBalance - deduction : 0) + 0.01 &&
-        (
-          resource.data.get("balanceOverride", null) is number
-          ? request.resource.data.get("balanceOverride", null) is number &&
-            request.resource.data.balanceOverride >=
-              (oldBalance > deduction ? oldBalance - deduction : 0) - 0.01 &&
-            request.resource.data.balanceOverride <=
-              (oldBalance > deduction ? oldBalance - deduction : 0) + 0.01
-          : request.resource.data.get("balanceOverride", null) ==
-              resource.data.get("balanceOverride", null)
-        ) &&
+
         request.resource.data.diff(resource.data)
           .affectedKeys().hasOnly([
             "unsuccessfulAnswers", "deleteCount",
             "unsuccessfulJobIds", "successfulAnswers",
-            "successRate", "balance", "balanceOverride",
+            "successRate", "balance", ,
             "updatedAt", "lastArchivedJobId"
           ]);
     }
@@ -615,8 +579,7 @@ service cloud.firestore {
       let newIdsV2 = request.resource.data.get("unsuccessfulJobIdsV2", []);
       let settings = exists(settingsPath()) ? get(settingsPath()).data : {};
       let deduction = settings.get("deductionPerFail", 0);
-      let oldBalance = resource.data.get("balance",
-        resource.data.get("balanceOverride", 0));
+      let oldBalance = resource.data.get("balance", 0);
       let expectedBalance = oldBalance > deduction
         ? oldBalance - deduction : 0;
 
@@ -642,14 +605,7 @@ service cloud.firestore {
         request.resource.data.get("balance", -1) is number &&
         request.resource.data.balance >= expectedBalance - 0.01 &&
         request.resource.data.balance <= expectedBalance + 0.01 &&
-        (
-          resource.data.get("balanceOverride", null) is number
-          ? request.resource.data.get("balanceOverride", null) is number &&
-            request.resource.data.balanceOverride >= expectedBalance - 0.01 &&
-            request.resource.data.balanceOverride <= expectedBalance + 0.01
-          : request.resource.data.get("balanceOverride", null) ==
-              resource.data.get("balanceOverride", null)
-        ) &&
+
         request.resource.data.get("unsuccessfulAnswers", -1) ==
           resource.data.get("unsuccessfulAnswers", 0) + 1 &&
         request.resource.data.get("deleteCount", -1) ==
@@ -669,7 +625,7 @@ service cloud.firestore {
           .hasOnly([
             "unsuccessfulAnswers", "deleteCount",
             "unsuccessfulJobIdsV2", "successfulAnswers",
-            "successRate", "balance", "balanceOverride",
+            "successRate", "balance", ,
             "updatedAt", "lastArchivedJobId"
           ]);
     }
@@ -689,19 +645,10 @@ service cloud.firestore {
               ? validPaidSubmissionUserUpdate(userId)
             : changed.hasAny(["withdrawnTotal"])
               ? (
-                  changed.hasOnly([
-                    "balance", "balanceOverride", "withdrawnTotal", "updatedAt"
-                  ]) &&
+                  changed.hasOnly(["balance", "withdrawnTotal", "updatedAt"]) &&
                   request.resource.data.balance is number &&
-                  request.resource.data.balanceOverride is number &&
                   request.resource.data.balance >= 0 &&
-                  request.resource.data.balanceOverride >= 0 &&
-                  request.resource.data.balance == request.resource.data.balanceOverride &&
-                  request.resource.data.balance <= (
-                    resource.data.get("balanceOverride", null) is number
-                      ? resource.data.get("balanceOverride", 0)
-                      : resource.data.get("balance", 0)
-                  ) &&
+                  request.resource.data.balance <= resource.data.get("balance", 0) &&
                   request.resource.data.withdrawnTotal is number &&
                   request.resource.data.withdrawnTotal >= resource.data.get("withdrawnTotal", 0)
                 )
@@ -979,9 +926,7 @@ match /users/{userId} {
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.loginId == get(userPath(userDocId)).data.get("loginId", "") &&
         request.resource.data.name == get(userPath(userDocId)).data.get("name", "") &&
-        request.resource.data.balance == getAfter(userPath(userDocId)).data.get(
-          "balance", getAfter(userPath(userDocId)).data.get("balanceOverride", 0)
-        ) &&
+        request.resource.data.balance == getAfter(userPath(userDocId)).data.get("balance", 0) &&
         request.resource.data.submittedCount == getAfter(userPath(userDocId)).data.get("submittedCount", getAfter(userPath(userDocId)).data.get("submittedJobs", 0)) &&
         request.resource.data.successfulJobs == getAfter(userPath(userDocId)).data.get("successfulAnswers", 0) &&
         request.resource.data.unsuccessfulAnswers == getAfter(userPath(userDocId)).data.get("unsuccessfulAnswers", 0)

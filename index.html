@@ -1086,7 +1086,8 @@
     .my-answer-details-head h3{margin:0;font-size:17px;color:#fff}
     .my-answer-details-close{border:0;background:transparent;color:#cbd5e1;font-size:28px;line-height:1;cursor:pointer}
     .my-answer-details-body{padding:16px 18px 20px}
-    .my-answer-details-image{display:block;width:100%;max-height:260px;object-fit:contain;background:#060913;border-radius:10px;margin:0 0 14px}
+    .my-answer-details-image{display:block;width:auto;max-width:100%;max-height:135px;object-fit:contain;background:#060913;border-radius:10px;margin:6px auto 14px;cursor:zoom-in}
+    .my-answer-picture-label{display:block;margin:0 0 5px;color:#94a3b8;font-size:12px;font-weight:700;letter-spacing:.04em}
     .my-answer-detail-row{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:10px 0;border-bottom:1px solid rgba(148,163,184,.12);font-size:13px}
     .my-answer-detail-row span,.my-answer-detail-block>span{color:#94a3b8;flex:0 0 90px}
     .my-answer-detail-row strong{text-align:right;overflow-wrap:anywhere;color:#f8fafc}
@@ -5931,7 +5932,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         <section class="my-answer-details-dialog" role="dialog" aria-modal="true" aria-labelledby="myAnswerDetailsTitle">
           <div class="my-answer-details-head"><h3 id="myAnswerDetailsTitle">Answer Details</h3><button type="button" class="my-answer-details-close" aria-label="Close">×</button></div>
           <div class="my-answer-details-body">
-            ${safeImage ? `<img class="my-answer-details-image" src="${escapeHtml(safeImage)}" alt="Submitted picture" loading="lazy">` : ""}
+            ${safeImage ? `<div class="my-answer-picture"><span class="my-answer-picture-label">Picture</span><img class="my-answer-details-image" src="${escapeHtml(safeImage)}" alt="Submitted picture" loading="lazy"></div>` : ""}
             <div class="my-answer-detail-row"><span>Job ID</span><strong>${escapeHtml(item.jobId || item.id || "—")}</strong></div>
             <div class="my-answer-detail-row"><span>Job Name</span><strong>${escapeHtml(item.jobName || "—")}</strong></div>
             <div class="my-answer-detail-row"><span>Category</span><strong>${escapeHtml(item.platformCategory || item.category || item.jobCategory || item.catagory || "—")}</strong></div>

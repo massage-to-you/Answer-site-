@@ -358,7 +358,7 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
    <section id="section-jobs" class="section">
     <div class="page-head"><div><h1>Job Management</h1><p>Add, edit, search and remove job records.</p></div><button class="btn" id="addJobBtn"><i class="fa fa-plus"></i> Add New Job</button></div>
     <div class="panel">
-     <div class="toolbar"><input class="search" id="jobSearch" placeholder="Search Job ID, name, answer or submitter"><button class="btn secondary" id="refreshJobs">Refresh</button><button class="btn danger" id="deleteOld100Jobs">Delete Oldest 100 Jobs</button></div>
+     <div class="toolbar"><input class="search" id="jobSearch" placeholder="Search Job ID, name or answer"><input class="search" id="jobSubmitterSearch" placeholder="Filter User ID, Username or Login ID"><input type="date" class="search" id="jobDateFilter" aria-label="Filter jobs by date"><button class="btn secondary" id="clearJobFilters" type="button">Clear Filters</button><button class="btn secondary" id="refreshJobs">Refresh</button><button class="btn danger" id="deleteOld100Jobs">Delete Oldest 100 Jobs</button></div>
      <div class="table-wrap"><table><thead><tr><th>JOB ID</th><th>JOB NAME</th><th>ANSWER</th><th>SUBMITTER</th><th>ACTION</th></tr></thead><tbody id="jobsBody"></tbody></table></div><div class="empty" id="jobsEmpty">Loading...</div>
     </div>
     <div class="panel" style="margin-top:12px">
@@ -800,6 +800,8 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
  <div class="field"><label>UPLOAD IMAGE (16:9 OPTIONAL)</label><input id="jobImageFile" type="file" accept="image/*"><input id="jobImage" type="hidden"><img id="jobImagePreview" alt="Selected job image preview" style="display:none;width:100%;max-width:320px;aspect-ratio:16/9;object-fit:cover;border:2px solid #38bdf8;border-radius:10px;margin-top:8px"><small class="small">Select from Gallery, adjust inside the fixed 16:9 frame, then Apply Crop.</small></div>
  <div class="field"><label>VISIBILITY</label><select id="jobVisible"><option value="true">Visible</option><option value="false">Hidden</option></select></div>
 </div><button class="btn" style="width:100%" id="saveJobBtn">Save Job</button><div class="small" id="jobStatus"></div></form></div></div>
+
+<div class="modal" id="jobDetailsModal"><div class="modal-card"><div class="modal-head"><h2 id="jobDetailsTitle">Submitted Job Details</h2><button class="btn secondary" data-close="jobDetailsModal">Close</button></div><div id="jobDetailsContent" class="small">Select a job to view its submitted information.</div></div></div>
 
 <div class="modal" id="siteConfirmModal"><div class="modal-card" style="max-width:440px"><div class="modal-head"><h2 id="siteConfirmTitle">Confirm Action</h2><button class="btn secondary" id="siteConfirmNo">Cancel</button></div><p id="siteConfirmMessage" class="small" style="font-size:12px;color:var(--text);"></p><div class="actions" style="justify-content:flex-end"><button class="btn secondary" id="siteConfirmNoBtn">Cancel</button><button class="btn danger" id="siteConfirmYes">Confirm</button></div></div></div>
 
@@ -2383,8 +2385,56 @@ function renderDislikedJobs(){
  }).join("");
  $("dislikedJobsEmpty").classList.toggle("hidden",list.length>0);
 }
-function renderJobs(){const q=$("jobSearch").value.toLowerCase().trim(),list=jobs.filter(j=>`${j.id} ${j.jobName||""} ${j.answer||""} ${j.authorLoginId||""} ${j.authorUID||""}`.toLowerCase().includes(q));$("jobsBody").innerHTML=list.map(j=>`<tr><td>${esc(j.id)}</td><td>${esc(j.jobName||"—")}</td><td>${esc(j.answer||"—")}</td><td>${esc(j.authorLoginId||j.authorUID||"—")}</td><td><button class="btn danger" data-delete-job="${esc(j.id)}">Delete</button></td></tr>`).join("");$("jobsEmpty").classList.toggle("hidden",list.length>0);if(!list.length)$("jobsEmpty").textContent="No jobs found.";renderDislikedJobs();}
-$("jobSearch").addEventListener("input",renderJobs);$("refreshJobs").addEventListener("click",loadJobs);$("refreshDislikedJobs")?.addEventListener("click",loadJobs);
+function jobDateValue(job){const value=job.createdAt||job.submittedAt||job.timestamp||job.updatedAt;return timestampValue(value);}
+function jobSubmitterText(job){return [job.authorLoginId,job.loginId,job.userLoginId,job.authorName,job.userName,job.name,job.authorUID,job.uid,job.authorUserDocId].filter(Boolean).join(" ").toLowerCase();}
+function renderJobs(){
+ const q=$("jobSearch").value.toLowerCase().trim();
+ const submitterQ=$("jobSubmitterSearch").value.toLowerCase().trim();
+ const dateQ=$("jobDateFilter").value;
+ const list=jobs.filter(j=>{
+  const general=`${j.id} ${j.jobName||""} ${j.answer||""} ${j.category||""}`.toLowerCase();
+  const submitter=jobSubmitterText(j);
+  const ms=jobDateValue(j);
+  const date=ms?new Date(ms):null;
+  const dateText=date&&!Number.isNaN(date.getTime())?[date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-"):"";
+  return (!q||general.includes(q))&&(!submitterQ||submitter.includes(submitterQ))&&(!dateQ||dateText===dateQ);
+ });
+ $("jobsBody").innerHTML=list.map(j=>`<tr><td>${esc(j.id)}</td><td>${esc(j.jobName||"—")}</td><td>${esc(j.answer||"—")}</td><td>${esc(j.authorLoginId||j.loginId||j.userLoginId||j.authorName||j.userName||j.name||j.authorUID||j.uid||"—")}</td><td><div class="actions" style="margin:0;flex-wrap:nowrap"><button class="btn secondary" data-job-details="${esc(j.id)}">Details</button><button class="btn danger" data-delete-job="${esc(j.id)}">Delete</button></div></td></tr>`).join("");
+ $("jobsEmpty").classList.toggle("hidden",list.length>0);
+ if(!list.length)$("jobsEmpty").textContent="No jobs found.";
+ renderDislikedJobs();
+}
+function jobDetailValue(value){
+ if(value===null||value===undefined||value==="")return "—";
+ if(typeof value==="object"){
+  if(value?.toDate)return esc(bdDate(value));
+  try{return esc(JSON.stringify(value,null,2));}catch(_){return esc(String(value));}
+ }
+ return esc(String(value));
+}
+function showJobDetails(id){
+ const job=jobs.find(item=>String(item.id)===String(id));
+ if(!job){toast("Job record not found. Refresh and try again.");return;}
+ $("jobDetailsTitle").textContent="Job Details · "+String(job.id);
+ const entries=Object.entries(job).filter(([key])=>key!=="id");
+ $("jobDetailsContent").innerHTML=entries.map(([key,value])=>{
+  const label=key.replace(/([A-Z])/g," $1").replace(/[_-]/g," ").replace(/^./,c=>c.toUpperCase());
+  const isImage=(typeof value==="string")&&(/^(https?:\\/\\/|data:image\\/)/i.test(value))&&(/image|photo|picture|avatar|thumbnail/i.test(key)||String(value).startsWith("data:image/"));
+  const isLink=(typeof value==="string")&&/^https?:\\/\\//i.test(value);
+  let content;
+  if(isImage)content=`<img src="${esc(value)}" alt="${esc(label)}" style="display:block;width:100%;max-width:420px;max-height:300px;object-fit:contain;border-radius:9px;margin-top:6px;background:#020617">`;
+  else if(isLink)content=`<a href="${esc(value)}" target="_blank" rel="noopener noreferrer" style="color:#7dd3fc;overflow-wrap:anywhere">Open link</a><div class="small">${esc(value)}</div>`;
+  else content=`<div style="white-space:pre-wrap;overflow-wrap:anywhere">${jobDetailValue(value)}</div>`;
+  return `<div class="detail" style="margin:7px 0"><small>${esc(label)}</small>${content}</div>`;
+ }).join("")||'<div class="empty">No submitted information found.</div>';
+ openModal("jobDetailsModal");
+}
+$("jobSearch").addEventListener("input",renderJobs);
+$("jobSubmitterSearch").addEventListener("input",renderJobs);
+$("jobDateFilter").addEventListener("change",renderJobs);
+$("clearJobFilters").addEventListener("click",()=>{$("jobSearch").value="";$("jobSubmitterSearch").value="";$("jobDateFilter").value="";renderJobs();});
+$("refreshJobs").addEventListener("click",loadJobs);
+$("refreshDislikedJobs")?.addEventListener("click",loadJobs);
 let adminJobCropper=null;
 function closeAdminJobCrop(){ $("adminJobCropModal").classList.remove("open"); if(adminJobCropper){adminJobCropper.destroy();adminJobCropper=null;} }
 $("jobImageFile").addEventListener("change",e=>{
@@ -2418,7 +2468,7 @@ $("cancelJobCrop").addEventListener("click",closeAdminJobCrop);$("cancelJobCrop2
 $("applyJobCrop").addEventListener("click",()=>{if(!adminJobCropper)return;const canvas=adminJobCropper.getCroppedCanvas({width:640,height:360,imageSmoothingEnabled:true,imageSmoothingQuality:"high"});if(!canvas){toast("Could not crop image.");return;}const dataUrl=canvas.toDataURL("image/jpeg",0.55);if(dataUrl.length>700*1024){toast("Image is too large. Choose another image.");return;}$("jobImage").value=dataUrl;$("jobImagePreview").src=dataUrl;$("jobImagePreview").style.display="block";closeAdminJobCrop();toast("16:9 image applied.");});
 $("addJobBtn").addEventListener("click",()=>openJobForm());
 function openJobForm(){$("jobForm").reset();$("jobModalTitle").textContent="Add New Job";$("jobId").readOnly=false;$("jobImageFile").value="";$("jobImagePreview").src="";$("jobImagePreview").style.display="none";$("jobVisible").value="true";$("jobStatus").textContent="";openModal("jobModal")}
-$("jobsBody").addEventListener("click",e=>{const d=e.target.closest("[data-delete-job]");if(d)deleteJob(d.dataset.deleteJob)});
+$("jobsBody").addEventListener("click",e=>{const v=e.target.closest("[data-job-details]"),d=e.target.closest("[data-delete-job]");if(v)showJobDetails(v.dataset.jobDetails);if(d)deleteJob(d.dataset.deleteJob)});
 $("jobForm").addEventListener("submit",async e=>{e.preventDefault();const id=$("jobId").value.trim();if(!id){toast("Job ID is required.");return}if(jobs.some(j=>j.id===id)){toast("That Job ID already exists.");return}const data={jobName:$("jobName").value.trim(),answer:$("jobAnswer").value.trim(),category:$("jobCategory").value.trim(),image:$("jobImage").value.trim(),imageUrl:$("jobImage").value.trim(),visible:$("jobVisible").value==="true",updatedAt:new Date().toISOString()};const b=$("saveJobBtn");b.disabled=true;try{await setDoc(doc(db,"jobs",id),{...data,id,dislikes:0,authorUID:"Admin",authorLoginId:"Admin",edited:false,editCount:0,createdAt:new Date().toISOString()});await logAction("Created job",id);await loadJobs();closeModal("jobModal");toast("Job saved.")}catch(e){$("jobStatus").textContent="Save failed: "+(e.code||e.message)}finally{b.disabled=false}});
 async function deleteJob(id){
  if(!await websiteConfirm("Permanently delete Job ID "+id+"?","Delete Job"))return;

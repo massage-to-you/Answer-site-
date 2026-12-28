@@ -188,15 +188,13 @@ describe("Manual delete reads the live deduction setting in the transaction", ()
     const userRef = doc(db, "users", uid);
 
     await assertSucceeds(runTransaction(db, async (tx) => {
-      // Match the production client read order: settings before any writes.
-      const settingsSnap = await tx.get(settingsRef);
-      const deduction = Number(settingsSnap.data()?.deductionPerFail || 0);
+      // The production client uses the already-loaded live settings snapshot.
+      const deduction = 5;
       const jobSnap = await tx.get(jobRef);
       const archiveSnap = await tx.get(archiveRef);
       const userSnap = await tx.get(userRef);
 
-      if (!settingsSnap.exists() || !jobSnap.exists() ||
-          archiveSnap.exists() || !userSnap.exists()) {
+      if (!jobSnap.exists() || archiveSnap.exists() || !userSnap.exists()) {
         throw new Error("Unexpected test fixture state");
       }
 

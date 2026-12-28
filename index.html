@@ -3353,7 +3353,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         renderUserWallets();
         e.target.reset();
         await loadMyDwHistory();
-        await showAnswerDeleteDialog({title:"Withdraw Request",message:"Withdraw request submitted.",confirmText:"OK"});
+        showDepositStatus("success", "Your withdrawal request has been submitted successfully.", "Withdraw Request Submitted");
       } catch (err) {
         showToast("Withdraw failed: " + (err.message || err));
       } finally {
@@ -3362,7 +3362,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       }
     };
 
-    function showDepositStatus(state, message) {
+    function showDepositStatus(state, message, successTitle = "Deposit Successful") {
       let overlay = document.getElementById("depositStatusOverlay");
       if (!overlay) {
         overlay = document.createElement("div");
@@ -3378,7 +3378,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const config = state === "checking"
         ? {icon:'<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>', title:"Checking Your Information", cls:"checking"}
         : state === "success"
-          ? {icon:'<i class="fa-solid fa-circle-check" aria-hidden="true"></i>', title:"Deposit Successful", cls:"success"}
+          ? {icon:'<i class="fa-solid fa-circle-check" aria-hidden="true"></i>', title:successTitle, cls:"success"}
           : {icon:'<i class="fa-solid fa-circle-xmark" aria-hidden="true"></i>', title:"Deposit Unsuccessful", cls:"error"};
       icon.className = "deposit-status-icon " + config.cls;
       icon.innerHTML = config.icon;

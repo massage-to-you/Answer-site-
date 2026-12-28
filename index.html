@@ -4746,12 +4746,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             currentUserDocId = qSnap.docs[0].id;
             return qSnap.docs[0].data() || {};
           }
-          currentUserDocId = user.uid;
+          currentUserDocId = null;
+          return null;
         } catch (e) {
-          currentUserDocId = user.uid;
-          console.warn("Could not fetch user doc:", e);
+          currentUserDocId = null;
+          console.error("Could not verify user profile:", e);
+          return null;
         }
-        return {};
       })();
 
       const startupResults = await Promise.allSettled([
@@ -4769,8 +4770,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       }
       applyRenewAccountSettings();
       const profileResult = startupResults[3];
-      const userData = profileResult.status === "fulfilled" ? (profileResult.value || {}) : {};
-      if (profileResult.status === "rejected") console.warn("Account profile startup failed:", profileResult.reason);
+      const userData = profileResult.status === "fulfilled" ? profileResult.value : null;
+      if (profileResult.status === "rejected") console.error("Account profile startup failed:", profileResult.reason);
 
       if (isDemoMode) {
         currentUserDocId = null;
@@ -4819,6 +4820,22 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         hideSmoothReloadSpinner();
         signalNativePageReady();
         loadAllJobs().catch(err => console.warn("Demo jobs background load failed:", err));
+        return;
+      }
+
+      // A signed-in Firebase session is not enough: the matching Firestore
+      // account profile must still exist. Never render an empty/default wallet
+      // for a deleted profile.
+      if (!userData || !currentUserDocId) {
+        hideSmoothReloadSpinner();
+        document.body.style.visibility = "visible";
+        await signOut(auth).catch(() => {});
+        try {
+          sessionStorage.clear();
+          localStorage.removeItem("answerSiteSessionStart");
+        } catch (_) {}
+        await window.uiAlert("Your account profile was deleted or could not be found. Please log in again or contact the admin.", "Account Not Found");
+        window.location.replace("login.html");
         return;
       }
 

@@ -94,54 +94,23 @@ service cloud.firestore {
         u.balance is number;
     }
 
-    // JOB SUBMISSION: VERIFY STATISTICS
-    function validSubmissionStats(old, newData) {
-      let failedIds = old.get("unsuccessfulJobIds", []);
-      let storedUnsuccessful = old.get("unsuccessfulAnswers", failedIds.size());
-      let nextSubmitted = old.get("submittedCount", 0) + 1;
-      let failedCount = storedUnsuccessful > nextSubmitted
-        ? nextSubmitted
-        : storedUnsuccessful;
-      let nextSuccessful = nextSubmitted - failedCount;
-      let expectedRate = nextSuccessful / nextSubmitted * 100;
-
-      return failedIds is list &&
-        storedUnsuccessful is number &&
-        storedUnsuccessful >= 0 &&
-        newData.submittedCount == nextSubmitted &&
-        newData.successfulAnswers == nextSuccessful &&
-        newData.successRate >= expectedRate - 0.01 &&
-        newData.successRate <= expectedRate + 0.01;
-    }
-
-    // Posting an answer never changes the user's main balance.
-    function validSubmissionBalance(old, newData, settings) {
-      let oldBalance = old.get("balance", 0);
-      return oldBalance is number &&
-        oldBalance >= 0 &&
-        newData.balance is number &&
-        newData.balance == oldBalance;
-    }
-
     // JOB SUBMISSION: VERIFY ATOMIC TRANSACTION
     function validPaidSubmissionUserUpdate(userId) {
       let jobId = request.resource.data.get("lastSubmittedJobId", "");
       let jPath =
         /databases/$(database)/documents/jobs/$(jobId);
-      let old = resource.data;
-      let newData = request.resource.data;
-      let oldSubmitted = old.get("submittedCount", 0);
-      let failedIds = old.get("unsuccessfulJobIds", []);
-      let oldFailed = old.get("unsuccessfulAnswers", failedIds.size());
+      let oldSubmitted = resource.data.get("submittedCount", 0);
+      let failedIds = resource.data.get("unsuccessfulJobIds", []);
+      let oldFailed = resource.data.get("unsuccessfulAnswers", failedIds.size());
       let nextSubmitted = oldSubmitted + 1;
       let nextSuccessful = nextSubmitted - oldFailed;
       let expectedRate = nextSuccessful / nextSubmitted * 100;
-      let oldBalance = old.get("balance", 0);
+      let oldBalance = resource.data.get("balance", 0);
       let afterJob = getAfter(jPath).data;
 
       return isRegularUser() &&
         (request.auth.uid == userId ||
-          old.get("uid", "") == request.auth.uid) &&
+          resource.data.get("uid", "") == request.auth.uid) &&
         jobId is string &&
         jobId.size() > 0 &&
         oldSubmitted is number &&
@@ -151,14 +120,14 @@ service cloud.firestore {
         failedIds is list &&
         oldBalance is number &&
         oldBalance >= 0 &&
-        newData.balance is number &&
-        newData.balance == oldBalance &&
-        newData.submittedCount == nextSubmitted &&
-        newData.successfulAnswers == nextSuccessful &&
-        newData.successRate is number &&
-        newData.successRate >= expectedRate - 0.02 &&
-        newData.successRate <= expectedRate + 0.02 &&
-        newData.diff(old).affectedKeys().hasOnly([
+        request.resource.data.balance is number &&
+        request.resource.data.balance == oldBalance &&
+        request.resource.data.submittedCount == nextSubmitted &&
+        request.resource.data.successfulAnswers == nextSuccessful &&
+        request.resource.data.successRate is number &&
+        request.resource.data.successRate >= expectedRate - 0.02 &&
+        request.resource.data.successRate <= expectedRate + 0.02 &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           "submittedCount", "successfulAnswers", "successRate",
           "balance", "lastSubmittedJobId", "updatedAt"
         ]) &&

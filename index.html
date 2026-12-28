@@ -1166,12 +1166,13 @@
     #view-top-users .top-users-group{background:transparent;border:0;border-radius:0;padding:0;margin:12px 0;box-shadow:none}
     #view-top-users .top-users-group-title{display:flex;align-items:center;gap:8px;color:var(--neon-blue);font-size:13px;font-weight:800;margin:2px 0 10px}
     .top-users-group-title i{font-size:14px}
-    #view-top-users .top-user-row{display:flex;align-items:center;gap:11px;padding:12px 0;margin-top:7px;border:0;border-bottom:1px solid rgba(148,163,184,.12);border-radius:0;background:transparent;min-width:0}
-    #view-top-users .top-user-row:last-child{border-bottom:0}
+    #view-top-users .top-users-table-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(105px,.75fr);gap:10px;padding:0 14px 9px;color:var(--neon-blue);font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.45px}
+    #view-top-users .top-user-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(105px,.75fr);align-items:center;gap:10px;padding:13px 14px;margin:0 0 10px;border:1px solid var(--border-color);border-radius:12px;background:var(--bg-dark);box-shadow:0 5px 14px rgba(0,0,0,.16);min-width:0}
     #view-top-users .top-users-empty{padding:16px 0;text-align:center;color:var(--text-muted);background:transparent;border:0;border-radius:0}
-    .top-user-number{width:31px;height:31px;flex:0 0 31px;display:grid;place-items:center;border-radius:9px;background:rgba(56,189,248,.12);color:var(--neon-blue);font-weight:900;font-size:13px}
-    .top-user-identity{display:flex;flex:1 1 auto;min-width:0;align-items:center}.top-user-identity strong{font-size:13px;color:var(--text-main);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-    .top-user-balance{display:flex;flex:0 0 auto;align-items:center;gap:5px;margin-left:auto;white-space:nowrap}.top-user-balance strong{font-size:13px;font-weight:800;color:var(--success);font-variant-numeric:tabular-nums}.top-user-balance small{font-size:10px;font-weight:600;color:var(--text-muted)}
+    .top-user-number{width:29px;height:29px;flex:0 0 29px;display:grid;place-items:center;border-radius:8px;background:rgba(56,189,248,.12);color:var(--neon-blue);font-weight:900;font-size:12px}
+    .top-user-identity{display:flex;align-items:center;gap:9px;min-width:0}.top-user-identity strong{font-size:13px;color:var(--text-main);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+    .top-user-submitted{display:flex;align-items:center;justify-content:flex-end;gap:6px;white-space:nowrap;color:#e2e8f0;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}.top-user-submitted i{color:var(--neon-blue);font-size:11px}
+    @media(max-width:360px){#view-top-users .top-users-table-head,#view-top-users .top-user-row{grid-template-columns:minmax(0,1fr) minmax(92px,.72fr);gap:7px;padding-left:10px;padding-right:10px}}
     .top-users-empty{padding:20px;text-align:center;color:var(--text-muted);background:var(--bg-dark);border:1px dashed var(--border-color);border-radius:12px}
     .ticket-profile-alert{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;margin:4px 0 17px;border-radius:11px;border:1px solid rgba(56,189,248,.32);background:rgba(14,116,144,.12);color:var(--text-main);font-size:12px;line-height:1.65}.ticket-profile-alert i{color:var(--neon-blue);margin-top:2px;flex:0 0 auto}.ticket-profile-alert strong{color:var(--neon-blue)}
     @media(max-width:420px){.top-user-row{gap:8px;padding:10px 8px}.top-user-value{font-size:10px}}
@@ -4347,18 +4348,20 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         return `
           <div class="top-users-group">
             <div class="top-users-group-title"><i class="fa-solid ${icon}"></i> ${escapeHtml(title)}</div>
+            <div class="top-users-table-head"><span>User</span><span style="text-align:right;">Submitted Answer</span></div>
             ${items.map((raw, idx) => {
               const u = normalize(raw);
               const rank = Number(u.rank || (idx + 1));
               const label = u.loginId || u.uid || "User";
-              const balance = u.balance.toFixed(2);
               const medal = rank <= 3 ? "👑" : String(rank);
               return `
-                <div class="top-user-row">
-                  <div class="top-user-number rank-${rank <= 3 ? rank : "other"}">${medal}</div>
-                  <div class="top-user-identity"><strong>${escapeHtml(label)}</strong></div>
-
-                </div>`;
+                <article class="top-user-row">
+                  <div class="top-user-identity">
+                    <span class="top-user-number rank-${rank <= 3 ? rank : "other"}">${medal}</span>
+                    <strong>${escapeHtml(label)}</strong>
+                  </div>
+                  <div class="top-user-submitted"><i class="fa-solid fa-paper-plane"></i><span>${u.submittedCount.toLocaleString()}</span></div>
+                </article>`;
             }).join("")}
           </div>`;
       };

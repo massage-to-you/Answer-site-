@@ -1437,19 +1437,22 @@
     .wd-tab-btn {
       padding: 12px;
       border-radius: 11px;
-      border: 1px solid var(--border-color);
+      border: 1px solid rgba(148,163,184,.25);
       background: var(--bg-dark);
       color: var(--text-muted);
       font-size: 14px;
       font-weight: 700;
       cursor: pointer;
-      transition: 0.2s;
+      transition: border-color .18s ease, background .18s ease, transform .18s ease, box-shadow .18s ease, color .18s ease;
     }
     .wd-tab-btn.active {
-      background: rgba(37, 99, 235, 0.22);
-      border-color: var(--neon-blue);
+      border: 2px solid #38bdf8;
+      background: rgba(37, 99, 235, .18);
       color: #fff;
+      transform: scale(1.035);
+      box-shadow: 0 0 0 1px rgba(56,189,248,.18), 0 5px 18px rgba(37,99,235,.22);
     }
+    .wd-tab-btn:active { transform: scale(.97); }
     .wd-summary-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;

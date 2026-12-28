@@ -110,6 +110,17 @@ td{color:#e2e8f0}
 @media(max-width:900px){.stats{grid-template-columns:repeat(2,1fr)}.form-grid-3{grid-template-columns:1fr}main{padding:14px}}
 @media(max-width:540px){.topbar{padding:8px 10px}.top-brand{font-size:12px}main{padding:10px}.page-head{align-items:flex-start;flex-wrap:wrap}.page-head h1{font-size:18px}.grid2,.form-grid,.form-grid-3,.detail-grid{grid-template-columns:1fr}.stat{padding:10px}.stat-num{font-size:20px}.modal-card{padding:13px}}
 
+/* Dedicated full-page user profile and My Answers review */
+.user-profile-answer{background:#080e1d;border:1px solid #ffffff16;border-radius:12px;padding:13px;margin:9px 0}
+.user-profile-answer-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:9px}
+.user-profile-answer h4{font-size:13px;margin:0 0 5px;color:#f8fafc}
+.user-profile-answer .answer-text{font-size:12px;line-height:1.7;color:#dbeafe;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}
+.user-profile-answer img{display:block;width:min(100%,420px);max-height:260px;object-fit:contain;background:#020617;border:1px solid #ffffff18;border-radius:9px;margin-top:9px}
+.user-profile-answer a{color:#7dd3fc;overflow-wrap:anywhere}
+.user-profile-answer-meta{display:flex;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:10px}
+.user-profile-stat{background:#080e1d;border:1px solid #ffffff14;border-radius:11px;padding:12px}
+.user-profile-stat small{display:block;color:var(--muted);font-size:10px}
+.user-profile-stat strong{display:block;font-size:19px;margin-top:6px}
 /* Premium responsive admin UI */
 .admin-reload-btn i{transition:transform .35s ease}.admin-reload-btn:hover i{transform:rotate(180deg)}
 .section.active{animation:adminSectionIn .32s ease both}
@@ -275,6 +286,17 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
      <div class="toolbar"><input class="search" id="userSearch" placeholder="Search Login ID or name"><select id="userFilter"><option value="all">All Status</option><option value="active">Active</option><option value="blocked">Blocked</option></select></div>
      <div class="actions" style="margin:10px 0;flex-wrap:wrap"><button class="btn danger" id="zeroSelectedBalances">Set Selected Balance to 0</button><button class="btn danger" id="zeroAllBalances">Set ALL Users Balance to 0</button><button class="btn secondary" id="syncDeleteCounts">Sync Delete Counts</button><span class="small">Balance buttons affect withdrawable balance only. Sync Delete Counts aligns deleteCount with unsuccessfulAnswers for all users.</span></div><div class="table-wrap"><table><thead><tr><th><input type="checkbox" id="selectAllUsers" aria-label="Select all visible users"></th><th>LOGIN ID</th><th>NAME</th><th>STATUS</th><th>BALANCE</th><th>DEPOSIT</th><th>VALID UNTIL</th><th>SUBMITTED</th><th>SUCCESS RATE</th><th>WORKUP FRAMES</th><th>WITHDRAW / DEPOSIT</th><th>ACTION</th></tr></thead><tbody id="usersBody"></tbody></table></div><div class="empty" id="usersEmpty">Loading...</div>
     </div>
+   </section>
+
+   <section id="section-userprofile" class="section">
+    <div class="page-head">
+     <div><h1 id="userProfilePageTitle">User Profile</h1><p id="userProfilePageSubtitle">Complete account information and submitted answers.</p></div>
+     <div class="actions" style="margin:0"><button class="btn secondary" id="userProfileBack"><i class="fa-solid fa-arrow-left"></i> Back to Users</button><button class="btn" id="userProfileEdit"><i class="fa-solid fa-pen"></i> Edit Profile</button></div>
+    </div>
+    <div class="stats" id="userProfileStats"></div>
+    <div class="panel"><div class="panel-head"><h3><i class="fa-solid fa-id-card"></i> Complete User Information</h3></div><div class="detail-grid" id="userProfileDetails"></div></div>
+    <div class="panel" style="margin-top:13px"><div class="panel-head"><h3><i class="fa-solid fa-clipboard-check"></i> My Answers — Submitted Work</h3><span class="tag info" id="userProfileAnswerCount">0 Answers</span></div><div id="userProfileAnswers" class="small">Loading answers...</div></div>
+    <div class="panel" style="margin-top:13px"><div class="panel-head"><h3><i class="fa-solid fa-arrows-rotate"></i> Renew Request History</h3></div><div id="userProfileRenew" class="small">Loading...</div></div>
    </section>
 
    <section id="section-workhistory" class="section">
@@ -1424,6 +1446,58 @@ $("usersBody").addEventListener("change",async e=>{
 $("refreshUsers").addEventListener("click",loadUsers);
 
 function detail(label,value){return `<div class="detail"><small>${esc(label)}</small><strong>${esc(value??"—")}</strong></div>`}
+function renderUserProfilePage(u){
+ const login=String(loginOf(u)||"");
+ const related=jobs.filter(j=>{
+  const author=String(j.authorUID||"");
+  const authorLogin=String(j.authorLoginId||"").toLowerCase();
+  const jobLogin=String(j.loginId||"").toLowerCase();
+  return author===u.id || author===login || authorLogin===login.toLowerCase() || jobLogin===login.toLowerCase();
+ }).filter(j=>j.visible!==false && !j.archived)
+ .sort((a,b)=>{
+  const time=x=>{const v=x.submittedAt||x.submitTime||x.createdAt||x.timestamp||x.date;const d=v?.toDate?v.toDate():new Date(v||0);return Number.isNaN(d.getTime())?0:d.getTime();};
+  return time(b)-time(a);
+ });
+ const reqs=renewRequests.filter(r=>String(r.uid||"")===u.id||String(r.loginId||"").toLowerCase()===login.toLowerCase()||String(r.userId||"")===u.id);
+ $("userProfilePageTitle").textContent=(u.name||"User")+" — Profile";
+ $("userProfilePageSubtitle").textContent="Login ID: "+login+" · Firebase UID: "+u.id;
+ $("userProfileStats").innerHTML=[
+  ["Balance",fmtMoney(calcBalanceOf(u))+" BDT"],
+  ["Deposit Balance",fmtMoney(u.depositBalance??0)+" BDT"],
+  ["Submitted",u.submittedCount??0],
+  ["Successful",u.successfulAnswers??0],
+  ["Unsuccessful",u.unsuccessfulAnswers??0],
+  ["Success Rate",successRateOf(u)+"%"]
+ ].map(([label,value])=>'<div class="user-profile-stat"><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong></div>').join("");
+ $("userProfileStats").style.display="grid";
+ $("userProfileStats").style.gridTemplateColumns="repeat(auto-fit,minmax(135px,1fr))";
+ $("userProfileStats").style.gap="10px";
+ $("userProfileDetails").innerHTML=
+  detail("LOGIN ID",login)+detail("FULL NAME",u.name||"—")+
+  detail("EMAIL",u.email||"—")+detail("FIREBASE UID",u.id)+
+  detail("STATUS",u.status||"active")+detail("VALID UNTIL",u.validUntil||"—")+
+  detail("TELEGRAM USERNAME",u.telegramUsername||"Not Provided")+
+  detail("AGE",u.age??"—")+detail("NATIONALITY",u.nationality||"—")+
+  detail("CREATED AT",bdDate(u.createdAt))+
+  detail("SUBMITTED COUNT",u.submittedCount??0)+detail("SUCCESSFUL ANSWERS",u.successfulAnswers??0)+
+  detail("UNSUCCESSFUL ANSWERS",u.unsuccessfulAnswers??0)+detail("DELETE COUNT",u.deleteCount??0)+
+  detail("DELETED COUNT",u.deletedCount??0)+detail("SUCCESS RATE",successRateOf(u)+"%")+
+  detail("LAST SUBMITTED JOB ID",u.lastSubmittedJobId||"—")+
+  detail("ACCOUNT CREATED",bdDate(u.createdAt))+
+  detail("UPDATED AT",bdDate(u.updatedAt));
+ $("userProfileAnswerCount").textContent=related.length+" Answers";
+ $("userProfileAnswers").innerHTML=related.length?related.map(j=>{
+  const jobId=j.jobId||j.id||j.docId||"—";
+  const answer=j.answer||j.submittedAnswer||j.userAnswer||"No answer text saved.";
+  const image=j.imageUrl||j.pictureUrl||j.image||j.photoUrl||"";
+  const link=j.answerUrl||j.url||j.link||"";
+  const safeLink=/^https?:\/\//i.test(String(link))?String(link):"";
+  const safeImage=/^(https?:\/\/|data:image\/)/i.test(String(image))?String(image):"";
+  const submitted=j.submittedAt||j.submitTime||j.createdAt||j.timestamp||j.date;
+  return '<article class="user-profile-answer"><div class="user-profile-answer-head"><div><h4>Job ID: '+esc(jobId)+'</h4><div class="user-profile-answer-meta"><span>'+esc(j.jobName||j.title||"Untitled Job")+'</span><span>Submitted: '+esc(bdDate(submitted))+'</span></div></div><span class="tag info">Submitted</span></div><div class="answer-text">'+esc(answer)+'</div>'+(safeLink?'<div class="small">Answer link: <a href="'+esc(safeLink)+'" target="_blank" rel="noopener noreferrer">'+esc(safeLink)+'</a></div>':"")+(safeImage?'<img src="'+esc(safeImage)+'" alt="Submitted answer image" loading="lazy">':"")+'</article>';
+ }).join(""):"No active submitted answers found for this user.";
+ $("userProfileRenew").innerHTML=reqs.length?reqs.map(r=>'<div class="detail" style="margin:6px 0"><b>'+esc(r.status||"pending")+'</b> · '+esc(bdDate(r.createdAt||r.timestamp))+'<br>'+esc(r.paymentMethod||"Renew")+' · '+esc(r.amount||"")+' · Trx: '+esc(r.trxId||"—")+' · Sender: '+esc(r.senderMobile||"—")+'</div>').join(""):"No renew requests found for this user.";
+}
 function openProfile(id){
  const u=users.find(x=>x.id===id);
  if(!u)return;
@@ -1432,20 +1506,13 @@ function openProfile(id){
  $("profileTitle").textContent=(u.name||"User")+" — Details";
  $("profileSubtitle").textContent="Login ID: "+login;
  $("profileDetails").innerHTML=
-  detail("LOGIN ID",login)+
-  detail("FIREBASE UID",u.id)+
-  detail("FULL NAME",u.name)+
-  detail("TELEGRAM USERNAME",u.telegramUsername||"Not Provided")+
-  detail("STATUS",u.status||"active")+
-  detail("VALID UNTIL",u.validUntil)+
-  detail("CALCULATED BALANCE",fmtMoney(calcBalanceOf(u)))+
-  detail("DEPOSIT BALANCE",fmtMoney(u.depositBalance??0))+
-  detail("CREATED AT",bdDate(u.createdAt))+
-  detail("SUBMITTED JOBS",u.submittedCount??0)+
-  detail("DELETED JOBS",u.deletedCount??0)+
-  detail("SUCCESSFUL ANSWERS",u.successfulAnswers??0)+
-  detail("UNSUCCESSFUL ANSWERS",u.unsuccessfulAnswers??0)+
-  detail("SUCCESS RATE",successRateOf(u)+"%");
+  detail("LOGIN ID",login)+detail("FIREBASE UID",u.id)+detail("FULL NAME",u.name)+
+  detail("EMAIL",u.email||"—")+detail("TELEGRAM USERNAME",u.telegramUsername||"Not Provided")+
+  detail("STATUS",u.status||"active")+detail("VALID UNTIL",u.validUntil)+
+  detail("CALCULATED BALANCE",fmtMoney(calcBalanceOf(u)))+detail("DEPOSIT BALANCE",fmtMoney(u.depositBalance??0))+
+  detail("CREATED AT",bdDate(u.createdAt))+detail("SUBMITTED JOBS",u.submittedCount??0)+
+  detail("DELETED JOBS",u.deletedCount??0)+detail("SUCCESSFUL ANSWERS",u.successfulAnswers??0)+
+  detail("UNSUCCESSFUL ANSWERS",u.unsuccessfulAnswers??0)+detail("SUCCESS RATE",successRateOf(u)+"%");
  $("editName").value=u.name||"";
  $("editValidity").value=u.validUntil||"";
  $("editDepositBalance").value=Number(u.depositBalance??0).toFixed(2);
@@ -1460,12 +1527,11 @@ function openProfile(id){
  $("profileStatus").textContent="";
  $("toggleProfileStatus").textContent=blocked(u)?"Activate User":"Deactivate User";
  $("toggleProfileStatus").className="btn "+(blocked(u)?"success":"danger");
- const related=jobs.filter(j=>j.authorUID===id||j.authorUID===login||j.authorLoginId===login||j.loginId===login);
- $("userJobsList").innerHTML=related.length?related.map(j=>`<div class="detail" style="margin:5px 0"><b>Job ${esc(j.id)}</b> · ${esc(j.jobName||"No title")}<br><span class="muted">${esc(j.answer||"No answer text")}</span></div>`).join(""):"No matching jobs found in the jobs collection.";
- const reqs=renewRequests.filter(r=>r.uid===id||r.loginId===login||r.userId===id);
- $("userRenewList").innerHTML=reqs.length?reqs.map(r=>`<div class="detail" style="margin:5px 0"><b>${esc(r.status||"pending")}</b> · ${esc(bdDate(r.createdAt||r.timestamp))}<br>${esc(r.paymentMethod||"Renew")} · ${esc(r.amount||"")} · ${esc(r.message||r.details||r.note||"")}</div>`).join(""):"No renew requests found for this user.";
- openModal("profileModal");
+ renderUserProfilePage(u);
+ go("userprofile");
 }
+$("userProfileBack").addEventListener("click",()=>go("users"));
+$("userProfileEdit").addEventListener("click",()=>openModal("profileModal"));
 
 function updateCalculatedFailure(){const submitted=Math.max(0,Number($("editSubmitted").value)||0),success=Math.max(0,Number($("editSuccess").value)||0);$("editFail").value=Math.max(0,submitted-Math.min(submitted,success));}
 $("editSubmitted").addEventListener("input",updateCalculatedFailure);

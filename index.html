@@ -4839,33 +4839,18 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
       currentUserData = userData || {};
       applyHomeLayoutAndTheme(siteSettingsCache.homeLayout || {});
-      // Keep the native loading screen until the first live profile snapshot has
-      // supplied the final wallet values; otherwise the app briefly shows 0 BDT.
-      let resolveInitialProfileSnapshot;
-      let initialProfileSnapshotResolved = false;
-      const initialProfileSnapshotReady = new Promise(resolve => {
-        resolveInitialProfileSnapshot = resolve;
-      });
-      const finishInitialProfileSnapshot = () => {
-        if (initialProfileSnapshotResolved) return;
-        initialProfileSnapshotResolved = true;
-        resolveInitialProfileSnapshot();
-      };
+      // Use the profile already fetched during startup as the first reliable
+      // account state. A realtime listener must never block the Home page from
+      // becoming ready: onSnapshot can remain pending when the device is offline
+      // or Firestore cannot establish its server stream.
       onSnapshot(doc(db, "users", currentUserDocId || user.uid), userSnap => {
-        // Firestore may emit an empty/stale local-cache snapshot before the
-        // authoritative server snapshot. Never replace the profile loaded at
-        // startup with that cache result or mark the app ready from it.
-        if (userSnap.metadata?.fromCache === true) return;
         if (!userSnap.exists()) {
           console.error("Authenticated user's Firestore profile document is missing:", currentUserDocId || user.uid);
-          window.__answerProfileMissing = true;
-          finishInitialProfileSnapshot();
           return;
         }
         currentUserData = userSnap.data() || {};
         // Mirror this account's latest Firestore profile balance immediately.
         // The public leaderboard contains only safe display fields, never private profile data.
-        const publicBalance = computeUserBalance(currentUserData);
         setDoc(doc(db, "publicTopUsers", currentUserDocId || user.uid), {
           uid: user.uid,
           loginId: String(currentUserData.loginId || ""),
@@ -4875,7 +4860,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           unsuccessfulAnswers: Math.max(
             Number(Array.isArray(currentUserData.unsuccessfulJobIds) ? new Set(currentUserData.unsuccessfulJobIds.map(String)).size : 0),
             Number(currentUserData.unsuccessfulAnswers || 0)
-          )}).catch(err => console.warn("Public Top Users self-sync failed:", err));
+          )
+        }).catch(err => console.warn("Public Top Users self-sync failed:", err));
         renderUserWallets();
         renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
         const validityInput = document.getElementById("prof-validity");
@@ -4883,14 +4869,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         applyHomeLayoutAndTheme(siteSettingsCache.homeLayout || {});
         const nowExpired = checkAccountExpiration(currentUserData);
         if (nowExpired !== isCurrentUserExpired) applyExpiredAccountState(nowExpired);
-        if (userSnap.metadata?.fromCache === false || userSnap.metadata === undefined) {
-          finishInitialProfileSnapshot();
-        }
       }, err => {
-        // A failed server profile read is NOT a ready state. Keep both the
-        // website loading overlay and native splash visible; never expose
-        // placeholder wallet values as if the Home page had loaded.
-        console.error("Initial user profile could not be loaded from Firestore:", err);
+        // Keep the already-loaded startup profile and let Home continue.
+        // A realtime listener failure must not leave the native APK splash stuck.
+        console.error("Realtime user profile listener failed:", err);
       });
       const loginIdDisplay = userData?.loginId || user.email?.split("@")[0] || user.uid;
       document.getElementById("ui-user-uid").textContent = "ID: " + loginIdDisplay;
@@ -4904,14 +4886,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
       renderUserWallets();
       updateAdminHeaderButtonVisibility();
-      await initialProfileSnapshotReady;
-      if (window.__answerProfileMissing) {
-        document.body.style.visibility = "visible";
-        hideSmoothReloadSpinner();
-        signalNativePageReady();
-        await window.uiAlert("Your account profile could not be found in the database. Please contact support.", "Profile Not Found");
-        return;
-      }
       // Do not release the app shell until the initial Home jobs query succeeds.
       // On a Firestore read error, keep the loading interface visible instead of
       // showing an incomplete Home page with empty data.

@@ -5915,8 +5915,9 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     function showMyAnswerDetails(item) {
       const overlay = document.createElement("div");
       overlay.className = "my-answer-details-backdrop";
-      const imageUrl = String(item.imageUrl || item.imageURL || item.picture || item.photoUrl || "").trim();
-      const jobLink = String(item.jobLink || item.link || item.url || "").trim();
+      // Match the exact field names saved by Post Answer.
+      const imageUrl = String(item.imageUrl || item.image || item.imageURL || item.picture || item.photoUrl || "").trim();
+      const jobLink = String(item.platformLink || item.youtubeLink || item.jobLink || item.link || item.url || "").trim();
       const submitted = item.submittedAt || item.submitTime || item.createdAt || item.timestamp || item.date || "";
       let submittedText = "Not available";
       try {
@@ -5933,7 +5934,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             ${safeImage ? `<img class="my-answer-details-image" src="${escapeHtml(safeImage)}" alt="Submitted picture" loading="lazy">` : ""}
             <div class="my-answer-detail-row"><span>Job ID</span><strong>${escapeHtml(item.jobId || item.id || "—")}</strong></div>
             <div class="my-answer-detail-row"><span>Job Name</span><strong>${escapeHtml(item.jobName || "—")}</strong></div>
-            <div class="my-answer-detail-row"><span>Category</span><strong>${escapeHtml(item.category || item.jobCategory || item.catagory || "—")}</strong></div>
+            <div class="my-answer-detail-row"><span>Category</span><strong>${escapeHtml(item.platformCategory || item.category || item.jobCategory || item.catagory || "—")}</strong></div>
             <div class="my-answer-detail-row"><span>Link</span><strong>${safeLink ? `<a href="${escapeHtml(safeLink)}" target="_blank" rel="noopener noreferrer">Open link</a>` : "Not available"}</strong></div>
             <div class="my-answer-detail-block"><span>Answer</span><p>${escapeHtml(item.answer || "—")}</p></div>
             <div class="my-answer-detail-row"><span>Submitted</span><strong>${escapeHtml(submittedText)}</strong></div>
@@ -5943,6 +5944,18 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const onKey = event => { if (event.key === "Escape") close(); };
       overlay.addEventListener("click", event => { if (event.target === overlay) close(); });
       overlay.querySelector(".my-answer-details-close")?.addEventListener("click", close);
+      const previewImage = overlay.querySelector(".my-answer-details-image");
+      previewImage?.addEventListener("click", () => {
+        const zoom = document.createElement("div");
+        zoom.style.cssText = "position:fixed;inset:0;z-index:10060;background:rgba(0,0,0,.94);display:flex;align-items:center;justify-content:center;padding:12px;cursor:zoom-out";
+        const enlarged = document.createElement("img");
+        enlarged.src = safeImage;
+        enlarged.alt = "Submitted picture";
+        enlarged.style.cssText = "max-width:100%;max-height:100%;object-fit:contain";
+        zoom.appendChild(enlarged);
+        zoom.addEventListener("click", () => zoom.remove());
+        document.body.appendChild(zoom);
+      });
       document.addEventListener("keydown", onKey);
       document.body.appendChild(overlay);
     }

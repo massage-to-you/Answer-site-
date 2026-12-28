@@ -496,7 +496,7 @@ service cloud.firestore {
           .affectedKeys().hasOnly([
             "unsuccessfulAnswers", "deleteCount",
             "unsuccessfulJobIds", "successfulAnswers",
-            "successRate", "balance", ,
+            "successRate", "balance",
             "updatedAt", "lastArchivedJobId"
           ]);
     }
@@ -625,7 +625,7 @@ service cloud.firestore {
           .hasOnly([
             "unsuccessfulAnswers", "deleteCount",
             "unsuccessfulJobIdsV2", "successfulAnswers",
-            "successRate", "balance", ,
+            "successRate", "balance",
             "updatedAt", "lastArchivedJobId"
           ]);
     }

@@ -156,7 +156,6 @@ service cloud.firestore {
             "successfulAnswers",
             "successRate",
             "balance",
-            ,
             "lastSubmittedJobId",
             "updatedAt"
           ]) &&

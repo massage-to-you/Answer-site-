@@ -97,7 +97,7 @@ describe("Answer Site manual delete Firestore rules", () => {
       jobData = snap.data();
     });
 
-    const db = testEnv.authenticatedContext(uid).firestore();
+    const db = testEnv.authenticatedContext(uid, { firebase: { sign_in_provider: "password" } }).firestore();
     await assertSucceeds(
       setDoc(doc(db, "archivedJobs", jobId), archiveData(jobData))
     );
@@ -110,7 +110,7 @@ describe("Answer Site manual delete Firestore rules", () => {
       await setDoc(doc(db, "archivedJobs", jobId), archiveData(jobSnap.data()));
     });
 
-    const db = testEnv.authenticatedContext(uid).firestore();
+    const db = testEnv.authenticatedContext(uid, { firebase: { sign_in_provider: "password" } }).firestore();
     await assertSucceeds(deleteDoc(doc(db, "jobs", jobId)));
   });
 
@@ -121,12 +121,12 @@ describe("Answer Site manual delete Firestore rules", () => {
       await setDoc(doc(db, "archivedJobs", jobId), archiveData(jobSnap.data()));
     });
 
-    const db = testEnv.authenticatedContext(uid).firestore();
+    const db = testEnv.authenticatedContext(uid, { firebase: { sign_in_provider: "password" } }).firestore();
     await assertSucceeds(updateDoc(doc(db, "users", uid), profileUpdate()));
   });
 
   it("allows the complete atomic archive + delete + counter transaction", async () => {
-    const db = testEnv.authenticatedContext(uid).firestore();
+    const db = testEnv.authenticatedContext(uid, { firebase: { sign_in_provider: "password" } }).firestore();
     const jobRef = doc(db, "jobs", jobId);
     const archiveRef = doc(db, "archivedJobs", jobId);
     const userRef = doc(db, "users", uid);
@@ -184,7 +184,7 @@ describe("Answer Site manual delete Firestore rules", () => {
 
 describe("Manual delete reads the live deduction setting in the transaction", () => {
   it("reads siteSettings/home first and deducts the configured 5", async () => {
-    const db = testEnv.authenticatedContext(uid).firestore();
+    const db = testEnv.authenticatedContext(uid, { firebase: { sign_in_provider: "password" } }).firestore();
     const settingsRef = doc(db, "siteSettings", "home");
     const jobRef = doc(db, "jobs", jobId);
     const archiveRef = doc(db, "archivedJobs", jobId);

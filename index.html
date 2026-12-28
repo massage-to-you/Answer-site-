@@ -3968,6 +3968,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       renderUserWallets();
     }
 
+    function getPlatformCategories(){
+      const defaults=[{key:"YouTube",name:"YouTube",required:false},{key:"Facebook",name:"Facebook",required:false},{key:"Telegram",name:"Telegram",required:false}];
+      const saved=Array.isArray(formBuilderConfig.platformCategories)?formBuilderConfig.platformCategories:[];
+      return defaults.map(base=>{const item=saved.find(x=>x&&x.key===base.key)||{};return {...base,name:String(item.name||base.name),required:typeof item.required==="boolean"?item.required:base.required};});
+    }
+
     window.selectPostCategory = function(category) {
       const allowed = ["YouTube", "Facebook", "Telegram"];
       if (!allowed.includes(category)) return;
@@ -3986,10 +3992,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
     window.updatePostLinkLabel = function() {
       const category = document.getElementById("post-link-category")?.value || "YouTube";
+      const categoryCfg = getPlatformCategories().find(x=>x.key===category) || {name:category,required:false};
+      const linkCfg = (Array.isArray(formBuilderConfig.standardFields)?formBuilderConfig.standardFields:[]).find(x=>x&&x.key==="youtubeLink") || {};
+      const linkName = String(linkCfg.label||"link").trim();
       const label = document.getElementById("post-platform-link-label");
       const input = document.getElementById("post-platform-link");
-      if (label) label.textContent = category + " link (optional)";
-      if (input) input.placeholder = "Paste " + category + " link";
+      if (label) label.textContent = categoryCfg.name + " " + linkName + (categoryCfg.required ? " *" : " (optional)");
+      if (input) { input.placeholder = "Paste " + categoryCfg.name + " link"; input.required = Boolean(categoryCfg.required); }
       document.querySelectorAll(".post-category-option").forEach(button => {
         const selected = button.dataset.category === category;
         button.classList.toggle("is-selected", selected);
@@ -4023,6 +4032,17 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const answerCfg = getStd("answer", "Answer (write without surrounding brackets)", true, true);
       const imageCfg = getStd("image", "Upload Image (16:9)", false, true);
       const ytCfg = getStd("youtubeLink", "YouTube Video Link (Optional)", false, true);
+      const categoryConfigs = getPlatformCategories();
+      const categorySelect = document.getElementById("post-link-category");
+      if (categorySelect) {
+        const selectedCategory = categorySelect.value || "YouTube";
+        categorySelect.innerHTML = categoryConfigs.map(c=>`<option value="${escapeHtml(c.key)}">${escapeHtml(c.name)}</option>`).join("");
+        categorySelect.value = categoryConfigs.some(c=>c.key===selectedCategory)?selectedCategory:"YouTube";
+      }
+      document.querySelectorAll(".post-category-option").forEach(button=>{
+        const cfg=categoryConfigs.find(c=>c.key===button.dataset.category);
+        if(cfg){const span=button.querySelector("span");if(span)span.textContent=cfg.name;}
+      });
 
       const jobNameEl = document.getElementById("post-job-name");
       if (jobNameEl) {
@@ -4077,6 +4097,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         }
         ytEl.required = Boolean(ytCfg.visible && ytCfg.required);
       }
+      window.updatePostLinkLabel();
 
       const container = document.getElementById("admin-custom-post-fields");
       if (!container) return;
@@ -4110,6 +4131,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           const d = snap.data() || {};
           formBuilderConfig.fields = Array.isArray(d.fields) ? d.fields : [];
           formBuilderConfig.standardFields = Array.isArray(d.standardFields) ? d.standardFields : [];
+          formBuilderConfig.platformCategories = Array.isArray(d.platformCategories) ? d.platformCategories : [];
           formBuilderConfig.jobIdLength = Number.isInteger(Number(d.jobIdLength)) ? Number(d.jobIdLength) : 5;
           formBuilderConfig.jobIdDigitsOnly = d.jobIdDigitsOnly !== false;
           formBuilderConfig.defaultNumberLength = Number.isInteger(Number(d.defaultNumberLength)) ? Number(d.defaultNumberLength) : 11;
@@ -4125,6 +4147,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const d = snap.data() || {};
       formBuilderConfig.fields = Array.isArray(d.fields) ? d.fields : [];
       formBuilderConfig.standardFields = Array.isArray(d.standardFields) ? d.standardFields : [];
+          formBuilderConfig.platformCategories = Array.isArray(d.platformCategories) ? d.platformCategories : [];
       formBuilderConfig.jobIdLength = Number.isInteger(Number(d.jobIdLength)) ? Number(d.jobIdLength) : 5;
       formBuilderConfig.jobIdDigitsOnly = d.jobIdDigitsOnly !== false;
       formBuilderConfig.defaultNumberLength = Number.isInteger(Number(d.defaultNumberLength)) ? Number(d.defaultNumberLength) : 11;

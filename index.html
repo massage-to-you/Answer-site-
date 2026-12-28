@@ -958,6 +958,19 @@
       margin: 0 auto;
     }
 
+    /* Every page section should use the full app content area, like My Answers.
+       Remove the leftover panel-sized background, inset spacing and width limit. */
+    main > .view-section > .panel-card {
+      background: transparent !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      padding: 0 !important;
+      width: 100% !important;
+      max-width: none !important;
+      margin: 0 !important;
+    }
+
     /* Keep one consistent outer app frame: remove decorative borders from
        inner section containers and their section-heading separators. */
     .panel-card,

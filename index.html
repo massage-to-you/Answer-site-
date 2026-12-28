@@ -3069,10 +3069,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     function computeUserBalance(uData) {
       if (!uData) return 0;
       const saved = Number(uData.balance);
-      if (uData.balance !== undefined && uData.balance !== null && uData.balance !== "" && Number.isFinite(saved)) return Math.max(0, saved);
-      const override = Number(uData.balanceOverride);
-      if (uData.balanceOverride !== undefined && uData.balanceOverride !== null && uData.balanceOverride !== "" && Number.isFinite(override)) return Math.max(0, override);
-      return 0;
+      return uData.balance !== undefined && uData.balance !== null && uData.balance !== "" && Number.isFinite(saved) ? Math.max(0, saved) : 0;
     }
 
     function renderUserWallets() {
@@ -3333,7 +3330,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         });
         batch.update(userRef, {
           balance: nextBal,
-          balanceOverride: nextBal,
           withdrawnTotal,
           updatedAt: now
         });
@@ -3348,7 +3344,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         });
         await batch.commit();
         currentUserData.balance = nextBal;
-        currentUserData.balanceOverride = nextBal;
         currentUserData.withdrawnTotal = Number((Number(currentUserData.withdrawnTotal || 0) + amount).toFixed(2));
         renderUserWallets();
         e.target.reset();
@@ -4741,7 +4736,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         currentUserDocId = null;
         currentUserData = {
           uid: user.uid, loginId: "demo01", name: "Demo User",
-          balance: 100, balanceOverride: 100, depositBalance: 100,
           status: "active", validUntil: "Demo Mode",
           submittedCount: 0, successfulAnswers: 0
         };
@@ -5625,8 +5619,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             successRateType: typeof freshUser.successRate,
             balance: freshUser.balance,
             balanceType: typeof freshUser.balance,
-            balanceOverride: freshUser.balanceOverride,
-            balanceOverrideType: typeof freshUser.balanceOverride,
             unsuccessfulJobIdsType: Array.isArray(freshUser.unsuccessfulJobIds)
               ? "array"
               : typeof freshUser.unsuccessfulJobIds,
@@ -5744,7 +5736,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             ", successfulAnswers=" + String(p.successfulAnswers) + " (" + p.successfulAnswersType + ")" +
             ", successRate=" + String(p.successRate) + " (" + p.successRateType + ")" +
             ", balance=" + String(p.balance) + " (" + p.balanceType + ")" +
-            ", balanceOverride=" + String(p.balanceOverride) + " (" + p.balanceOverrideType + ")" +
             ", unsuccessfulJobIds=" + p.unsuccessfulJobIdsType + "[" + String(p.unsuccessfulJobIdsLength) + "]" +
             ", previousLastJob=" + String(p.previousLastSubmittedJobId) +
             ", profileUidType=" + p.profileUidType +

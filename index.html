@@ -3942,7 +3942,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (metaEl) metaEl.innerHTML = `Submitted Jobs: ${stats.submitted}<br>Unsuccessful Jobs (Updated/Deleted): ${stats.unsuccessful}<br>Successful Jobs: ${stats.successful}`;
     }
 
-    function buildUnsuccessfulProfileUpdate(userData, jobId, archiveId) {
+    function buildUnsuccessfulProfileUpdate(userData, jobId, archiveId, deduction = 0) {
       const oldIds = Array.isArray(userData.unsuccessfulJobIdsV2) ? [...userData.unsuccessfulJobIdsV2] : [];
       const id = String(jobId || archiveId || "").trim();
       if (!id) throw new Error("Missing Job ID.");
@@ -3951,10 +3951,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const nextCount = Math.max(0, Number(userData.unsuccessfulAnswers || 0)) + 1;
       if (nextCount > submitted) throw new Error("Unsuccessful count cannot exceed submitted jobs.");
       const successful = Math.max(0, submitted - nextCount);
+      const oldBalance = Math.max(0, Number(userData.balance || 0));
+      const safeDeduction = Math.max(0, Number(deduction) || 0);
       return {
         unsuccessfulAnswers: nextCount, deleteCount: nextCount,
         unsuccessfulJobIdsV2: [...oldIds, id], successfulAnswers: successful,
         successRate: submitted ? Number((successful / submitted * 100).toFixed(2)) : 0,
+        balance: Math.max(0, oldBalance - safeDeduction),
         lastArchivedJobId: String(archiveId || id), updatedAt: new Date().toISOString()
       };
     }
@@ -5817,6 +5820,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       try {
       await runTransaction(db, async (transaction) => {
         // All transaction reads must happen before any writes.
+        diagnosticStage = "Reading siteSettings/home";
+        const settingsRef = doc(db, "siteSettings", "home");
+        const settingsSnap = await transaction.get(settingsRef);
+        const settingsData = settingsSnap.exists() ? (settingsSnap.data() || {}) : {};
+        const deductionPerFail = Math.max(0, Number(settingsData.deductionPerFail) || 0);
         diagnosticStage = "Reading jobs/" + normalizedJobId;
         const jobSnap = await transaction.get(jobRef);
         diagnosticStage = "Reading archivedJobs/" + normalizedJobId;
@@ -5835,7 +5843,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
         const userData = userSnap.data() || {};
         const profileUpdate = buildUnsuccessfulProfileUpdate(
-          userData, normalizedJobId, normalizedJobId
+          userData, normalizedJobId, normalizedJobId, deductionPerFail
         );
 
         deletedJob = job;

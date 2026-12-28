@@ -4943,14 +4943,24 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     window.backWindow = function(frameId) {
       const frame = document.getElementById(frameId);
       if (!frame) return;
+
+      // In the Android app each WorkUp window is a separate native WebView.
+      // Ask that WebView to navigate its own history; do not reload its URL.
+      if (window.AnswerNativeBridge &&
+          typeof window.AnswerNativeBridge.goBackFrame === "function") {
+        window.AnswerNativeBridge.goBackFrame(frameId);
+        return;
+      }
+
+      // In a normal browser, cross-origin iframe history is protected by the
+      // same-origin policy. Only attempt history.back() when same-origin access
+      // is actually available; otherwise explain the browser limitation.
       try {
-        // Navigate the existing iframe history instead of changing its src.
-        // This keeps the previous document in its normal browser history,
-        // including its scroll position whenever the site restores it.
-        frame.contentWindow.history.back();
+        const frameWindow = frame.contentWindow;
+        void frameWindow.location.href;
+        frameWindow.history.back();
       } catch (error) {
-        console.warn("Could not navigate iframe history:", error);
-        showToast("Could not go back on this page.");
+        showToast("Browser security does not allow the site to control this page's Back history. Use the Back button inside WorkUpJob.");
       }
     };
 

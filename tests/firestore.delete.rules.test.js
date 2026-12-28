@@ -177,6 +177,56 @@ describe("Answer Site manual delete Firestore rules", () => {
     expect(userDataAfter.unsuccessfulJobIdsV2).toEqual([jobId]);
   });
 
+  it("keeps manual deleteCount separate from earlier automatic failures", async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await updateDoc(doc(ctx.firestore(), "users", uid), {
+        unsuccessfulAnswers: 3,
+        deleteCount: 1,
+        successfulAnswers: 10,
+        successRate: 76.92,
+        unsuccessfulJobIdsV2: ["old-auto-1", "old-auto-2", "old-auto-3"]
+      });
+    });
+
+    const db = testEnv.authenticatedContext(uid, { firebase: { sign_in_provider: "password" } }).firestore();
+    const jobRef = doc(db, "jobs", jobId);
+    const archiveRef = doc(db, "archivedJobs", jobId);
+    const userRef = doc(db, "users", uid);
+
+    await assertSucceeds(runTransaction(db, async (tx) => {
+      const jobSnap = await tx.get(jobRef);
+      const archiveSnap = await tx.get(archiveRef);
+      const userSnap = await tx.get(userRef);
+      if (!jobSnap.exists() || archiveSnap.exists() || !userSnap.exists()) {
+        throw new Error("Unexpected test fixture state");
+      }
+
+      tx.set(archiveRef, archiveData(jobSnap.data()));
+      tx.delete(jobRef);
+      tx.update(userRef, {
+        unsuccessfulAnswers: 4,
+        deleteCount: 2,
+        unsuccessfulJobIdsV2: [
+          "old-auto-1", "old-auto-2", "old-auto-3", jobId
+        ],
+        successfulAnswers: 9,
+        successRate: 69.23,
+        balance: 95,
+        lastArchivedJobId: jobId,
+        updatedAt: new Date().toISOString()
+      });
+      tx.set(doc(db, "publicTopUsers", uid), {
+        uid,
+        loginId: "",
+        name: "",
+        balance: 95,
+        submittedCount: 13,
+        successfulJobs: 9,
+        unsuccessfulAnswers: 4
+      });
+    }));
+  });
+
   it("rejects a non-owner attempting to delete another user's job", async () => {
     const otherDb = testEnv.authenticatedContext("not-the-owner").firestore();
     await assertFails(deleteDoc(doc(otherDb, "jobs", jobId)));

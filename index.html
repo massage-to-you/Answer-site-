@@ -4061,7 +4061,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           grp.dataset.formOrderKey="jobName";
           grp.dataset.formOrder=String(jobNameCfg.order);
           const lbl = grp.querySelector("label");
-          if (lbl) lbl.textContent = jobNameCfg.label;
+          if (lbl) lbl.textContent = jobNameCfg.label + (jobNameCfg.visible && jobNameCfg.required ? " *" : "");
           grp.style.display = jobNameCfg.visible ? "" : "none";
         }
         jobNameEl.required = Boolean(jobNameCfg.visible && jobNameCfg.required);
@@ -4074,7 +4074,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           grp.dataset.formOrderKey="jobId";
           grp.dataset.formOrder=String(jobIdCfg.order);
           const lbl = grp.querySelector("label");
-          if (lbl) lbl.textContent = jobIdCfg.label;
+          if (lbl) lbl.textContent = jobIdCfg.label + (jobIdCfg.visible && jobIdCfg.required ? " *" : "");
           grp.style.display = jobIdCfg.visible ? "" : "none";
         }
         jobIdInput.required = Boolean(jobIdCfg.visible && jobIdCfg.required);

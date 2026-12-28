@@ -2147,6 +2147,38 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     .wd-mini-card,.result-box,.info-accordion,.faq-item,.support-channel-card,.my-answer-card,.job-card,.history-card{background:linear-gradient(155deg,rgba(15,27,48,.96),rgba(7,14,28,.98));box-shadow:0 8px 22px rgba(0,0,0,.20),inset 0 1px 0 rgba(255,255,255,.035)}
     .app-fixed-footer{background:rgba(3,8,19,.96);border-top:1px solid rgba(56,189,248,.20);box-shadow:0 -8px 24px rgba(0,0,0,.28);backdrop-filter:blur(14px)}
     @media(prefers-reduced-motion:no-preference){.form-control,.primary-btn,.post-category-option,.pay-pill,.support-channel-card{transition-duration:.22s}}
+
+    /* Disable press-scale/zoom feedback only on the requested controls. */
+    .post-category-option,
+    .pay-pill,
+    .wd-tab-btn,
+    .support-channel-card,
+    #nav-ticket,
+    #nav-wallet-wd,
+    #homeBalanceBox,
+    #homeDepositBox {
+      -webkit-tap-highlight-color: transparent;
+    }
+    .post-category-option:active,
+    .pay-pill:active,
+    .wd-tab-btn:active,
+    .support-channel-card:active,
+    #nav-ticket:active,
+    #nav-wallet-wd:active,
+    #homeBalanceBox:active,
+    #homeDepositBox:active {
+      transform: none !important;
+    }
+    .wd-tab-btn.active {
+      transform: none !important;
+    }
+    #homeBalanceBox:hover,
+    #homeDepositBox:hover,
+    #homeBalanceBox:active,
+    #homeDepositBox:active {
+      transform: none !important;
+    }
+
 </style>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./app-icon.svg" type="image/svg+xml">

@@ -227,6 +227,30 @@ describe("Answer Site manual delete Firestore rules", () => {
     }));
   });
 
+  it("allows owner delete when a legacy profile uid field contains the login ID", async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await updateDoc(doc(ctx.firestore(), "users", uid), { uid: "user021", loginId: "user021" });
+    });
+
+    const db = testEnv.authenticatedContext(uid, { firebase: { sign_in_provider: "password" } }).firestore();
+    const jobRef = doc(db, "jobs", jobId);
+    const archiveRef = doc(db, "archivedJobs", jobId);
+    const userRef = doc(db, "users", uid);
+
+    await assertSucceeds(runTransaction(db, async (tx) => {
+      const jobSnap = await tx.get(jobRef);
+      const archiveSnap = await tx.get(archiveRef);
+      const userSnap = await tx.get(userRef);
+      if (!jobSnap.exists() || archiveSnap.exists() || !userSnap.exists()) throw new Error("Unexpected test fixture state");
+      tx.set(archiveRef, archiveData(jobSnap.data()));
+      tx.delete(jobRef);
+      tx.update(userRef, { ...profileUpdate(), lastArchivedJobId: jobId });
+      tx.set(doc(db, "publicTopUsers", uid), {
+        uid, loginId: "user021", name: "", balance: 95, submittedCount: 13,
+        successfulJobs: 12, unsuccessfulAnswers: 1
+      });
+    }));
+  });
   it("rejects a non-owner attempting to delete another user's job", async () => {
     const otherDb = testEnv.authenticatedContext("not-the-owner").firestore();
     await assertFails(deleteDoc(doc(otherDb, "jobs", jobId)));

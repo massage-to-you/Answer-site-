@@ -2699,7 +2699,7 @@ async function saveFormBuilderHandler(){
    visible:f.visible!==false,
    order:Math.max(1,Number(f.order)||((STANDARD_FIELD_DEFAULTS.findIndex(x=>x.key===f.key)+1)*10))
   }));
-  fields=cleanStandard;
+  fields=cleanCustom;
   standardFields=cleanStandard;
   const payload={
    fields:cleanCustom,

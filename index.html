@@ -4851,7 +4851,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         initialProfileSnapshotResolved = true;
         resolveInitialProfileSnapshot();
       };
-      const profileSnapshotFallback = setTimeout(finishInitialProfileSnapshot, 6000);
       onSnapshot(doc(db, "users", currentUserDocId || user.uid), userSnap => {
         if (!userSnap.exists()) {
           finishInitialProfileSnapshot();
@@ -4879,7 +4878,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         const nowExpired = checkAccountExpiration(currentUserData);
         if (nowExpired !== isCurrentUserExpired) applyExpiredAccountState(nowExpired);
         if (userSnap.metadata?.fromCache === false || userSnap.metadata === undefined) {
-          clearTimeout(profileSnapshotFallback);
           finishInitialProfileSnapshot();
         }
       }, err => {
@@ -4900,12 +4898,15 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       renderUserWallets();
       updateAdminHeaderButtonVisibility();
       await initialProfileSnapshotReady;
-      // Re-render from the latest profile snapshot immediately before showing the page.
+      // Do not release the app shell until the initial Home data is also ready.
+      // loadAllJobs handles its own read errors and always settles.
+      await loadAllJobs();
+      // Re-render from the latest server profile immediately before showing the page.
       renderUserWallets();
       updateAdminHeaderButtonVisibility();
       // Show the main portal as soon as authentication and the user profile are ready.
       // Non-critical panels load after first paint so slow history/jobs queries do not block reload.
-      const expired = checkAccountExpiration(userData);
+      const expired = checkAccountExpiration(currentUserData);
       document.body.style.visibility = "visible";
       applyExpiredAccountState(expired);
       loadMyDwHistory();

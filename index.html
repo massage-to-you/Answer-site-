@@ -2484,6 +2484,187 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       #view-home #homeNoticePanel:active,#view-home #homeGuidePanel:active,#view-home #homeRulesPanel:active{transform:translateY(1px);box-shadow:0 2px 0 #0b1a2d,0 5px 12px rgba(0,0,0,.24)!important}
     }
 
+
+/* ===== Wallet page: screenshot-matched premium 3D redesign ===== */
+#view-wallet-wd .panel-card{
+  padding:18px;
+  border:1px solid rgba(129,151,185,.25);
+  border-radius:22px;
+  background:linear-gradient(150deg,#111a2d 0%,#0d1424 55%,#101a2d 100%);
+  box-shadow:0 4px 0 #080e1a,0 12px 28px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.055);
+}
+#view-wallet-wd .wallet-page-header{
+  min-height:70px;
+  display:flex;
+  align-items:center;
+  gap:13px;
+  padding:0 0 17px;
+  margin-bottom:17px;
+  border-bottom:1px solid rgba(135,157,194,.12);
+}
+#view-wallet-wd .wallet-page-header .back-home-btn{
+  width:42px;height:42px;flex:0 0 42px;
+  border-radius:13px;
+  border:1px solid rgba(139,163,204,.2);
+  color:#8bbcff;
+  background:linear-gradient(145deg,#202d43,#121d31);
+  box-shadow:0 3px 0 #080f1d,0 6px 12px #0005,inset 0 1px 0 #ffffff16;
+}
+#view-wallet-wd .wallet-page-title-icon{
+  width:46px;height:46px;flex:0 0 46px;
+  display:grid;place-items:center;
+  border-radius:13px;
+  color:#78adff;font-size:22px;
+  background:linear-gradient(145deg,#1b2c49,#121d32);
+  border:1px solid rgba(115,160,231,.13);
+  box-shadow:0 4px 0 #0a1426,0 7px 13px #0005,inset 0 1px 0 #ffffff18;
+}
+#view-wallet-wd .wallet-page-header h3{
+  margin:0;color:#f2f6ff;font-size:clamp(19px,4.5vw,25px);
+  font-weight:800;letter-spacing:-.45px;
+}
+#view-wallet-wd #wallet-wd-marquee{
+  margin:0 0 16px!important;
+  padding:8px 11px!important;
+  border-radius:10px;
+  border:1px solid rgba(110,151,215,.14);
+  background:rgba(31,54,88,.28);
+  box-shadow:inset 0 1px 0 #ffffff08;
+}
+#view-wallet-wd .wd-summary-grid{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;margin-bottom:16px;
+}
+#view-wallet-wd .wd-mini-card{
+  min-width:0;min-height:76px;padding:13px 12px;
+  border:1px solid rgba(135,154,190,.22);
+  border-radius:15px;
+  background:linear-gradient(145deg,#1b2435,#141d2d 70%,#111a29);
+  box-shadow:0 2px 0 #0a1220,0 6px 12px rgba(0,0,0,.27),inset 0 1px 0 rgba(255,255,255,.07);
+}
+#view-wallet-wd .wd-mini-label{
+  color:#aab8ce;font-size:11px;font-weight:700;letter-spacing:.15px;
+}
+#view-wallet-wd .wd-mini-val{
+  margin-top:6px;font-size:clamp(17px,4vw,21px);
+  font-weight:850;letter-spacing:.1px;
+}
+#view-wallet-wd .wd-tabs{
+  display:grid;grid-template-columns:1fr 1fr;gap:5px;
+  padding:5px;margin:0 0 21px;
+  border:1px solid rgba(112,133,169,.13);
+  border-radius:15px;
+  background:linear-gradient(145deg,#111b2b,#172235);
+  box-shadow:inset 0 2px 6px #0005,0 3px 7px #0003;
+}
+#view-wallet-wd .wd-tab-btn{
+  min-height:48px;padding:10px 8px;
+  border:1px solid transparent;border-radius:11px;
+  color:#aab7cc;background:transparent;
+  font-size:14px;font-weight:800;
+  box-shadow:none;transform:none;
+}
+#view-wallet-wd .wd-tab-btn.active{
+  border:1px solid rgba(111,165,255,.65);
+  color:#fff;
+  background:linear-gradient(110deg,#2868ec,#2860dc 55%,#3476f4);
+  box-shadow:0 3px 0 #1745ad,0 6px 13px rgba(30,91,225,.34),inset 0 1px 0 #ffffff35;
+  transform:translateY(-1px);
+}
+#view-wallet-wd form .form-group{margin-bottom:17px}
+#view-wallet-wd form .form-group>label{
+  display:block;margin:0 0 9px;
+  color:#9fc3ff;font-size:13px;font-weight:750;
+}
+#view-wallet-wd .payment-methods{
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:9px;margin:0 0 18px;
+}
+#view-wallet-wd .pay-pill{
+  min-height:76px;padding:9px 6px;
+  border:1px solid rgba(135,153,184,.22);
+  border-radius:14px;
+  background:linear-gradient(145deg,#1b2434,#141d2b);
+  box-shadow:0 2px 0 #0a1220,0 5px 10px #0004,inset 0 1px 0 #ffffff0b;
+  transition:transform .18s,border-color .18s,box-shadow .18s,background .18s;
+}
+#view-wallet-wd .pay-pill img{
+  width:48px;height:48px;min-width:48px;
+  padding:3px;border-radius:9px;background:#fff;
+  object-fit:contain;
+  box-shadow:0 2px 5px #0003;
+}
+#view-wallet-wd .pay-pill.active{
+  border:2px solid #397cff;
+  background:linear-gradient(145deg,#1c2b49,#17243b);
+  box-shadow:0 0 0 1px #3980ff35,0 4px 12px #2563eb35,inset 0 1px 0 #ffffff14;
+}
+#view-wallet-wd .pay-pill:active{transform:scale(.96)}
+#view-wallet-wd .send-to-card{
+  min-height:76px;align-items:center;flex-wrap:nowrap;
+  padding:13px 14px;margin:0 0 18px;
+  border:1px solid rgba(123,151,197,.25);
+  border-radius:16px;
+  background:linear-gradient(145deg,#1b2536,#141e2e);
+  box-shadow:0 2px 0 #0a1220,0 6px 12px #0004,inset 0 1px 0 #ffffff0b;
+}
+#view-wallet-wd .send-to-number{
+  color:#f2f6ff;font-size:clamp(17px,4.3vw,22px);
+  font-weight:850;letter-spacing:.25px;
+}
+#view-wallet-wd .copy-number-btn{
+  flex:0 0 auto;padding:10px 12px;
+  border:1px solid #477edb;border-radius:11px;
+  color:#9fc4ff;background:linear-gradient(145deg,#1e3151,#172640);
+  box-shadow:0 2px 0 #0d1b32,0 4px 8px #0004,inset 0 1px 0 #ffffff17;
+  font-weight:750;
+}
+#view-wallet-wd .form-control{
+  min-height:56px;padding:13px 15px;
+  border:1px solid rgba(135,153,184,.24);
+  border-radius:14px;
+  color:#f1f5ff;
+  background:linear-gradient(145deg,#151f2e,#101927);
+  box-shadow:inset 0 2px 5px rgba(0,0,0,.22),0 2px 0 rgba(255,255,255,.025);
+  font-size:14px;
+}
+#view-wallet-wd .form-control::placeholder{color:#8795aa}
+#view-wallet-wd .form-control:focus{
+  border-color:#4289ff;
+  box-shadow:0 0 0 3px rgba(59,130,246,.13),inset 0 2px 5px #0003;
+  outline:none;
+}
+#view-wallet-wd .primary-btn{
+  min-height:55px;padding:14px 16px;
+  border:1px solid rgba(128,174,255,.42);
+  border-radius:14px;
+  color:#fff;font-size:15px;font-weight:800;
+  background:linear-gradient(110deg,#2869ec,#2860dc 55%,#3476f4);
+  box-shadow:0 3px 0 #1745ad,0 7px 15px rgba(30,91,225,.3),inset 0 1px 0 #ffffff35;
+}
+#view-wallet-wd .primary-btn:active{
+  transform:translateY(3px);
+  box-shadow:0 1px 0 #1745ad,0 3px 8px rgba(30,91,225,.25);
+}
+#view-wallet-wd .renew-history-wrap{
+  margin-top:23px;padding-top:17px;
+  border-top:1px solid rgba(135,157,194,.15);
+}
+#view-wallet-wd .renew-history-wrap h4{font-size:14px;color:#9fc3ff}
+@media(max-width:390px){
+  #view-wallet-wd .panel-card{padding:14px}
+  #view-wallet-wd .wd-mini-card{padding:11px 10px}
+  #view-wallet-wd .wd-mini-label{font-size:10px}
+  #view-wallet-wd .payment-methods{gap:7px}
+  #view-wallet-wd .pay-pill{min-height:72px;padding:8px 4px}
+  #view-wallet-wd .pay-pill img{width:46px;height:46px;min-width:46px}
+  #view-wallet-wd .send-to-card{padding:11px 10px;gap:7px}
+  #view-wallet-wd .copy-number-btn{padding:9px 10px;font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){
+  #view-wallet-wd *{transition:none!important}
+}
+
 </style>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./app-icon.svg" type="image/svg+xml">
@@ -2966,8 +3147,9 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     <!-- ================= 8. WITHDRAW / DEPOSIT WALLET VIEW ================= -->
     <section id="view-wallet-wd" class="view-section">
       <div class="panel-card">
-        <div class="panel-header">
-          <button type="button" class="back-home-btn" onclick="goToOurHomePage()"><i class="fa-solid fa-house"></i></button>
+        <div class="panel-header wallet-page-header">
+          <button type="button" class="back-home-btn" onclick="goToOurHomePage()" aria-label="Back to home"><i class="fa-solid fa-house"></i></button>
+          <span class="wallet-page-title-icon"><i class="fa-regular fa-credit-card"></i></span>
           <h3>Withdraw / Deposit</h3>
         </div>
 

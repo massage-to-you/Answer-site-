@@ -2329,8 +2329,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             <img id="post-img-preview" class="image-preview" alt="16:9 cropped preview" style="aspect-ratio:16/9;object-fit:cover;border:2px solid var(--neon-blue);">
             <div class="form-help">Upload an image, adjust the 16:9 crop border yourself, then press Apply Crop.</div>
           </div>
-          <div class="form-group">
-            <label>Category</label>
+          <div class="form-group" id="post-category-field-group">
+            <label id="post-category-field-label">Category</label>
             <div class="post-category-options" role="group" aria-label="Choose platform category">
               <button type="button" class="post-category-option is-selected" data-category="YouTube" aria-pressed="true" onclick="selectPostCategory('YouTube')">
                 <i class="fa-brands fa-youtube" aria-hidden="true"></i><span>YouTube</span>
@@ -3969,9 +3969,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     }
 
     function getPlatformCategories(){
-      const defaults=[{key:"YouTube",name:"YouTube",required:false},{key:"Facebook",name:"Facebook",required:false},{key:"Telegram",name:"Telegram",required:false}];
+      const defaults=[{key:"YouTube",name:"YouTube"},{key:"Facebook",name:"Facebook"},{key:"Telegram",name:"Telegram"}];
       const saved=Array.isArray(formBuilderConfig.platformCategories)?formBuilderConfig.platformCategories:[];
-      return defaults.map(base=>{const item=saved.find(x=>x&&x.key===base.key)||{};return {...base,name:String(item.name||base.name),required:typeof item.required==="boolean"?item.required:base.required};});
+      return defaults.map(base=>{const item=saved.find(x=>x&&x.key===base.key)||{};return {...base,name:String(item.name||base.name)};});
+    }
+    function getCategoryFieldConfig(){
+      return {label:String(formBuilderConfig.categoryFieldLabel||"Category"),required:Boolean(formBuilderConfig.categoryFieldRequired)};
     }
 
     window.selectPostCategory = function(category) {
@@ -3992,13 +3995,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
     window.updatePostLinkLabel = function() {
       const category = document.getElementById("post-link-category")?.value || "YouTube";
-      const categoryCfg = getPlatformCategories().find(x=>x.key===category) || {name:category,required:false};
+      const categoryCfg = getPlatformCategories().find(x=>x.key===category) || {name:category};
       const linkCfg = (Array.isArray(formBuilderConfig.standardFields)?formBuilderConfig.standardFields:[]).find(x=>x&&x.key==="youtubeLink") || {};
       const linkName = String(linkCfg.label||"link").trim();
       const label = document.getElementById("post-platform-link-label");
       const input = document.getElementById("post-platform-link");
-      if (label) label.textContent = categoryCfg.name + " " + linkName + (categoryCfg.required ? " *" : " (optional)");
-      if (input) { input.placeholder = "Paste " + categoryCfg.name + " link"; input.required = Boolean(categoryCfg.required); }
+      if (label) label.textContent = categoryCfg.name + " " + linkName + (linkCfg.required ? " *" : " (optional)");
+      if (input) { input.placeholder = "Paste " + categoryCfg.name + " link"; input.required = Boolean(linkCfg.required); }
       document.querySelectorAll(".post-category-option").forEach(button => {
         const selected = button.dataset.category === category;
         button.classList.toggle("is-selected", selected);
@@ -4034,8 +4037,14 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const imageCfg = getStd("image", "Upload Image (16:9)", false, true);
       const ytCfg = getStd("youtubeLink", "YouTube Video Link (Optional)", false, true);
       const categoryConfigs = getPlatformCategories();
+      const categoryFieldCfg=getCategoryFieldConfig();
+      const categoryFieldGroup=document.getElementById("post-category-field-group");
+      const categoryFieldLabel=document.getElementById("post-category-field-label");
+      if(categoryFieldLabel) categoryFieldLabel.textContent=categoryFieldCfg.label+(categoryFieldCfg.required?" *":" (optional)");
       const categorySelect = document.getElementById("post-link-category");
       if (categorySelect) {
+        categorySelect.required=Boolean(categoryFieldCfg.required);
+        categorySelect.disabled=false;
         const selectedCategory = categorySelect.value || "YouTube";
         categorySelect.innerHTML = categoryConfigs.map(c=>`<option value="${escapeHtml(c.key)}">${escapeHtml(c.name)}</option>`).join("");
         categorySelect.value = categoryConfigs.some(c=>c.key===selectedCategory)?selectedCategory:"YouTube";
@@ -4163,6 +4172,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           formBuilderConfig.fields = Array.isArray(d.fields) ? d.fields : [];
           formBuilderConfig.standardFields = Array.isArray(d.standardFields) ? d.standardFields : [];
           formBuilderConfig.platformCategories = Array.isArray(d.platformCategories) ? d.platformCategories : [];
+          formBuilderConfig.categoryFieldLabel = String(d.categoryFieldLabel||"Category");
+          formBuilderConfig.categoryFieldRequired = Boolean(d.categoryFieldRequired);
           formBuilderConfig.jobIdLength = Number.isInteger(Number(d.jobIdLength)) ? Number(d.jobIdLength) : 5;
           formBuilderConfig.jobIdDigitsOnly = d.jobIdDigitsOnly !== false;
           formBuilderConfig.defaultNumberLength = Number.isInteger(Number(d.defaultNumberLength)) ? Number(d.defaultNumberLength) : 11;
@@ -4179,6 +4190,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       formBuilderConfig.fields = Array.isArray(d.fields) ? d.fields : [];
       formBuilderConfig.standardFields = Array.isArray(d.standardFields) ? d.standardFields : [];
           formBuilderConfig.platformCategories = Array.isArray(d.platformCategories) ? d.platformCategories : [];
+      formBuilderConfig.categoryFieldLabel = String(d.categoryFieldLabel||"Category");
+      formBuilderConfig.categoryFieldRequired = Boolean(d.categoryFieldRequired);
       formBuilderConfig.jobIdLength = Number.isInteger(Number(d.jobIdLength)) ? Number(d.jobIdLength) : 5;
       formBuilderConfig.jobIdDigitsOnly = d.jobIdDigitsOnly !== false;
       formBuilderConfig.defaultNumberLength = Number.isInteger(Number(d.defaultNumberLength)) ? Number(d.defaultNumberLength) : 11;

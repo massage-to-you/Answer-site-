@@ -131,9 +131,7 @@ service cloud.firestore {
         /databases/$(database)/documents/jobs/$(jobId);
       let old = resource.data;
       let newData = request.resource.data;
-      let settings = exists(settingsPath())
-        ? get(settingsPath()).data
-        : {};
+      let afterJob = getAfter(jPath).data;
 
       return isRegularUser() &&
         (request.auth.uid == userId ||
@@ -150,15 +148,14 @@ service cloud.firestore {
             "updatedAt"
           ]) &&
         validSubmissionStats(old, newData) &&
-        validSubmissionBalance(old, newData, settings) &&
+        validSubmissionBalance(old, newData, {}) &&
         existsAfter(jPath) &&
         !exists(jPath) &&
-        getAfter(jPath).data.authorUID ==
-          request.auth.uid &&
-        getAfter(jPath).data.id == jobId &&
-        hasRequiredJobImage(getAfter(jPath).data) &&
-        getAfter(jPath).data.get("likes", 0) == 0 &&
-        getAfter(jPath).data.get("dislikes", 0) == 0;
+        afterJob.authorUID == request.auth.uid &&
+        afterJob.id == jobId &&
+        hasRequiredJobImage(afterJob) &&
+        afterJob.get("likes", 0) == 0 &&
+        afterJob.get("dislikes", 0) == 0;
     }
 
     // AUTO DEPOSIT RENEWAL: VERIFY USER UPDATE

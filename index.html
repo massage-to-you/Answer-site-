@@ -5924,8 +5924,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         if (submitted && !Number.isNaN(date.getTime())) submittedText = date.toLocaleString();
         else if (submitted) submittedText = String(submitted);
       } catch (_) { submittedText = String(submitted || "Not available"); }
-      const safeImage = /^https?:\\/\\//i.test(imageUrl) ? imageUrl : "";
-      const safeLink = /^https?:\\/\\//i.test(jobLink) ? jobLink : "";
+      const safeImage = (imageUrl.startsWith("https://") || imageUrl.startsWith("http://")) ? imageUrl : "";
+      const safeLink = (jobLink.startsWith("https://") || jobLink.startsWith("http://")) ? jobLink : "";
       overlay.innerHTML = `
         <section class="my-answer-details-dialog" role="dialog" aria-modal="true" aria-labelledby="myAnswerDetailsTitle">
           <div class="my-answer-details-head"><h3 id="myAnswerDetailsTitle">Answer Details</h3><button type="button" class="my-answer-details-close" aria-label="Close">×</button></div>

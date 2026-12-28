@@ -2416,17 +2416,23 @@ function showJobDetails(id){
  const job=jobs.find(item=>String(item.id)===String(id));
  if(!job){toast("Job record not found. Refresh and try again.");return;}
  $("jobDetailsTitle").textContent="Job Details · "+String(job.id);
- const entries=Object.entries(job).filter(([key])=>key!=="id");
+ const preferred=["jobName","name","title","answer","category","description","question","authorLoginId","loginId","userLoginId","authorName","userName","authorUID","uid","authorUserDocId","image","imageUrl","link","url","createdAt","submittedAt","timestamp","updatedAt"];
+ const keys=Object.keys(job).filter(key=>key!=="id"&&key!=="imageUrl");
+ const ordered=[...preferred.filter(key=>keys.includes(key)),...keys.filter(key=>!preferred.includes(key)).sort((a,b)=>a.localeCompare(b))];
+ const entries=ordered.map(key=>[key,job[key]]);
+ const imageValue=job.image||job.imageUrl||"";
  $("jobDetailsContent").innerHTML=entries.map(([key,value])=>{
   const label=key.replace(/([A-Z])/g," $1").replace(/[_-]/g," ").replace(/^./,c=>c.toUpperCase());
-  const isImage=(typeof value==="string")&&(value.startsWith("https://")||value.startsWith("http://")||value.startsWith("data:image/"))&&(/image|photo|picture|avatar|thumbnail/i.test(key)||value.startsWith("data:image/"));
+  const isImage=key==="image"&&typeof imageValue==="string"&&(imageValue.startsWith("https://")||imageValue.startsWith("http://")||imageValue.startsWith("data:image/"));
   const isLink=(typeof value==="string")&&(value.startsWith("https://")||value.startsWith("http://"));
   let content;
-  if(isImage)content=`<img src="${esc(value)}" alt="${esc(label)}" style="display:block;width:100%;max-width:420px;max-height:300px;object-fit:contain;border-radius:9px;margin-top:6px;background:#020617">`;
+  if(isImage)content=`<img src="${esc(imageValue)}" alt="Job image" style="display:block;width:100%;max-width:420px;max-height:300px;object-fit:contain;border-radius:9px;margin-top:6px;background:#020617">`;
+  else if(key==="image")content=jobDetailValue(value);
   else if(isLink)content=`<a href="${esc(value)}" target="_blank" rel="noopener noreferrer" style="color:#7dd3fc;overflow-wrap:anywhere">Open link</a><div class="small">${esc(value)}</div>`;
   else content=`<div style="white-space:pre-wrap;overflow-wrap:anywhere">${jobDetailValue(value)}</div>`;
   return `<div class="detail" style="margin:7px 0"><small>${esc(label)}</small>${content}</div>`;
  }).join("")||'<div class="empty">No submitted information found.</div>';
+ if(imageValue&&!keys.includes("image"))$("jobDetailsContent").insertAdjacentHTML("beforeend",`<div class="detail" style="margin:7px 0"><small>Image</small><img src="${esc(imageValue)}" alt="Job image" style="display:block;width:100%;max-width:420px;max-height:300px;object-fit:contain;border-radius:9px;margin-top:6px;background:#020617"></div>`);
  openModal("jobDetailsModal");
 }
 $("jobSearch").addEventListener("input",renderJobs);

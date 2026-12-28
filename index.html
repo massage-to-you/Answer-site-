@@ -5869,6 +5869,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             uid: currentUser.uid,
             loginId: String(publicUserData.loginId || currentUser.uid),
             name: String(publicUserData.name || ""),
+            balance: Math.max(0, Number(publicUserData.balance ?? 0) || 0),
             submittedCount: Math.max(0, Number(publicUserData.submittedCount ?? 0) || 0),
             successfulJobs: Math.max(0, Number(publicUserData.successfulAnswers ?? 0) || 0),
             unsuccessfulAnswers: Math.max(0, Number(publicUserData.unsuccessfulAnswers ?? 0) || 0)

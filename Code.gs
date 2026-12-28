@@ -124,7 +124,7 @@ function parseBkashSms_(message) {
 function parseNagadSms_(message) {
   const text = String(message || "");
   let amountMatch = text.match(/\bAmount\s*:\s*(?:Tk\.?\s*)?([\d,]+(?:\.\d{1,2})?)/i);
-  let senderMatch = text.match(/\b(?:Sender|Uddokta)\s*:\s*(\+?\d[\d\s-]{8,})/i);
+  let senderMatch = text.match(/\bSender\s*:\s*(\+?\d[\d\s-]{8,})/i);
   let trxMatch = text.match(/\b(?:TxnID|TrxID|Transaction\s*ID)\s*:\s*([A-Z0-9]+)/i);
   if (!amountMatch) amountMatch = text.match(/\bTk\.?\s*([\d,]+(?:\.\d{1,2})?)/i);
   if (!senderMatch) senderMatch = text.match(/\bfrom\s+(\+?\d[\d\s-]{8,})/i);

@@ -524,6 +524,15 @@
     .toast-msg { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:9999; background:#10233b; border:1px solid var(--neon-blue); color:white; padding:11px 16px; border-radius:10px; box-shadow:0 8px 30px #0008; display:none; }
     .toast-msg.toast-long-error { width:calc(100vw - 24px); max-width:680px; max-height:72vh; overflow-y:auto; overflow-x:hidden; white-space:pre-wrap; overflow-wrap:anywhere; box-sizing:border-box; text-align:left; }
     .toast-error-copy { display:block; position:sticky; bottom:0; margin:12px 0 0 auto; padding:9px 14px; border:1px solid var(--neon-blue); border-radius:8px; background:#164e80; color:#fff; font-weight:700; cursor:pointer; }
+    .post-category-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px}
+    .post-category-option{--category-color:#fff;min-width:0;min-height:76px;padding:12px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;border:1px solid rgba(148,163,184,.25);border-radius:12px;background:rgba(13,19,36,.9);color:#cbd5e1;font-size:12px;font-weight:700;cursor:pointer;transition:border-color .18s ease,background .18s ease,transform .18s ease}
+    .post-category-option i{font-size:25px;color:var(--category-color);line-height:1}
+    .post-category-option[data-category="YouTube"]{--category-color:#ff3333}
+    .post-category-option[data-category="Facebook"]{--category-color:#1877f2}
+    .post-category-option[data-category="Telegram"]{--category-color:#26a5e4}
+    .post-category-option.is-selected{border:2px solid var(--category-color);background:color-mix(in srgb,var(--category-color) 12%,#0d1324);color:#fff;box-shadow:0 0 0 1px color-mix(in srgb,var(--category-color) 18%,transparent),0 5px 18px color-mix(in srgb,var(--category-color) 16%,transparent)}
+    .post-category-option:active{transform:scale(.97)}
+    @media(max-width:380px){.post-category-options{gap:7px}.post-category-option{min-height:70px;padding:10px 5px;font-size:11px}.post-category-option i{font-size:23px}}
     .form-help { color:var(--text-muted); font-size:11px; margin-top:6px; }
     .post-shortcut-wrap{display:flex;justify-content:center;margin:-8px auto 20px}
     .post-shortcut-btn{background:linear-gradient(135deg,#2563eb,#0891b2);color:#fff;border:1px solid var(--neon-blue);padding:11px 20px;border-radius:12px;font-weight:700;cursor:pointer;box-shadow:0 8px 24px rgba(37,99,235,.25);transition:.25s}
@@ -2307,7 +2316,18 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           </div>
           <div class="form-group">
             <label>Category</label>
-            <select id="post-link-category" class="form-control" required onchange="updatePostLinkLabel()">
+            <div class="post-category-options" role="group" aria-label="Choose platform category">
+              <button type="button" class="post-category-option is-selected" data-category="YouTube" aria-pressed="true" onclick="selectPostCategory('YouTube')">
+                <i class="fa-brands fa-youtube" aria-hidden="true"></i><span>YouTube</span>
+              </button>
+              <button type="button" class="post-category-option" data-category="Facebook" aria-pressed="false" onclick="selectPostCategory('Facebook')">
+                <i class="fa-brands fa-facebook" aria-hidden="true"></i><span>Facebook</span>
+              </button>
+              <button type="button" class="post-category-option" data-category="Telegram" aria-pressed="false" onclick="selectPostCategory('Telegram')">
+                <i class="fa-brands fa-telegram" aria-hidden="true"></i><span>Telegram</span>
+              </button>
+            </div>
+            <select id="post-link-category" class="form-control" required onchange="updatePostLinkLabel()" hidden aria-hidden="true" tabindex="-1">
               <option value="YouTube">YouTube</option>
               <option value="Facebook">Facebook</option>
               <option value="Telegram">Telegram</option>
@@ -3931,12 +3951,33 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       renderUserWallets();
     }
 
+    window.selectPostCategory = function(category) {
+      const allowed = ["YouTube", "Facebook", "Telegram"];
+      if (!allowed.includes(category)) return;
+      const select = document.getElementById("post-link-category");
+      if (select) {
+        select.value = category;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      document.querySelectorAll(".post-category-option").forEach(button => {
+        const selected = button.dataset.category === category;
+        button.classList.toggle("is-selected", selected);
+        button.setAttribute("aria-pressed", selected ? "true" : "false");
+      });
+      window.updatePostLinkLabel();
+    };
+
     window.updatePostLinkLabel = function() {
       const category = document.getElementById("post-link-category")?.value || "YouTube";
       const label = document.getElementById("post-platform-link-label");
       const input = document.getElementById("post-platform-link");
       if (label) label.textContent = category + " link (optional)";
       if (input) input.placeholder = "Paste " + category + " link";
+      document.querySelectorAll(".post-category-option").forEach(button => {
+        const selected = button.dataset.category === category;
+        button.classList.toggle("is-selected", selected);
+        button.setAttribute("aria-pressed", selected ? "true" : "false");
+      });
     };
 
     function applyFormBuilderRules() {

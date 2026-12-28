@@ -2269,6 +2269,91 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         transition:background-color .2s ease,border-color .2s ease,box-shadow .2s ease,transform .2s ease;
       }
     }
+
+    /* Premium Contrast Palette v2 — CSS-only visual refinement; preserve layout and app logic. */
+    :root{
+      --bg-dark:#0a1020;
+      --bg-card:#172944;
+      --bg-card-hover:#203957;
+      --primary-blue:#246fe5;
+      --neon-blue:#16a6b8;
+      --blue-glow:rgba(36,111,229,.28);
+      --border-color:rgba(130,163,201,.24);
+      --text-main:#f4f7fc;
+      --text-muted:#a8b8cc;
+    }
+    html,body{background:#0a1020!important}
+    body{
+      background-color:#0a1020!important;
+      background-image:none!important;
+    }
+    header,.app-fixed-footer{
+      background:#111f35!important;
+      border-color:#304966!important;
+      box-shadow:0 8px 24px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.035)!important;
+    }
+    .sidebar,.drawer,.menu-drawer{
+      background:#172944!important;
+      border-color:#38516f!important;
+    }
+    main,.view-section{background:transparent!important}
+    .panel,.content-panel,.page-card,.section-card,
+    #view-home .info-accordion,#view-home .headline-box{
+      background:#172944!important;
+      border:1px solid #304966!important;
+      box-shadow:0 10px 26px rgba(0,0,0,.23),inset 0 1px 0 rgba(255,255,255,.045)!important;
+    }
+    .info-accordion,.faq-item,.support-channel-card,.my-answer-card,
+    .job-card,.history-card,.wd-mini-card,.result-box,
+    .wallet-box,.post-category-option,.pay-pill{
+      background:#233b5b!important;
+      border:1px solid #3b5676!important;
+      box-shadow:0 7px 18px rgba(0,0,0,.20),inset 0 1px 0 rgba(255,255,255,.055)!important;
+    }
+    .info-accordion-toggle,.panel-header,.section-header{
+      background:transparent!important;
+      border-color:rgba(151,180,212,.18)!important;
+    }
+    .form-control,select.form-control,textarea.form-control,input.form-control{
+      background:#101d32!important;
+      border:1px solid #3a5270!important;
+      color:#f4f7fc!important;
+      box-shadow:inset 0 2px 7px rgba(0,0,0,.24)!important;
+    }
+    .form-control:focus,select.form-control:focus,textarea.form-control:focus,input.form-control:focus{
+      border-color:#3988f5!important;
+      box-shadow:0 0 0 3px rgba(36,111,229,.17),inset 0 2px 7px rgba(0,0,0,.2)!important;
+    }
+    .form-control::placeholder{color:#91a4bd!important}
+    .primary-btn,.update-btn,.back-home-btn{
+      background:linear-gradient(135deg,#3285f4,#205dcc)!important;
+      border:1px solid rgba(151,196,255,.42)!important;
+      color:#fff!important;
+      box-shadow:0 7px 18px rgba(24,91,210,.27),inset 0 1px 0 rgba(255,255,255,.17)!important;
+    }
+    .menu-btn,.notif-bell-btn{
+      background:#203957!important;
+      border:1px solid #42617f!important;
+      color:#62c9e9!important;
+    }
+    .headline-box{
+      background:linear-gradient(120deg,#244c78,#193451)!important;
+      border:1px solid #47749e!important;
+    }
+    .page-title,.section-title,.panel-header h3{color:#f4f7fc!important}
+    .wallet-box{background:linear-gradient(145deg,#294766,#1e3653)!important}
+    .post-category-option.is-selected,.pay-pill.is-selected{
+      background:linear-gradient(135deg,#246fe5,#1754bb)!important;
+      border-color:#6aa8ff!important;
+    }
+    @media(prefers-reduced-motion:no-preference){
+      .panel,.content-panel,.page-card,.section-card,.info-accordion,.faq-item,
+      .support-channel-card,.my-answer-card,.job-card,.history-card,.wd-mini-card,
+      .result-box,.wallet-box,.post-category-option,.pay-pill{
+        transition:background-color .2s ease,border-color .2s ease,box-shadow .2s ease;
+      }
+    }
+
 </style>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./app-icon.svg" type="image/svg+xml">

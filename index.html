@@ -4886,17 +4886,17 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
       renderUserWallets();
       updateAdminHeaderButtonVisibility();
-      // Do not release the app shell until the initial Home jobs query succeeds.
-      // On a Firestore read error, keep the loading interface visible instead of
-      // showing an incomplete Home page with empty data.
-      const initialHomeJobsLoaded = await loadAllJobs();
-      if (!initialHomeJobsLoaded) {
-        await window.uiAlert("Home data could not be loaded. Please check your connection and reload the app.", "Loading Failed");
-        return;
-      }
-      // Re-render from the latest server profile immediately before showing the page.
+      // Show the authenticated Home shell as soon as Firebase authentication and
+      // the account profile are ready. Jobs are secondary content and must never
+      // keep the native loading screen open indefinitely when Firestore is slow.
       renderUserWallets();
       updateAdminHeaderButtonVisibility();
+      loadAllJobs().then(() => {
+        renderProfileStatsUI(computeUserStats(currentUserData, allJobsCache));
+        if (document.getElementById("view-my-answer")?.classList.contains("active")) {
+          renderMyAnswers();
+        }
+      }).catch(err => console.warn("Background Home jobs load failed:", err));
       // Show the main portal as soon as authentication and the user profile are ready.
       // Non-critical panels load after first paint so slow history/jobs queries do not block reload.
       const expired = checkAccountExpiration(currentUserData);

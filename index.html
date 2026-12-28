@@ -4839,8 +4839,24 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
       currentUserData = userData || {};
       applyHomeLayoutAndTheme(siteSettingsCache.homeLayout || {});
+      // Keep the native loading screen until the first live profile snapshot has
+      // supplied the final wallet values; otherwise the app briefly shows 0 BDT.
+      let resolveInitialProfileSnapshot;
+      let initialProfileSnapshotResolved = false;
+      const initialProfileSnapshotReady = new Promise(resolve => {
+        resolveInitialProfileSnapshot = resolve;
+      });
+      const finishInitialProfileSnapshot = () => {
+        if (initialProfileSnapshotResolved) return;
+        initialProfileSnapshotResolved = true;
+        resolveInitialProfileSnapshot();
+      };
+      const profileSnapshotFallback = setTimeout(finishInitialProfileSnapshot, 6000);
       onSnapshot(doc(db, "users", currentUserDocId || user.uid), userSnap => {
-        if (!userSnap.exists()) return;
+        if (!userSnap.exists()) {
+          finishInitialProfileSnapshot();
+          return;
+        }
         currentUserData = userSnap.data() || {};
         // Mirror this account's latest Firestore profile balance immediately.
         // The public leaderboard contains only safe display fields, never private profile data.
@@ -4862,7 +4878,15 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         applyHomeLayoutAndTheme(siteSettingsCache.homeLayout || {});
         const nowExpired = checkAccountExpiration(currentUserData);
         if (nowExpired !== isCurrentUserExpired) applyExpiredAccountState(nowExpired);
-      }, err => console.warn("User visibility settings listener failed:", err));
+        if (userSnap.metadata?.fromCache === false || userSnap.metadata === undefined) {
+          clearTimeout(profileSnapshotFallback);
+          finishInitialProfileSnapshot();
+        }
+      }, err => {
+        console.warn("User visibility settings listener failed:", err);
+        clearTimeout(profileSnapshotFallback);
+        finishInitialProfileSnapshot();
+      });
       const loginIdDisplay = userData?.loginId || user.email?.split("@")[0] || user.uid;
       document.getElementById("ui-user-uid").textContent = "ID: " + loginIdDisplay;
       document.getElementById("prof-uid-pass").value = "Login ID: " + loginIdDisplay;
@@ -4873,6 +4897,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (userData?.nationality) document.getElementById("prof-nation").value = userData.nationality;
       if (userData?.telegramUsername) document.getElementById("prof-telegram").value = userData.telegramUsername;
 
+      renderUserWallets();
+      updateAdminHeaderButtonVisibility();
+      await initialProfileSnapshotReady;
+      // Re-render from the latest profile snapshot immediately before showing the page.
       renderUserWallets();
       updateAdminHeaderButtonVisibility();
       // Show the main portal as soon as authentication and the user profile are ready.

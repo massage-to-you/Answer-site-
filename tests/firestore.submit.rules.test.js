@@ -27,6 +27,7 @@ async function seedUser() {
       successfulAnswers: 68,
       successRate: 88.31,
       balance: 80,
+      unsuccessfulAnswers: 9,
       unsuccessfulJobIds: [
         "failed-01", "failed-02", "failed-03",
         "failed-04", "failed-05", "failed-06",

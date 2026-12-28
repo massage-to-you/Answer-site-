@@ -134,7 +134,6 @@ service cloud.firestore {
         existsAfter(jPath) &&
         !exists(jPath) &&
         afterJob.authorUID == request.auth.uid &&
-        afterJob.authorUserDocId == userId &&
         afterJob.id == jobId &&
         hasRequiredJobImage(afterJob) &&
         afterJob.get("likes", 0) == 0 &&
@@ -729,7 +728,7 @@ match /users/{userId} {
     match /siteSettings/{docId} {
       // Public login page may read only the isolated support-contact document.
       // All writes remain admin-only.
-      allow read: if docId == "publicSupportContacts" || isAdmin() || (
+      allow read: if docId in ["publicSupportContacts", "home"] || isAdmin() || (
         isSignedIn() &&
         docId in [
           "home", "jobForm", "walletGateway",

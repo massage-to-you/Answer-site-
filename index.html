@@ -891,6 +891,11 @@
       background: var(--primary-blue);
       color: #fff;
     }
+    
+    /* Back is available only while a WorkUpJob window is expanded. */
+    .win-back-btn { display: none !important; }
+    .window-card.expanded .win-back-btn { display: inline-flex !important; }
+
 
     .window-frame {
       width: 100%;
@@ -2198,6 +2203,9 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
               <button type="button" class="win-action-btn" id="win1ExpandBtn" onclick="toggleExpandWindow('sec-window-1', this)" title="Expand / Shrink Window">
                 <i class="fa-solid fa-up-right-and-down-left-from-center"></i> Expand
               </button>
+              <button type="button" class="win-action-btn win-back-btn" onclick="backWindow('ui-win1-frame')" title="Go to previous page" aria-label="Go to previous page">
+                <i class="fa-solid fa-arrow-left"></i> Back
+              </button>
               <button type="button" class="win-action-btn" onclick="reloadWindow('ui-win1-frame')" title="Reload Browser 1">
                 <i class="fa-solid fa-rotate-right"></i> Reload
               </button>
@@ -2217,6 +2225,9 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             <div class="window-controls">
               <button type="button" class="win-action-btn" id="win2ExpandBtn" onclick="toggleExpandWindow('sec-window-2', this)" title="Expand / Shrink Window">
                 <i class="fa-solid fa-up-right-and-down-left-from-center"></i> Expand
+              </button>
+              <button type="button" class="win-action-btn win-back-btn" onclick="backWindow('ui-win2-frame')" title="Go to previous page" aria-label="Go to previous page">
+                <i class="fa-solid fa-arrow-left"></i> Back
               </button>
               <button type="button" class="win-action-btn" onclick="reloadWindow('ui-win2-frame')" title="Reload Browser 2">
                 <i class="fa-solid fa-rotate-right"></i> Reload
@@ -4926,6 +4937,20 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         btnEl.innerHTML = isExpanded
           ? '<i class="fa-solid fa-down-left-and-up-right-to-center"></i> Shrink'
           : '<i class="fa-solid fa-up-right-and-down-left-from-center"></i> Expand';
+      }
+    };
+
+    window.backWindow = function(frameId) {
+      const frame = document.getElementById(frameId);
+      if (!frame) return;
+      try {
+        // Navigate the existing iframe history instead of changing its src.
+        // This keeps the previous document in its normal browser history,
+        // including its scroll position whenever the site restores it.
+        frame.contentWindow.history.back();
+      } catch (error) {
+        console.warn("Could not navigate iframe history:", error);
+        showToast("Could not go back on this page.");
       }
     };
 

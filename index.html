@@ -5636,7 +5636,9 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             expectedNextSuccessful: Math.max(0,
               Math.max(0, Number(freshUser.submittedCount || 0)) + 1 -
               Math.min(Math.max(0, Number(freshUser.submittedCount || 0)) + 1,
-                Array.isArray(freshUser.unsuccessfulJobIds) ? freshUser.unsuccessfulJobIds.length : 0)
+                Number.isFinite(Number(freshUser.unsuccessfulAnswers))
+                  ? Math.max(0, Number(freshUser.unsuccessfulAnswers))
+                  : (Array.isArray(freshUser.unsuccessfulJobIds) ? freshUser.unsuccessfulJobIds.length : 0))
             ),
             imageUrlPresent: typeof uploadedImageUrl === "string" && uploadedImageUrl.length > 0,
             imageUrlLength: uploadedImageUrl.length,
@@ -5645,12 +5647,18 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           const nextSubmitted = Math.max(0, Number(freshUser.submittedCount || 0)) + 1;
           // Match Firestore Rules exactly: count the stored list entries without
           // deduplicating or changing their stored types.
-          const failedIds = Array.isArray(freshUser.unsuccessfulJobIds)
-            ? [...freshUser.unsuccessfulJobIds]
+          const legacyFailedIds = Array.isArray(freshUser.unsuccessfulJobIds)
+            ? freshUser.unsuccessfulJobIds
             : [];
-          const failedCount = Math.min(nextSubmitted, failedIds.length);
+          const storedUnsuccessful = Number(freshUser.unsuccessfulAnswers);
+          const failedCount = Math.min(nextSubmitted,
+            Number.isFinite(storedUnsuccessful) && freshUser.unsuccessfulAnswers !== null
+              ? Math.max(0, storedUnsuccessful)
+              : legacyFailedIds.length
+          );
           const nextSuccessful = Math.max(0, nextSubmitted - failedCount);
-          // Balance is Admin-controlled and is never changed by answer activity.
+          // Posting an answer only increments submitted/success statistics.
+          // Main balance is not credited or deducted during submission.
 
           const nextSuccessRate = nextSubmitted
             ? Number((nextSuccessful / nextSubmitted * 100).toFixed(2))

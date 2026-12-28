@@ -5820,11 +5820,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       try {
       await runTransaction(db, async (transaction) => {
         // All transaction reads must happen before any writes.
-        diagnosticStage = "Reading siteSettings/home";
-        const settingsRef = doc(db, "siteSettings", "home");
-        const settingsSnap = await transaction.get(settingsRef);
-        const settingsData = settingsSnap.exists() ? (settingsSnap.data() || {}) : {};
-        const deductionPerFail = Math.max(0, Number(settingsData.deductionPerFail) || 0);
+        // Use the live settings snapshot maintained by the existing listener.
+        const deductionPerFail = Math.max(0, Number(siteSettingsCache.deductionPerFail) || 0);
         diagnosticStage = "Reading jobs/" + normalizedJobId;
         const jobSnap = await transaction.get(jobRef);
         diagnosticStage = "Reading archivedJobs/" + normalizedJobId;

@@ -2181,7 +2181,7 @@ function autoTopPayload(){
   const success=Math.max(0,Math.min(submitted,Number(u.successfulAnswers??u.successfulJobs??0)||0));
   return {uid:String(u.id),loginId:String(loginOf(u)||u.id),name:String(u.name||""),submittedCount:submitted,submittedJobs:submitted,successfulJobs:success};
  });
- ranked.sort((a,b)=>(b.submittedCount-a.submittedCount)||(b.successfulJobs-a.successfulJobs)||a.loginId.localeCompare(b.loginId));
+ ranked.sort((a,b)=>(b.submittedCount-a.submittedCount)||((b.submittedCount?b.successfulJobs/b.submittedCount:0)-(a.submittedCount?a.successfulJobs/a.submittedCount:0))||(Number(b.balance||0)-Number(a.balance||0))||a.loginId.localeCompare(b.loginId));
  return ranked.map((item,index)=>({...item,rank:index+1}));
 }
 let autoTopPersistQueue=Promise.resolve();
@@ -2196,8 +2196,8 @@ async function persistAutoTopUsers(sourceUsers=null){
     const submitted=Math.max(0,Number(u.submittedCount??u.submittedJobs??0)||0);
     const success=Math.max(0,Math.min(submitted,Number(u.successfulAnswers??u.successfulJobs??0)||0));
     const successRate=submitted>0?success/submitted:0;
-    return {uid:String(u.id),loginId:String(loginOf(u)||u.id),name:String(u.name||""),submittedCount:submitted,submittedJobs:submitted,successfulJobs:success,successRate};
-   }).sort((a,b)=>(b.submittedCount-a.submittedCount)||(b.successRate-a.successRate)||a.loginId.localeCompare(b.loginId))
+    return {uid:String(u.id),loginId:String(loginOf(u)||u.id),name:String(u.name||""),submittedCount:submitted,submittedJobs:submitted,successfulJobs:success,successRate,balance:Math.max(0,Number(u.balance||0)||0)};
+   }).sort((a,b)=>(b.submittedCount-a.submittedCount)||(b.successRate-a.successRate)||(b.balance-a.balance)||a.loginId.localeCompare(b.loginId))
     .map((item,index)=>({...item,rank:index+1}));
    await setDoc(doc(db,"siteSettings","topUsers"),{autoUsers:ranked,autoTopFive:ranked.slice(0,5),autoUserCount:ranked.length,autoUpdatedAt:new Date().toISOString()},{merge:true});
    if(status){status.textContent="Automatic Top Five synced by submitted-job count.";status.style.color="#86efac";}
@@ -2215,13 +2215,13 @@ async function syncPublicTopUser(u){
  const successful=Math.max(0,Number(u.successfulAnswers??u.successfulJobs??(submitted-unsuccessful))||0);
  await setDoc(doc(db,"publicTopUsers",String(u.id)),{
   uid:String(u.uid||u.id),loginId:String(loginOf(u)||u.id),name:String(u.name||""),
-  submittedCount:submitted,successfulJobs:successful,unsuccessfulAnswers:unsuccessful
+  submittedCount:submitted,successfulJobs:successful,unsuccessfulAnswers:unsuccessful,balance:Math.max(0,Number(u.balance||0)||0)
  });
 }
 function renderAutoTopUsers(){
  const sort=$("autoTopSort")?.value||"desc";
- const rows=users.map(u=>({u,count:jobs.filter(j=>j.authorUID===u.id||j.authorLoginId===loginOf(u)||j.loginId===loginOf(u)).length}));
- if(sort==="asc")rows.sort((a,b)=>a.count-b.count);else if(sort==="name")rows.sort((a,b)=>String(a.u.name||loginOf(a.u)).localeCompare(String(b.u.name||loginOf(b.u))));else rows.sort((a,b)=>b.count-a.count);
+ const rows=users.map(u=>({u,count:Math.max(0,Number(u.submittedCount??u.submittedJobs??0)||0),rate:(Math.max(0,Number(u.submittedCount??u.submittedJobs??0)||0)>0?Math.max(0,Number(u.successfulAnswers??u.successfulJobs??0)||0)/Math.max(1,Number(u.submittedCount??u.submittedJobs??0)||0):0),balance:Math.max(0,Number(u.balance||0)||0)}));
+ if(sort==="asc")rows.sort((a,b)=>a.count-b.count||(b.rate-a.rate)||(b.balance-a.balance));else if(sort==="name")rows.sort((a,b)=>String(a.u.name||loginOf(a.u)).localeCompare(String(b.u.name||loginOf(b.u))));else rows.sort((a,b)=>b.count-a.count||(b.rate-a.rate)||(b.balance-a.balance)||String(loginOf(a.u)).localeCompare(String(loginOf(b.u))));
  $("autoTopUsersBody").innerHTML=rows.slice(0,50).map((x,i)=>`<tr><td>${i+1}</td><td>${esc(loginOf(x.u))}</td><td>${esc(x.u.name||"—")}</td><td>${x.count}</td></tr>`).join("");
  $("autoTopUsersEmpty").classList.toggle("hidden",rows.length>0);if(!rows.length)$("autoTopUsersEmpty").textContent="No user submission data found.";
 }

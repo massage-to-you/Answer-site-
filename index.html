@@ -3953,8 +3953,14 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const successful = Math.max(0, submitted - nextCount);
       const oldBalance = Math.max(0, Number(userData.balance || 0));
       const safeDeduction = Math.max(0, Number(deduction) || 0);
+      // Manual deletes have their own counter. Keep it separate from
+      // unsuccessfulAnswers, which also includes automatic deletions.
+      const previousDeleteCount = Math.max(
+        0,
+        Number(userData.deleteCount ?? userData.unsuccessfulAnswers ?? 0) || 0
+      );
       return {
-        unsuccessfulAnswers: nextCount, deleteCount: nextCount,
+        unsuccessfulAnswers: nextCount, deleteCount: previousDeleteCount + 1,
         unsuccessfulJobIdsV2: [...oldIds, id], successfulAnswers: successful,
         successRate: submitted ? Number((successful / submitted * 100).toFixed(2)) : 0,
         balance: Math.max(0, oldBalance - safeDeduction),

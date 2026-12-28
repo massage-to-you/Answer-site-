@@ -2492,7 +2492,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         </div>
         <div class="faq-item">
           <div class="faq-q">How do I renew my account?</div>
-          <div class="faq-a">Open Renew Your Account from the menu, use your Deposit Balance for instant renewal, or choose Bkash, Nagad, or Rocket, send the payment, and submit your Sender Number and Transaction ID.</div>
+          <div class="faq-a">Open Renew Your Account from the menu, use your Deposit Balance for instant renewal, or choose bKash, NAGAD, or Rocket, send the payment, and submit your Sender Number and Transaction ID.</div>
         </div>
         <div class="faq-item">
           <div class="faq-q">Why does a window open in a new tab?</div>
@@ -2562,8 +2562,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             <label>Withdraw Method</label>
             <div id="wdPaymentMethods" class="payment-methods"></div>
             <select id="wdMethod" class="form-control" style="display:none" required>
-              <option value="Bkash">Bkash</option>
-              <option value="Nagad">Nagad</option>
+              <option value="bKash">bKash</option>
+              <option value="NAGAD">NAGAD</option>
               <option value="Rocket">Rocket</option>
               <option value="Upay">Upay</option>
             </select>
@@ -2584,8 +2584,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             <label>Deposit Method</label>
             <div id="dpPaymentMethods" class="payment-methods"></div>
             <select id="dpMethod" class="form-control" style="display:none" onchange="updateDepositSendNumber()" required>
-              <option value="Bkash">Bkash</option>
-              <option value="Nagad">Nagad</option>
+              <option value="bKash">bKash</option>
+              <option value="NAGAD">NAGAD</option>
               <option value="Rocket">Rocket</option>
               <option value="Upay">Upay</option>
             </select>
@@ -2723,7 +2723,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     let currentUserData = {};
     let isCurrentUserExpired = false;
     let allJobsCache = [];
-    let selectedPayMethod = "Bkash";
+    let selectedPayMethod = "bKash";
     let isSubmittingAnswer = false;
     let isSubmittingDislike = false;
     let isSubmittingRenew = false;
@@ -3169,7 +3169,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     }
 
     function getWalletNumberForMethod(method) {
-      const m = String(method || "Bkash").toLowerCase();
+      const m = String(method || "bKash").toLowerCase();
       const gw = walletGatewayCache[m];
       if (gw && gw.enabled === false) return "";
       if (gw && gw.number) return gw.number;
@@ -3225,7 +3225,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       rocket:"https://raw.githubusercontent.com/mdmubarokhosin/Bd-MFS-Logo/refs/heads/main/logos/png/rocket.png",
       upay:"https://raw.githubusercontent.com/mdmubarokhosin/Bd-MFS-Logo/refs/heads/main/logos/png/upay.png"
     };
-    const WALLET_METHOD_NAMES = {bkash:"bKash",nagad:"Nagad",rocket:"Rocket",upay:"Upay"};
+    const WALLET_METHOD_NAMES = {bkash:"bKash",nagad:"NAGAD",rocket:"Rocket",upay:"Upay"};
     function renderWalletPaymentMethods() {
       [["wdPaymentMethods","wdMethod"],["dpPaymentMethods","dpMethod"]].forEach(([wrapId,selectId])=>{
         const wrap=document.getElementById(wrapId),select=document.getElementById(selectId);
@@ -3269,7 +3269,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     };
 
     window.updateDepositSendNumber = function() {
-      const method = document.getElementById("dpMethod")?.value || "Bkash";
+      const method = document.getElementById("dpMethod")?.value || "bKash";
       const el = document.getElementById("dpSendToNumber");
       if (el) el.textContent = getWalletNumberForMethod(method) || "This payment method is disabled.";
     };
@@ -3407,7 +3407,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         return;
       }
       if (!["bkash", "nagad"].includes(String(method).toLowerCase())) {
-        showToast("Only bKash and Nagad SMS verification is currently supported.");
+        showToast("Only bKash and NAGAD SMS verification is currently supported.");
         return;
       }
 
@@ -4544,7 +4544,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     }
 
     const RENEW_METHOD_LOGOS = {"bkash":"https://raw.githubusercontent.com/mdmubarokhosin/Bd-MFS-Logo/refs/heads/main/logos/png/bkash.png","nagad":"https://raw.githubusercontent.com/mdmubarokhosin/Bd-MFS-Logo/refs/heads/main/logos/png/nagad.png","rocket":"https://raw.githubusercontent.com/mdmubarokhosin/Bd-MFS-Logo/refs/heads/main/logos/png/rocket.png","upay":"https://raw.githubusercontent.com/mdmubarokhosin/Bd-MFS-Logo/refs/heads/main/logos/png/upay.png"};
-    const RENEW_METHOD_NAMES = { bkash:"bKash", nagad:"Nagad", rocket:"Rocket", upay:"Upay" };
+    const RENEW_METHOD_NAMES = { bkash:"bKash", nagad:"NAGAD", rocket:"Rocket", upay:"Upay" };
     function getRenewMethodConfig(key) { return renewAccountSettingsCache.methods?.[key] || {}; }
     function getEnabledRenewMethods() {
       return ["bkash","nagad","rocket","upay"].filter(key => {

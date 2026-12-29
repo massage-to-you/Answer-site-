@@ -308,42 +308,6 @@
           }
         });
 
-        $("togglePassword").addEventListener("click", () => {
-          const input = $("password");
-          const showing = input.type === "text";
-          input.type = showing ? "password" : "text";
-          $("togglePassword").innerHTML = showing
-            ? '<i class="fa-regular fa-eye"></i>'
-            : '<i class="fa-regular fa-eye-slash"></i>';
-          $("togglePassword").setAttribute("aria-label", showing ? "Show password" : "Hide password");
-        });
-
-        function showStatus(message, type) {
-          const box = $("status");
-          box.textContent = message;
-          box.className = "status " + type;
-        }
-
-        function friendlyAuthError(error) {
-          const code = error?.code || "";
-          if (["auth/invalid-credential","auth/user-not-found","auth/wrong-password"].includes(code)) {
-            return "Invalid Login ID or password. Please check your login details.";
-          }
-          if (code === "auth/too-many-requests") return "Too many login attempts. Please wait a while and try again.";
-          if (code === "auth/network-request-failed") return "Network error. Check your internet connection and try again.";
-          if (code === "auth/invalid-email") return "This Login ID format is not valid. Please contact the admin.";
-          if (code === "auth/user-disabled") return "This account has been disabled in Firebase Authentication. Please contact the admin.";
-          if (code === "auth/operation-not-allowed") return "Email/Password sign-in is not enabled in Firebase Authentication.";
-          return "Login failed: " + code + (error?.message ? " — " + error.message : "");
-        }
-
-        const pageParams = new URLSearchParams(window.location.search);
-        if (pageParams.get("account") === "inactive") {
-          showStatus("Your account is inactive. Please contact the admin.", "error");
-        } else if (pageParams.get("status-check") === "failed") {
-          showStatus("Account status could not be verified. Please try again.", "error");
-        }
-
         let loginInProgress = false;
         let checkingSession = false;
         const SESSION_KEY = "answerSiteSessionStart";

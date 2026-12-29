@@ -4621,11 +4621,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         if (!visible) el.style.display = "none";
         else if (key !== "wallet") el.style.display = "";
         el.style.order = String(Number.isFinite(Number(cfg.order)) ? Number(cfg.order) : index + 1);
-        if (cfg.title) {
-          if (key === "search") {
-            const searchEl = document.getElementById("searchInput");
-            if (searchEl) searchEl.placeholder = cfg.title;
-          }
+        if (key === "search") {
+          const searchEl = document.getElementById("searchInput");
+          if (searchEl) searchEl.placeholder = "Enter Job ID";
+        }
+        if (cfg.title && key !== "search") {
           const titleMap = {
             wallet: "wallet-strip-heading", notice: "homeNoticeTitle",
             guide: "homeGuideTitle", rules: "homeRulesTitle", post: "post-shortcut-text",

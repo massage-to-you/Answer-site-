@@ -585,6 +585,10 @@
     .challenge-modal{display:none;position:fixed;inset:0;z-index:1200;background:#000b;align-items:center;justify-content:center;padding:16px}
     .challenge-modal.active{display:flex}
     .challenge-card{width:100%;max-width:480px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:16px;padding:22px;box-shadow:0 20px 60px #0009}
+    .profile-edit-details-card{margin:0 0 0;padding:15px}
+    .page-form-border-card{padding:15px;margin:0 0 0}
+    .deposit-submit-border-card{margin-top:12px}
+    #view-post-answer .section-marquee{margin:0 0 14px}
     .profile-account-details-card{padding:15px;border:1px solid var(--neon-blue);border-radius:11px;background:rgba(37,99,235,.10);box-shadow:0 6px 18px rgba(0,0,0,.16)}
     .profile-renew-card{margin:14px 0 0}
     .profile-stats{margin-top:18px;padding:16px;border:1px solid var(--neon-blue);border-radius:11px;background:rgba(37,99,235,.10)}
@@ -2528,11 +2532,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           <h3>My Profile</h3>
         </div>
         <form onsubmit="saveProfile(event)">
+          <div class="profile-account-details-card profile-edit-details-card">
           <div class="form-group"><label>Your Name (Optional)</label><input type="text" class="form-control" id="prof-name" placeholder="Enter your name"></div>
           <div class="form-group"><label>Your Age (Optional)</label><input type="number" min="1" max="120" class="form-control" id="prof-age" placeholder="Enter your age"></div>
           <div class="form-group"><label>Nationality (Optional)</label><input type="text" class="form-control" id="prof-nation" placeholder="Enter nationality"></div>
           <div class="form-group"><label>Telegram Username (Optional)</label><input type="text" class="form-control" id="prof-telegram" placeholder="@yourusername" maxlength="64"></div>
           <button type="submit" class="primary-btn">Update Profile</button>
+          </div>
         </form>
         <hr style="border-color: var(--border-color); margin: 20px 0;">
         <div class="profile-account-details-card">
@@ -2565,13 +2571,14 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
     <!-- ================= 3. POST NEW ANSWER VIEW ================= -->
     <section id="view-post-answer" class="view-section">
-      <div class="section-marquee" id="post-answer-marquee"><span id="post-answer-marquee-text">Post New Answer</span></div>
       <div class="panel-card">
         <div class="panel-header">
           <button type="button" class="back-home-btn" onclick="goToOurHomePage()"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>Back</span></button>
           <h3>Post New Answer</h3>
         </div>
+        <div class="section-marquee" id="post-answer-marquee"><span id="post-answer-marquee-text">Post New Answer</span></div>
         <form onsubmit="submitNewAnswer(event)">
+          <div class="profile-account-details-card page-form-border-card">
           <div class="form-group">
             <label>Job Name</label>
             <input type="text" id="post-job-name" class="form-control" placeholder="Enter Job Name" required>
@@ -2616,6 +2623,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           </div>
           <div id="admin-custom-post-fields"></div>
           <button type="submit" class="primary-btn" id="postAnswerSubmitBtn">Submit Answer</button>
+          </div>
         </form>
       </div>
     </section>
@@ -2810,6 +2818,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             </div>
             <button type="button" class="copy-number-btn" onclick="copyDepositNumber()"><i class="fa-regular fa-copy"></i> Copy</button>
           </div>
+          <div class="profile-account-details-card page-form-border-card deposit-submit-border-card">
           <div class="form-group">
             <label>Your Sender Mobile Number</label>
             <input type="tel" id="dpSenderNumber" class="form-control" placeholder="01XXXXXXXXX" required>
@@ -2823,6 +2832,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             <input type="number" step="0.01" min="0.01" id="dpAmount" class="form-control" placeholder="Enter amount" required>
           </div>
           <button type="submit" id="submitDepositBtn" class="primary-btn">Submit Deposit Request</button>
+          </div>
         </form>
 
         <div class="renew-history-wrap">

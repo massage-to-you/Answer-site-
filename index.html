@@ -986,6 +986,7 @@
     }
 
     .section-marquee{overflow:hidden;white-space:nowrap;margin:0 0 14px;padding:10px 14px;border:1px solid var(--border-color);border-radius:10px;background:rgba(6,9,19,.55)}
+    .global-page-marquee .global-page-marquee-text{display:inline-block;min-width:100%;white-space:nowrap;animation:answerMarquee 18s linear infinite!important;will-change:transform;}
     .section-marquee span{display:inline-block;min-width:100%;animation:answerTicker 18s linear infinite;color:var(--neon-blue);font-weight:700}
     @keyframes answerTicker{0%{transform:translateX(100%)}100%{transform:translateX(-100%)}}
     .support-dynamic-grid{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:18px}
@@ -4683,29 +4684,42 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     function applyGlobalPageHeadline(settings = {}) {
       const globalText = String(settings.allPagesHeadline || settings.homeHeadline || "Welcome to Answer Site").trim();
       const pageConfig = {
-        "view-home": { id: "sec-headline", text: settings.homeHeadline || globalText, visible: settings.showHomeHeadline !== false },
-        "view-post-answer": { id: "post-answer-marquee", text: settings.postAnswerHeadline || "Post New Answer", visible: settings.showPostAnswerHeadline !== false },
-        "view-my-answer": { id: "my-answer-marquee", text: settings.myAnswerHeadline || "My Answer", visible: settings.showMyAnswerHeadline !== false },
-        "view-top-users": { id: "top-users-marquee", text: settings.topUsersHeadline || "Top Users", visible: settings.showTopUsersHeadline !== false },
-        "view-renew": { id: "renew-marquee-box", text: settings.renewHeadline || globalText, visible: settings.showRenewHeadline !== false },
-        "view-wallet-wd": { id: "wallet-wd-marquee", text: globalText, visible: settings.showAllPagesHeadline !== false }
+        "view-home": { id: "sec-headline", textId: "ui-headline-text", text: settings.homeHeadline || globalText, visible: settings.showHomeHeadline !== false },
+        "view-post-answer": { id: "post-answer-marquee", textId: "post-answer-marquee-text", text: settings.postAnswerHeadline || "Post New Answer", visible: settings.showPostAnswerHeadline !== false },
+        "view-my-answer": { id: "my-answer-marquee", textId: "my-answer-marquee-text", text: settings.myAnswerHeadline || "My Answer", visible: settings.showMyAnswerHeadline !== false },
+        "view-top-users": { id: "top-users-marquee", textId: "top-users-marquee-text", text: settings.topUsersHeadline || "Top Users", visible: settings.showTopUsersHeadline !== false },
+        "view-renew": { id: "renew-marquee-box", textId: "ui-renew-headline", text: settings.renewHeadline || globalText, visible: settings.showRenewHeadline !== false },
+        "view-wallet-wd": { id: "wallet-wd-marquee", textId: "ui-wallet-wd-headline", text: globalText, visible: settings.showAllPagesHeadline !== false }
       };
+
       document.querySelectorAll(".view-section").forEach(view => {
-        const config = pageConfig[view.id] || { text: globalText, visible: settings.showAllPagesHeadline !== false };
-        let ticker = config.id ? view.querySelector("#" + config.id) : view.querySelector(".global-page-marquee");
-        if (!ticker) ticker = view.querySelector(".section-marquee");
+        const config = pageConfig[view.id] || {
+          text: globalText,
+          visible: settings.showAllPagesHeadline !== false
+        };
+
+        let ticker = config.id ? view.querySelector('[id="' + config.id + '"]') : null;
+        if (!ticker) ticker = view.querySelector(".global-page-marquee, .section-marquee");
         if (!ticker) {
           ticker = document.createElement("div");
           const pageHeader = view.querySelector(".panel-header");
           if (pageHeader && pageHeader.parentNode) pageHeader.insertAdjacentElement("afterend", ticker);
           else view.insertBefore(ticker, view.firstChild);
         }
+
         ticker.classList.add("global-page-marquee");
-        ticker.innerHTML = '<span class="global-page-marquee-text"></span>';
-        const textNode = ticker.querySelector(".global-page-marquee-text");
-        if (textNode) textNode.textContent = String(config.text || globalText || "Welcome to Answer Site").trim();
+        let textNode = ticker.querySelector("span, p");
+        if (!textNode) {
+          textNode = document.createElement("span");
+          ticker.appendChild(textNode);
+        }
+        if (config.textId) textNode.id = config.textId;
+        textNode.classList.add("global-page-marquee-text");
+        textNode.textContent = String(config.text || globalText || "Welcome to Answer Site").trim();
+
         ticker.style.display = config.visible ? "block" : "none";
         ticker.setAttribute("aria-label", "Scrolling page headline");
+        ticker.setAttribute("role", "status");
       });
     }
 

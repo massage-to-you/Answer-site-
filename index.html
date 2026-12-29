@@ -1002,13 +1002,67 @@
       margin: 0;
     }
 
-    .panel-header {
+    .view-section:not(#view-home) .panel-header {
+      position: relative;
       display: flex;
       align-items: center;
-      gap: 12px;
+      justify-content: center;
+      min-height: 42px;
       margin-bottom: 20px;
-      padding-bottom: 14px;
+      padding: 0 72px 14px;
       border-bottom: 1px solid var(--border-color);
+    }
+
+    .view-section:not(#view-home) .panel-header h3 {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin: 0;
+      color: #f5f9ff;
+      font-size: 16px;
+      line-height: 1.35;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .view-section:not(#view-home) .panel-header h3 > i {
+      color: var(--neon-blue);
+      font-size: 16px;
+      line-height: 1;
+      flex: 0 0 auto;
+    }
+
+    .view-section:not(#view-home) .back-home-btn {
+      position: absolute;
+      left: 0;
+      top: 0;
+      min-width: 68px;
+      height: 36px;
+      padding: 0 10px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid var(--border-color);
+      color: var(--neon-blue);
+      border-radius: 9px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .view-section:not(#view-home) > .section-marquee {
+      display: none !important;
+    }
+
+    @media (max-width: 420px) {
+      .view-section:not(#view-home) .panel-header { padding-left: 66px; padding-right: 66px; }
+      .view-section:not(#view-home) .panel-header h3 { font-size: 15px; gap: 7px; }
+      .view-section:not(#view-home) .panel-header h3 > i { font-size: 15px; }
+      .view-section:not(#view-home) .back-home-btn { min-width: 62px; padding: 0 8px; font-size: 11px; }
     }
 
     .back-home-btn {
@@ -2396,7 +2450,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     <section id="view-profile" class="view-section">
       <div class="panel-card">
         <div class="panel-header">
-          <button type="button" class="back-home-btn" onclick="goToOurHomePage()"><i class="fa-solid fa-house"></i></button>
+          <button type="button" class="back-home-btn" onclick="goToOurHomePage()"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>Back</span></button>
           <h3>My Profile</h3>
         </div>
         <form onsubmit="saveProfile(event)">
@@ -2429,7 +2483,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       <div class="section-marquee" id="post-answer-marquee"><span id="post-answer-marquee-text">Post New Answer</span></div>
       <div class="panel-card">
         <div class="panel-header">
-          <button type="button" class="back-home-btn" onclick="goToOurHomePage()"><i class="fa-solid fa-house"></i></button>
+          <button type="button" class="back-home-btn" onclick="goToOurHomePage()"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>Back</span></button>
           <h3>Post New Answer</h3>
         </div>
         <form onsubmit="submitNewAnswer(event)">
@@ -2486,7 +2540,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       <div class="section-marquee" id="my-answer-marquee"><span id="my-answer-marquee-text">My Answers</span></div>
       <div class="my-answer-panel">
         <div class="panel-header">
-          <button type="button" class="back-home-btn" onclick="goToOurHomePage()"><i class="fa-solid fa-house"></i></button>
+          <button type="button" class="back-home-btn" onclick="goToOurHomePage()"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>Back</span></button>
           <h3>My Answers</h3>
         </div>
         <div class="my-answer-filter">
@@ -2504,7 +2558,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     <section id="view-top-users" class="view-section">
       <div class="section-marquee" id="top-users-marquee"><span id="top-users-marquee-text">Top Users</span></div>
       <div class="top-users-content">
-        <div class="panel-header"><button type="button" class="back-home-btn" onclick="goToOurHomePage()"><i class="fa-solid fa-house"></i></button><h3>Top Users</h3></div>
+        <div class="panel-header"><button type="button" class="back-home-btn" onclick="goToOurHomePage()"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>Back</span></button><h3>Top Users</h3></div>
         <p class="form-help">Admin-selected user ranking.</p>
         <div id="topUsersList" class="success-meta">Loading Top Users...</div>
       </div>
@@ -2514,7 +2568,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     <section id="view-notifications" class="view-section">
       <div class="panel-card">
         <div class="panel-header">
-          <button type="button" class="back-home-btn" onclick="goToOurHomePage()"><i class="fa-solid fa-house"></i></button>
+          <button type="button" class="back-home-btn" onclick="goToOurHomePage()"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>Back</span></button>
           <h3>Notification History</h3>
         </div>
         <div id="notificationsHistoryList">
@@ -2527,7 +2581,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     <section id="view-marketplace" class="view-section">
       <div class="panel-card">
         <div class="panel-header">
-          <button type="button" class="back-home-btn" onclick="goToOurHomePage()"><i class="fa-solid fa-house"></i></button>
+          <button type="button" class="back-home-btn" onclick="goToOurHomePage()"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>Back</span></button>
           <h3>Marketplace</h3>
         </div>
         <div style="text-align:center; padding:26px 12px;">
@@ -2544,7 +2598,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       <div class="panel-card">
         <div id="expired-account-alert" style="display:none;background:#7f1d1d;color:#fff;padding:13px;border-radius:10px;margin-bottom:14px;font-weight:700;line-height:1.5;">Your account validity has expired. Only Renew Account access is available. Please submit a renewal request.</div>
         <div class="panel-header">
-          <button type="button" class="back-home-btn" id="renewBackHomeBtn" onclick="goToOurHomePage()"><i class="fa-solid fa-house"></i></button>
+          <button type="button" class="back-home-btn" id="renewBackHomeBtn" onclick="goToOurHomePage()"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>Back</span></button>
           <h3>Renew Your Account</h3>
         </div>
         <div class="headline-box marquee-window" id="renew-marquee-box" style="margin-bottom:18px; padding:12px;">
@@ -2597,7 +2651,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     <section id="view-support" class="view-section">
       <div class="panel-card">
         <div class="panel-header">
-          <button type="button" class="back-home-btn" onclick="goToOurHomePage()"><i class="fa-solid fa-house"></i></button>
+          <button type="button" class="back-home-btn" onclick="goToOurHomePage()"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>Back</span></button>
           <h3>Help & Support Center</h3>
         </div>
 
@@ -2635,7 +2689,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     <section id="view-support-ticket" class="view-section">
       <div class="panel-card">
         <div class="panel-header">
-          <button type="button" class="back-home-btn" onclick="goToOurHomePage()"><i class="fa-solid fa-house"></i></button>
+          <button type="button" class="back-home-btn" onclick="goToOurHomePage()"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>Back</span></button>
           <h3>Report Issue / Support Ticket</h3>
         </div>
         <div class="ticket-profile-alert"><i class="fa-solid fa-circle-info"></i><div>Please update your <strong>Name</strong> and <strong>Telegram Username</strong> in <strong>My Profile</strong> so support can reach you if needed.</div></div>
@@ -2661,7 +2715,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     <section id="view-wallet-wd" class="view-section">
       <div class="panel-card">
         <div class="panel-header">
-          <button type="button" class="back-home-btn" onclick="goToOurHomePage()"><i class="fa-solid fa-house"></i></button>
+          <button type="button" class="back-home-btn" onclick="goToOurHomePage()"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>Back</span></button>
           <h3>Withdraw / Deposit</h3>
         </div>
 
@@ -4707,7 +4761,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     function applyRenewAccountSettings() {
       const cfg=renewAccountSettingsCache;
       const title=document.querySelector("#view-renew .panel-header h3");
-      if(title)title.textContent=cfg.pageTitle||"Renew Account";
+      if(title){const titleText=cfg.pageTitle||"Renew Account";const textNode=Array.from(title.childNodes).find(node=>node.nodeType===Node.TEXT_NODE);if(textNode)textNode.textContent=titleText;else title.textContent=titleText;}
       const headline=document.getElementById("ui-renew-headline");
       if(headline)headline.textContent=cfg.headline||"";
       const marquee=document.getElementById("renew-marquee-box");
@@ -5132,6 +5186,29 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     document.getElementById("hamburgerBtn").addEventListener("click", openSidebar);
     document.getElementById("closeSidebarBtn").addEventListener("click", closeSidebar);
     overlay.addEventListener("click", closeSidebar);
+
+    // Center the selected page name and matching menu icon above each sub-page.
+    function setupSubpageHeaders() {
+      document.querySelectorAll(".view-section:not(#view-home) .panel-header").forEach(header => {
+        const section = header.closest(".view-section");
+        const viewName = String(section?.id || "").replace(/^view-/, "");
+        const title = header.querySelector("h3");
+        const backButton = header.querySelector(".back-home-btn");
+        if (!title || !backButton || title.dataset.headerReady === "true") return;
+
+        const titleText = title.textContent.trim();
+        const menuIcon = document.querySelector('.nav-item[data-view="' + viewName + '"] > i');
+        const icon = menuIcon ? menuIcon.cloneNode(true) : document.createElement("i");
+        if (!menuIcon) icon.className = "fa-solid fa-layer-group";
+        icon.setAttribute("aria-hidden", "true");
+        title.replaceChildren(icon, document.createTextNode(titleText));
+        title.dataset.headerReady = "true";
+
+        backButton.setAttribute("aria-label", "Back to Home");
+        backButton.innerHTML = '<i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>Back</span>';
+      });
+    }
+    setupSubpageHeaders();
 
     window.handleMenuNav = function(viewName, navBtnEl) {
       if (isDemoMode && !["home", "top-users"].includes(viewName)) {

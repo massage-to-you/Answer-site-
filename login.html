@@ -210,7 +210,8 @@
         import { auth, db } from "./firebase.js";
         import {
           signInWithEmailAndPassword, createUserWithEmailAndPassword,
-          sendEmailVerification, sendPasswordResetEmail, updateProfile, reload, deleteUser, signOut, signInAnonymously,
+          sendEmailVerification, sendPasswordResetEmail, applyActionCode, verifyPasswordResetCode, confirmPasswordReset,
+          updateProfile, reload, deleteUser, signOut, signInAnonymously,
           onAuthStateChanged
         } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
         import {
@@ -225,6 +226,7 @@
 
         const $ = id => document.getElementById(id);
         $("year").textContent = new Date().getFullYear();
+        handleIncomingFirebaseAction();
         function setAuthTab(mode) {
           const isLogin = mode === "login";
           $("loginForm").hidden = !isLogin;
@@ -245,6 +247,79 @@
         function showStatus(message, type, target = "status") {
           const box = $(target); box.textContent = message; box.className = "status " + type;
         }
+
+        const EMAIL_ACTION_SETTINGS = {
+          url: "https://massage-to-you.github.io/Answer-site-/login.html",
+          handleCodeInApp: true,
+          android: { packageName: "io.github.massage_to_you.answersite" }
+        };
+
+        async function handleIncomingFirebaseAction() {
+          const params = new URLSearchParams(location.search);
+          const mode = params.get("firebaseMode");
+          const oobCode = params.get("oobCode");
+          if (!mode || !oobCode || !["verifyEmail", "resetPassword"].includes(mode)) return;
+
+          // Remove one-time action data from the visible URL/history immediately.
+          history.replaceState(null, document.title, location.pathname);
+          document.querySelector(".auth-tabs").hidden = true;
+          $("loginForm").hidden = true;
+          $("signupForm").hidden = true;
+
+          let panel = document.getElementById("firebaseActionPanel");
+          if (!panel) {
+            panel = document.createElement("section");
+            panel.id = "firebaseActionPanel";
+            panel.style.cssText = "margin-top:20px;padding:20px;border:1px solid rgba(56,189,248,.25);border-radius:14px;background:#080e1d";
+            document.querySelector(".login-card").insertBefore(panel, document.querySelector(".auth-tabs"));
+          }
+
+          if (mode === "verifyEmail") {
+            panel.innerHTML = '<h2 style="font-size:19px;text-align:center;margin-bottom:12px">Email Verification</h2><p id="actionMessage" style="font-size:13px;line-height:1.7;text-align:center;color:#cbd5e1">Verifying your email...</p><button id="actionBackLogin" class="login-btn" type="button">BACK TO LOGIN</button>';
+            try {
+              await applyActionCode(auth, oobCode);
+              $("actionMessage").textContent = "Your email has been verified successfully. You can now log in to Answer Site.";
+            } catch (error) {
+              $("actionMessage").textContent = "This verification link is invalid, expired, or has already been used. Request a new verification email and try again.";
+            }
+            $("actionBackLogin").addEventListener("click", () => {
+              location.replace(location.pathname);
+            });
+            return;
+          }
+
+          panel.innerHTML = '<h2 style="font-size:19px;text-align:center;margin-bottom:8px">Create a New Password</h2><p id="resetEmail" style="font-size:12px;text-align:center;color:#94a3b8;margin-bottom:18px"></p><form id="nativeResetForm"><div class="field"><label for="newResetPassword">NEW PASSWORD</label><input id="newResetPassword" type="password" autocomplete="new-password" minlength="6" maxlength="128" required placeholder="Enter new password"></div><div class="field"><label for="confirmResetPassword">CONFIRM PASSWORD</label><input id="confirmResetPassword" type="password" autocomplete="new-password" minlength="6" maxlength="128" required placeholder="Enter password again"></div><button class="login-btn" id="saveResetPassword" type="submit">UPDATE PASSWORD</button><p id="resetActionMessage" role="status" style="font-size:12px;line-height:1.6;margin-top:12px"></p></form>';
+          const submit = $("saveResetPassword");
+          try {
+            const email = await verifyPasswordResetCode(auth, oobCode);
+            $("resetEmail").textContent = email;
+          } catch (error) {
+            $("nativeResetForm").hidden = true;
+            $("resetActionMessage").textContent = "This password reset link is invalid, expired, or has already been used. Request a new link.";
+            return;
+          }
+
+          $("nativeResetForm").addEventListener("submit", async event => {
+            event.preventDefault();
+            const password = $("newResetPassword").value;
+            const confirmation = $("confirmResetPassword").value;
+            const message = $("resetActionMessage");
+            if (password.length < 6) { message.textContent = "Password must contain at least 6 characters."; return; }
+            if (password !== confirmation) { message.textContent = "The passwords do not match."; return; }
+            submit.disabled = true;
+            submit.textContent = "UPDATING...";
+            try {
+              await confirmPasswordReset(auth, oobCode, password);
+              panel.innerHTML = '<h2 style="font-size:19px;text-align:center;margin-bottom:12px">Password Updated</h2><p style="font-size:13px;line-height:1.7;text-align:center;color:#cbd5e1">Your password has been changed successfully. Return to login with your new password.</p><button id="actionBackLogin" class="login-btn" type="button">BACK TO LOGIN</button>';
+              $("actionBackLogin").addEventListener("click", () => location.replace(location.pathname));
+            } catch (error) {
+              message.textContent = "Could not update the password. The link may have expired; request a new reset link.";
+              submit.disabled = false;
+              submit.textContent = "UPDATE PASSWORD";
+            }
+          });
+        }
+
         function togglePassword(inputId, buttonId) {
           const input = $(inputId), button = $(buttonId), visible = input.type === "text";
           input.type = visible ? "password" : "text";
@@ -381,7 +456,7 @@
             await setDoc(doc(db,"usernames",username),{uid:newUser.uid,username,email:newUser.email || email,createdAt:new Date().toISOString()});
             reserved = true;
             signupStage = "sending-verification-email";
-            await sendEmailVerification(newUser);
+            await sendEmailVerification(newUser, EMAIL_ACTION_SETTINGS);
             signupStage = "signing-out";
             await signOut(auth);
             $("signupForm").reset();
@@ -410,7 +485,7 @@
           const email = $("email").value.trim().toLowerCase();
           if (!email) { showStatus("Enter your email address first.","error"); return; }
           try {
-            await sendPasswordResetEmail(auth,email);
+            await sendPasswordResetEmail(auth,email, EMAIL_ACTION_SETTINGS);
             showStatus("If this email is registered, a password reset link has been sent.","success");
           } catch (error) { showStatus(friendlyAuthError(error),"error"); }
         });

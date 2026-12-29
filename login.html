@@ -363,6 +363,17 @@
             newUser = credential.user;
             signupStage = "setting-username";
             await updateProfile(newUser,{displayName:username});
+            signupStage = "refreshing-auth-token";
+            // Ensure Firestore receives the freshly created email/password account's
+            // current authentication claims before the username reservation write.
+            await newUser.getIdToken(true);
+            const tokenInfo = await newUser.getIdTokenResult();
+            console.info("Signup auth diagnostics:", {
+              uid: newUser.uid,
+              hasEmail: Boolean(newUser.email),
+              emailVerified: newUser.emailVerified,
+              signInProvider: tokenInfo?.claims?.firebase?.sign_in_provider || "missing"
+            });
             signupStage = "reserving-username";
             // Create-only reservation prevents two accounts from claiming the same username.
             await setDoc(doc(db,"usernames",username),{uid:newUser.uid,username,email:newUser.email || email,createdAt:new Date().toISOString()});

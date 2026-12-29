@@ -1773,36 +1773,35 @@ $("deleteAllLoginHistoryBtn").addEventListener("click",async()=>{
 $("loginHistorySearch").addEventListener("input",()=>{renderLoginHistory();renderDemoLoginHistory();});
 
 async function migrateCumulativeWalletTotals(requestDocs){
- // One-time backfill for existing users. After these fields are created,
- // profile totals no longer depend on request documents remaining in history.
+ // Reconcile existing totals with successful requests still present.
+ // max() makes repeated runs idempotent; it never adds a request twice.
  try{
   const usersSnap=await getDocs(collection(db,"users"));
   let batch=writeBatch(db), writes=0;
   for(const userDoc of usersSnap.docs){
    const userData=userDoc.data()||{};
    const uid=String(userData.uid||userDoc.id);
-   const related=requestDocs.filter(r=>String(r.uid||"")===uid);
+   const loginId=String(userData.loginId||"").toLowerCase();
+   const related=requestDocs.filter(r=>
+    String(r.uid||"")===uid ||
+    (loginId && String(r.loginId||"").toLowerCase()===loginId)
+   );
+   const sumSuccessful=type=>Number(related.reduce((sum,r)=>{
+    const rType=String(r.type||r.requestType||"deposit").toLowerCase();
+    const status=String(r.status||"").toLowerCase();
+    const amount=Math.max(0,Number(r.amount)||0);
+    return sum+(rType===type && ["success","approved"].includes(status)?amount:0);
+   },0).toFixed(2));
+   const historyDeposit=sumSuccessful("deposit");
+   const historyWithdraw=sumSuccessful("withdraw");
+   const currentDeposit=Math.max(0,Number(userData.totalDeposit)||0);
+   const currentReceived=Math.max(0,Number(userData.paymentReceived)||0);
    const patch={};
-   if(userData.totalDeposit===undefined){
-    const total=related.reduce((sum,r)=>{
-     const type=String(r.type||r.requestType||"deposit").toLowerCase();
-     const status=String(r.status||"").toLowerCase();
-     const amount=Math.max(0,Number(r.amount)||0);
-     return sum+(type==="deposit" && ["success","approved"].includes(status)?amount:0);
-    },0);
-    patch.totalDeposit=Number(total.toFixed(2));
-   }
-   if(userData.paymentReceived===undefined){
-    const total=related.reduce((sum,r)=>{
-     const type=String(r.type||r.requestType||"").toLowerCase();
-     const status=String(r.status||"").toLowerCase();
-     const amount=Math.max(0,Number(r.amount)||0);
-     return sum+(type==="withdraw" && status==="approved"?amount:0);
-    },0);
-    patch.paymentReceived=Number(total.toFixed(2));
-   }
+   if(historyDeposit>currentDeposit) patch.totalDeposit=historyDeposit;
+   if(historyWithdraw>currentReceived) patch.paymentReceived=historyWithdraw;
    if(Object.keys(patch).length){
-    batch.update(userDoc.ref,patch); writes++;
+    batch.update(userDoc.ref,{...patch,updatedAt:new Date().toISOString()});
+    writes++;
     if(writes>=400){await batch.commit();batch=writeBatch(db);writes=0;}
    }
   }
@@ -1882,7 +1881,14 @@ $("dwBody").addEventListener("click",async e=>{
    throw new Error("Invalid request data.");
   }
   const requestRef=doc(db,"depositWithdrawRequests",id);
-  const userRef=doc(db,"users",String(reqItem.uid));
+  // Resolve the real profile document; legacy profiles may not use UID as doc ID.
+  let userRef=doc(db,"users",String(reqItem.uid));
+  const directProfile=await getDoc(userRef);
+  if(!directProfile.exists()){
+   const profileQuery=await getDocs(query(collection(db,"users"),where("uid","==",String(reqItem.uid)),limit(1)));
+   if(profileQuery.empty) throw new Error("User profile not found for this UID.");
+   userRef=profileQuery.docs[0].ref;
+  }
   await runTransaction(db,async tx=>{
    const requestSnap=await tx.get(requestRef);
    if(!requestSnap.exists()) throw new Error("Request no longer exists.");

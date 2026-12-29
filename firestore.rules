@@ -655,7 +655,7 @@ match /users/{userId} {
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.username == username &&
         username.size() >= 3 && username.size() <= 40 &&
-        request.resource.data.email == request.auth.token.email &&
+        request.resource.data.email is string &&
         request.resource.data.email.size() > 3 &&
         request.resource.data.createdAt is string;
       allow update: if isAdmin();

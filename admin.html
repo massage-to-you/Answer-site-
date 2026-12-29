@@ -1860,7 +1860,11 @@ $("dwBody").addEventListener("click",async e=>{
    const now=new Date().toISOString();
    if(rType==="deposit" && nextStatus==="approved"){
     const curDep=Number(uData.depositBalance||0);
-    tx.update(userRef,{depositBalance:Number((curDep+amt).toFixed(2)),updatedAt:now});
+    const totalDeposit=Number((Math.max(0,Number(uData.totalDeposit||0))+amt).toFixed(2));
+    tx.update(userRef,{depositBalance:Number((curDep+amt).toFixed(2)),totalDeposit,updatedAt:now});
+   }else if(rType==="withdraw" && nextStatus==="approved"){
+    const paymentReceived=Number((Math.max(0,Number(uData.paymentReceived||0))+amt).toFixed(2));
+    tx.update(userRef,{paymentReceived,updatedAt:now});
    }else if(rType==="withdraw" && nextStatus==="rejected"){
     const curBal=calcBalanceOf(uData);
     const refundedBal=Number((curBal+amt).toFixed(2));

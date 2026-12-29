@@ -645,11 +645,18 @@ match /users/{userId} {
     // Unique username reservations are create-only for users.
     match /usernames/{username} {
       allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
-      allow create: if isRegularUser() && username.size() >= 3 && username.size() <= 40 &&
+      // Signup reservations are allowed only for an authenticated account
+      // that has an email claim matching the reservation. This excludes
+      // anonymous demo sessions without relying on the provider sub-map.
+      allow create: if request.auth != null &&
+        request.auth.token.email is string &&
         request.resource.data.keys().hasOnly(["uid","username","email","createdAt"]) &&
         request.resource.data.keys().hasAll(["uid","username","email","createdAt"]) &&
-        request.resource.data.uid == request.auth.uid && request.resource.data.username == username &&
-        request.resource.data.email is string && request.resource.data.email.size() > 3 &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.username == username &&
+        username.size() >= 3 && username.size() <= 40 &&
+        request.resource.data.email == request.auth.token.email &&
+        request.resource.data.email.size() > 3 &&
         request.resource.data.createdAt is string;
       allow update: if isAdmin();
       allow delete: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);

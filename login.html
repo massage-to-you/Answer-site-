@@ -233,7 +233,7 @@
           $("showSignupTab").classList.toggle("active", !isLogin);
           $("showLoginTab").setAttribute("aria-selected", String(isLogin));
           $("showSignupTab").setAttribute("aria-selected", String(!isLogin));
-          $("h1").textContent = isLogin ? "Welcome Back" : "Create Account";
+          document.querySelector(".login-card h1").textContent = isLogin ? "Welcome Back" : "Create Account";
           document.querySelector(".subtitle").textContent = isLogin
             ? "Sign in with your verified email address"
             : "Choose a unique username and verify your email";
@@ -363,7 +363,7 @@
             newUser = credential.user;
             await updateProfile(newUser,{displayName:username});
             // The username document is create-only for users, preventing duplicate usernames.
-            await setDoc(doc(db,"usernames",username),{uid:newUser.uid,username,email,createdAt:new Date().toISOString()});
+            await setDoc(doc(db,"usernames",username),{uid:newUser.uid,username,email:newUser.email || email,createdAt:new Date().toISOString()});
             reserved = true;
             await sendEmailVerification(newUser);
             await signOut(auth);
@@ -381,7 +381,7 @@
               }
             }
             showStatus(error?.code === "permission-denied"
-              ? "Could not reserve this username. It may already be taken; choose another username."
+              ? "Username reservation was rejected by Firestore. Try a different username; if it still happens, the Firestore rules need updating."
               : friendlyAuthError(error),"error","signupStatus");
           } finally { button.disabled = false; $("signupButtonText").textContent = "CREATE ACCOUNT"; }
         });

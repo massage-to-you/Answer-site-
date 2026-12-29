@@ -627,19 +627,580 @@ service cloud.firestore {
 
     // USER PROFILES
 match /users/{userId} {
-  allow read: if isAdmin() ||
-    (
-      isSignedIn() &&
-      (
-        request.auth.uid == userId ||
-        resource.data.get("uid", "") ==
-          request.auth.uid
-      )
-    );
+  allow read: if isAdmin() || (
+    isSignedIn() && (
+      request.auth.uid == userId ||
+      resource.data.get("uid", "") == request.auth.uid
+    )
+  );
+  allow create: if isAdmin() || (
+    isRegularUser() &&
+    request.auth.uid == userId &&
+    request.auth.token.email_verified == true &&
+    request.resource.data.keys().hasOnly([
+      "uid","loginId","email","status","validUntil","depositBalance","balance",
+      "createdAt","submittedCount","deletedCount","successfulAnswers",
+      "unsuccessfulAnswers","successRate"
+    ]) &&
+    request.resource.data.keys().hasAll([
+      "uid","loginId","email","status","validUntil","depositBalance","balance",
+      "createdAt","submittedCount","deletedCount","successfulAnswers",
+      "unsuccessfulAnswers","successRate"
+    ]) &&
+    request.resource.data.uid == request.auth.uid &&
+    request.resource.data.loginId is string &&
+    request.resource.data.loginId.matches('^[a-z0-9._-]{3,40}
 
-  allow create, delete: if isAdmin();
+    // JOBS
+    match /jobs/{jobId} {
+      allow read: if isSignedIn();
 
+      allow create: if isAdmin() ||
+        validPaidSubmissionJobCreate(jobId);
+
+      allow update: if isAdmin();
+
+      allow delete: if isAdmin() ||
+        (
+          isRegularUser() &&
+          existsAfter(archivePath(jobId)) &&
+          getAfter(archivePath(jobId)).data.dislikes == 3 &&
+          getAfter(archivePath(jobId)).data.archiveStatus == "archived"
+        ) ||
+        (
+          isRegularUser() &&
+          resource.data.authorUID == request.auth.uid &&
+          existsAfter(archivePath(jobId)) &&
+          getAfter(archivePath(jobId)).data.authorUID == request.auth.uid &&
+          getAfter(archivePath(jobId)).data.archiveStatus == "user_deleted" &&
+          getAfter(archivePath(jobId)).data.archivedBy == request.auth.uid
+        );
+
+      match /dislikes/{uid} {
+        allow read: if isAdmin() ||
+          (isSignedIn() && request.auth.uid == uid);
+        allow create, update, delete: if false;
+      }
+
+      match /reactions/{uid} {
+        allow read: if isAdmin() ||
+          (isSignedIn() && request.auth.uid == uid);
+
+        allow create: if isRegularUser() &&
+          request.auth.uid == uid &&
+          !exists(
+            /databases/$(database)/documents/jobs/$(jobId)/reactions/$(uid)
+          ) &&
+          !exists(
+            /databases/$(database)/documents/jobs/$(jobId)/dislikes/$(uid)
+          ) &&
+          request.resource.data.uid == uid &&
+          request.resource.data.type in ["like",
+            "dislike"];
+
+        allow update, delete: if isAdmin();
+      }
+    }
+
+    // ARCHIVED JOBS
+    match /archivedJobs/{jobId} {
+      // Admin can read all archives. A signed-in owner may also check
+      // the archive path while deleting their own still-existing job.
+      allow read: if isAdmin() ||
+        (
+          isSignedIn() &&
+          exists(/databases/$(database)/documents/jobs/$(jobId)) &&
+          (
+            get(/databases/$(database)/documents/jobs/$(jobId)).data.authorUID == request.auth.uid ||
+            get(/databases/$(database)/documents/jobs/$(jobId)).data.get("dislikes", 0) == 2
+          )
+        );
+      allow create: if isAdmin() ||
+        validArchiveCreate(jobId) ||
+        validUserDeleteArchiveCreate(jobId);
+      allow update, delete: if isAdmin();
+    }
+
+    // SITE SETTINGS
+    // Signed-in users may read only the configuration documents used by the
+    // public app. All other settings documents remain admin-only.
+    match /siteSettings/{docId} {
+      // Public login page may read only the isolated support-contact document.
+      // All writes remain admin-only.
+      allow read: if docId in ["publicSupportContacts", "home"] || isAdmin() || (
+        isSignedIn() &&
+        docId in [
+          "home", "jobForm", "walletGateway",
+          "topUsers", "renewAccount", "notificationTemplates"
+        ]
+      );
+      allow write: if isAdmin();
+      match /global/{globalDocId} {
+        allow read: if docId == "sessionControl" && isSignedIn();
+        allow write: if isAdmin();
+      }
+    }
+    match /sessionControlUsers/{uid} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == uid);
+      allow write: if isAdmin();
+    }
+
+    // RENEW REQUESTS
+    match /renewRequests/{reqId} {
+      allow create: if isRegularUser() &&
+        request.resource.data.uid == request.auth.uid &&
+        (
+          !("status" in request.resource.data) ||
+          request.resource.data.status == "pending"
+        );
+
+      allow read: if isAdmin() ||
+        (isSignedIn() && resource.data.uid ==
+          request.auth.uid);
+
+      allow update, delete: if isAdmin();
+    }
+
+    // DEPOSIT AND WITHDRAW REQUESTS
+    match /depositWithdrawRequests/{reqId} {
+      // Client-side creation is limited to withdrawals. Deposit requests
+      // must be created by the authenticated server-side SMS verifier.
+      allow create: if isRegularUser() &&
+        request.resource.data.type == "withdraw" &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.keys().hasOnly([
+          "type", "uid", "loginId", "method",
+          "accountNumber", "trxId", "amount",
+          "status", "createdAt"
+        ]) &&
+        request.resource.data.keys().hasAll([
+          "type", "uid", "loginId", "method",
+          "accountNumber", "amount", "status",
+          "createdAt"
+        ]) &&
+        request.resource.data.status == "pending" &&
+        request.resource.data.amount is number &&
+        request.resource.data.amount > 0 &&
+        request.resource.data.loginId is string &&
+        request.resource.data.method is string &&
+        request.resource.data.accountNumber is string &&
+        request.resource.data.createdAt is string;
+
+      allow read: if isAdmin() ||
+        (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+
+    // SMS inbox is backend-only. Client apps must never read or write forwarded SMS.
+    // Apps Script uses its server-side OAuth token to access this collection.
+    match /projectSmsInbox/{smsId} {
+      allow read, write: if false;
+    }
+
+    // NOTIFICATIONS
+    match /notifications/{notifId} {
+      allow read: if isAdmin() || (
+        isSignedIn() &&
+        (
+          resource.data.targetUid == request.auth.uid ||
+          resource.data.targetUid == "all"
+        )
+      );
+
+      allow create: if isAdmin() ||
+        validDislikeNotification(notifId) ||
+        validAutoDepositRenewNotification();
+
+      allow update, delete: if isAdmin();
+    }
+
+    // SUPPORT TICKETS
+    match /supportTickets/{ticketId} {
+      allow create: if isRegularUser() &&
+        request.resource.data.uid == request.auth.uid;
+
+      allow read: if isAdmin() ||
+        (isSignedIn() && resource.data.uid ==
+          request.auth.uid);
+
+      allow update, delete: if isAdmin();
+    }
+
+
+    // Anonymous demo visitors can record a minimal visit event; only Admin can inspect it.
+    match /demoLoginHistory/{docId} {
+      allow create: if isAnonymousUser() &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.loginId == "demo01" &&
+        request.resource.data.keys().hasOnly(["uid", "loginId", "platform", "loginAt", "clientLoginAt"]) &&
+        request.resource.data.keys().hasAll(["uid", "loginId", "platform", "loginAt", "clientLoginAt"]) &&
+        request.resource.data.platform is string &&
+        request.resource.data.loginAt is timestamp &&
+        request.resource.data.clientLoginAt is string;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // LOGIN HISTORY
+    // Users may create a record only for their own authenticated UID.
+    // Only the Admin may inspect, modify, or remove login history.
+    match /loginHistory/{docId} {
+      allow create: if isRegularUser() &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.keys().hasOnly([
+          "uid", "loginId", "ipAddress", "deviceId", "browserDeviceId",
+          "deviceModel", "androidVersion", "platform", "loginAt", "clientLoginAt"
+        ]) &&
+        request.resource.data.keys().hasAll([
+          "uid", "loginId", "ipAddress", "deviceId", "loginAt"
+        ]) &&
+        request.resource.data.loginId is string &&
+        request.resource.data.ipAddress is string &&
+        request.resource.data.deviceId is string &&
+        request.resource.data.loginAt is timestamp &&
+        (!("browserDeviceId" in request.resource.data) || request.resource.data.browserDeviceId is string) &&
+        (!("deviceModel" in request.resource.data) || request.resource.data.deviceModel is string) &&
+        (!("androidVersion" in request.resource.data) || request.resource.data.androidVersion is string) &&
+        (!("platform" in request.resource.data) || request.resource.data.platform is string) &&
+        (!("clientLoginAt" in request.resource.data) || request.resource.data.clientLoginAt is string);
+      allow read, update, delete: if isAdmin();
+    }
+
+    // ACTIVITY LOGS
+    match /activityLogs/{docId} {
+      allow read, write: if isAdmin();
+    }
+
+// CATEGORIES
+    match /categories/{catId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // PUBLIC SAFE TOP USERS: signed-in users can read the leaderboard.
+    // A user may write only the public fields that exactly match their own
+    // private profile document. Admins may maintain all entries.
+    match /publicTopUsers/{userDocId} {
+      allow read: if isSignedIn();
+      allow create, update: if isAdmin() || (
+        isRegularUser() &&
+        exists(userPath(userDocId)) &&
+        // The document path is the authenticated UID. Some legacy profiles
+        // store the login ID (for example "user021") in their uid field,
+        // so do not reject an owner based on that legacy field value.
+        userDocId == request.auth.uid &&
+        request.resource.data.keys().hasOnly([
+          "uid", "loginId", "name", "balance", "submittedCount", "successfulJobs", "unsuccessfulAnswers"
+        ]) &&
+        request.resource.data.keys().hasAll([
+          "uid", "loginId", "name", "balance", "submittedCount", "successfulJobs", "unsuccessfulAnswers"
+        ]) &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.loginId == get(userPath(userDocId)).data.get("loginId", "") &&
+        request.resource.data.name == get(userPath(userDocId)).data.get("name", "") &&
+        request.resource.data.balance == getAfter(userPath(userDocId)).data.get("balance", 0) &&
+        request.resource.data.submittedCount == getAfter(userPath(userDocId)).data.get("submittedCount", getAfter(userPath(userDocId)).data.get("submittedJobs", 0)) &&
+        request.resource.data.successfulJobs == getAfter(userPath(userDocId)).data.get("successfulAnswers", 0) &&
+        request.resource.data.unsuccessfulAnswers == getAfter(userPath(userDocId)).data.get("unsuccessfulAnswers", 0)
+      );
+      allow delete: if isAdmin();
+    }
+
+    // ADMIN-ONLY KYC NOTES
+    match /userKycNotes/{noteId} {
+      allow read, write: if isAdmin();
+    }
+  }
+}
+) &&
+    request.resource.data.email == request.auth.token.email &&
+    request.resource.data.status == "active" &&
+    request.resource.data.validUntil == "" &&
+    request.resource.data.depositBalance == 0 &&
+    request.resource.data.balance == 0 &&
+    request.resource.data.submittedCount == 0 &&
+    request.resource.data.deletedCount == 0 &&
+    request.resource.data.successfulAnswers == 0 &&
+    request.resource.data.unsuccessfulAnswers == 0 &&
+    request.resource.data.successRate == 0
+  );
+  allow delete: if isAdmin();
   allow update: if validUserUpdate(userId);
+}
+
+// A username can be reserved once. Only its owner and admins can read it.
+match /usernames/{username} {
+  allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+  allow create: if isRegularUser() &&
+    username.matches('^[a-z0-9._-]{3,40}
+
+    // JOBS
+    match /jobs/{jobId} {
+      allow read: if isSignedIn();
+
+      allow create: if isAdmin() ||
+        validPaidSubmissionJobCreate(jobId);
+
+      allow update: if isAdmin();
+
+      allow delete: if isAdmin() ||
+        (
+          isRegularUser() &&
+          existsAfter(archivePath(jobId)) &&
+          getAfter(archivePath(jobId)).data.dislikes == 3 &&
+          getAfter(archivePath(jobId)).data.archiveStatus == "archived"
+        ) ||
+        (
+          isRegularUser() &&
+          resource.data.authorUID == request.auth.uid &&
+          existsAfter(archivePath(jobId)) &&
+          getAfter(archivePath(jobId)).data.authorUID == request.auth.uid &&
+          getAfter(archivePath(jobId)).data.archiveStatus == "user_deleted" &&
+          getAfter(archivePath(jobId)).data.archivedBy == request.auth.uid
+        );
+
+      match /dislikes/{uid} {
+        allow read: if isAdmin() ||
+          (isSignedIn() && request.auth.uid == uid);
+        allow create, update, delete: if false;
+      }
+
+      match /reactions/{uid} {
+        allow read: if isAdmin() ||
+          (isSignedIn() && request.auth.uid == uid);
+
+        allow create: if isRegularUser() &&
+          request.auth.uid == uid &&
+          !exists(
+            /databases/$(database)/documents/jobs/$(jobId)/reactions/$(uid)
+          ) &&
+          !exists(
+            /databases/$(database)/documents/jobs/$(jobId)/dislikes/$(uid)
+          ) &&
+          request.resource.data.uid == uid &&
+          request.resource.data.type in ["like",
+            "dislike"];
+
+        allow update, delete: if isAdmin();
+      }
+    }
+
+    // ARCHIVED JOBS
+    match /archivedJobs/{jobId} {
+      // Admin can read all archives. A signed-in owner may also check
+      // the archive path while deleting their own still-existing job.
+      allow read: if isAdmin() ||
+        (
+          isSignedIn() &&
+          exists(/databases/$(database)/documents/jobs/$(jobId)) &&
+          (
+            get(/databases/$(database)/documents/jobs/$(jobId)).data.authorUID == request.auth.uid ||
+            get(/databases/$(database)/documents/jobs/$(jobId)).data.get("dislikes", 0) == 2
+          )
+        );
+      allow create: if isAdmin() ||
+        validArchiveCreate(jobId) ||
+        validUserDeleteArchiveCreate(jobId);
+      allow update, delete: if isAdmin();
+    }
+
+    // SITE SETTINGS
+    // Signed-in users may read only the configuration documents used by the
+    // public app. All other settings documents remain admin-only.
+    match /siteSettings/{docId} {
+      // Public login page may read only the isolated support-contact document.
+      // All writes remain admin-only.
+      allow read: if docId in ["publicSupportContacts", "home"] || isAdmin() || (
+        isSignedIn() &&
+        docId in [
+          "home", "jobForm", "walletGateway",
+          "topUsers", "renewAccount", "notificationTemplates"
+        ]
+      );
+      allow write: if isAdmin();
+      match /global/{globalDocId} {
+        allow read: if docId == "sessionControl" && isSignedIn();
+        allow write: if isAdmin();
+      }
+    }
+    match /sessionControlUsers/{uid} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == uid);
+      allow write: if isAdmin();
+    }
+
+    // RENEW REQUESTS
+    match /renewRequests/{reqId} {
+      allow create: if isRegularUser() &&
+        request.resource.data.uid == request.auth.uid &&
+        (
+          !("status" in request.resource.data) ||
+          request.resource.data.status == "pending"
+        );
+
+      allow read: if isAdmin() ||
+        (isSignedIn() && resource.data.uid ==
+          request.auth.uid);
+
+      allow update, delete: if isAdmin();
+    }
+
+    // DEPOSIT AND WITHDRAW REQUESTS
+    match /depositWithdrawRequests/{reqId} {
+      // Client-side creation is limited to withdrawals. Deposit requests
+      // must be created by the authenticated server-side SMS verifier.
+      allow create: if isRegularUser() &&
+        request.resource.data.type == "withdraw" &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.keys().hasOnly([
+          "type", "uid", "loginId", "method",
+          "accountNumber", "trxId", "amount",
+          "status", "createdAt"
+        ]) &&
+        request.resource.data.keys().hasAll([
+          "type", "uid", "loginId", "method",
+          "accountNumber", "amount", "status",
+          "createdAt"
+        ]) &&
+        request.resource.data.status == "pending" &&
+        request.resource.data.amount is number &&
+        request.resource.data.amount > 0 &&
+        request.resource.data.loginId is string &&
+        request.resource.data.method is string &&
+        request.resource.data.accountNumber is string &&
+        request.resource.data.createdAt is string;
+
+      allow read: if isAdmin() ||
+        (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+
+    // SMS inbox is backend-only. Client apps must never read or write forwarded SMS.
+    // Apps Script uses its server-side OAuth token to access this collection.
+    match /projectSmsInbox/{smsId} {
+      allow read, write: if false;
+    }
+
+    // NOTIFICATIONS
+    match /notifications/{notifId} {
+      allow read: if isAdmin() || (
+        isSignedIn() &&
+        (
+          resource.data.targetUid == request.auth.uid ||
+          resource.data.targetUid == "all"
+        )
+      );
+
+      allow create: if isAdmin() ||
+        validDislikeNotification(notifId) ||
+        validAutoDepositRenewNotification();
+
+      allow update, delete: if isAdmin();
+    }
+
+    // SUPPORT TICKETS
+    match /supportTickets/{ticketId} {
+      allow create: if isRegularUser() &&
+        request.resource.data.uid == request.auth.uid;
+
+      allow read: if isAdmin() ||
+        (isSignedIn() && resource.data.uid ==
+          request.auth.uid);
+
+      allow update, delete: if isAdmin();
+    }
+
+
+    // Anonymous demo visitors can record a minimal visit event; only Admin can inspect it.
+    match /demoLoginHistory/{docId} {
+      allow create: if isAnonymousUser() &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.loginId == "demo01" &&
+        request.resource.data.keys().hasOnly(["uid", "loginId", "platform", "loginAt", "clientLoginAt"]) &&
+        request.resource.data.keys().hasAll(["uid", "loginId", "platform", "loginAt", "clientLoginAt"]) &&
+        request.resource.data.platform is string &&
+        request.resource.data.loginAt is timestamp &&
+        request.resource.data.clientLoginAt is string;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // LOGIN HISTORY
+    // Users may create a record only for their own authenticated UID.
+    // Only the Admin may inspect, modify, or remove login history.
+    match /loginHistory/{docId} {
+      allow create: if isRegularUser() &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.keys().hasOnly([
+          "uid", "loginId", "ipAddress", "deviceId", "browserDeviceId",
+          "deviceModel", "androidVersion", "platform", "loginAt", "clientLoginAt"
+        ]) &&
+        request.resource.data.keys().hasAll([
+          "uid", "loginId", "ipAddress", "deviceId", "loginAt"
+        ]) &&
+        request.resource.data.loginId is string &&
+        request.resource.data.ipAddress is string &&
+        request.resource.data.deviceId is string &&
+        request.resource.data.loginAt is timestamp &&
+        (!("browserDeviceId" in request.resource.data) || request.resource.data.browserDeviceId is string) &&
+        (!("deviceModel" in request.resource.data) || request.resource.data.deviceModel is string) &&
+        (!("androidVersion" in request.resource.data) || request.resource.data.androidVersion is string) &&
+        (!("platform" in request.resource.data) || request.resource.data.platform is string) &&
+        (!("clientLoginAt" in request.resource.data) || request.resource.data.clientLoginAt is string);
+      allow read, update, delete: if isAdmin();
+    }
+
+    // ACTIVITY LOGS
+    match /activityLogs/{docId} {
+      allow read, write: if isAdmin();
+    }
+
+// CATEGORIES
+    match /categories/{catId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // PUBLIC SAFE TOP USERS: signed-in users can read the leaderboard.
+    // A user may write only the public fields that exactly match their own
+    // private profile document. Admins may maintain all entries.
+    match /publicTopUsers/{userDocId} {
+      allow read: if isSignedIn();
+      allow create, update: if isAdmin() || (
+        isRegularUser() &&
+        exists(userPath(userDocId)) &&
+        // The document path is the authenticated UID. Some legacy profiles
+        // store the login ID (for example "user021") in their uid field,
+        // so do not reject an owner based on that legacy field value.
+        userDocId == request.auth.uid &&
+        request.resource.data.keys().hasOnly([
+          "uid", "loginId", "name", "balance", "submittedCount", "successfulJobs", "unsuccessfulAnswers"
+        ]) &&
+        request.resource.data.keys().hasAll([
+          "uid", "loginId", "name", "balance", "submittedCount", "successfulJobs", "unsuccessfulAnswers"
+        ]) &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.loginId == get(userPath(userDocId)).data.get("loginId", "") &&
+        request.resource.data.name == get(userPath(userDocId)).data.get("name", "") &&
+        request.resource.data.balance == getAfter(userPath(userDocId)).data.get("balance", 0) &&
+        request.resource.data.submittedCount == getAfter(userPath(userDocId)).data.get("submittedCount", getAfter(userPath(userDocId)).data.get("submittedJobs", 0)) &&
+        request.resource.data.successfulJobs == getAfter(userPath(userDocId)).data.get("successfulAnswers", 0) &&
+        request.resource.data.unsuccessfulAnswers == getAfter(userPath(userDocId)).data.get("unsuccessfulAnswers", 0)
+      );
+      allow delete: if isAdmin();
+    }
+
+    // ADMIN-ONLY KYC NOTES
+    match /userKycNotes/{noteId} {
+      allow read, write: if isAdmin();
+    }
+  }
+}
+) &&
+    request.resource.data.keys().hasOnly(["uid","username","email","createdAt"]) &&
+    request.resource.data.keys().hasAll(["uid","username","email","createdAt"]) &&
+    request.resource.data.uid == request.auth.uid &&
+    request.resource.data.username == username &&
+    request.resource.data.email == request.auth.token.email &&
+    request.resource.data.createdAt is string;
+  allow update, delete: if isAdmin();
 }
 
     // JOBS

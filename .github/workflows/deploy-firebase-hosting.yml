@@ -1,0 +1,39 @@
+name: Deploy Firebase Hosting App Links
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "hosting-public/**"
+      - "firebase.json"
+      - ".github/workflows/deploy-firebase-hosting.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_ANSWER_SITE }}
+
+      - name: Install Firebase CLI
+        run: npm install --global firebase-tools
+
+      - name: Ensure default Hosting site exists
+        run: firebase hosting:sites:create answer-site --project answer-site --non-interactive || true
+
+      - name: Deploy App Links association file
+        run: firebase deploy --only hosting --project answer-site --non-interactive

@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.massage_to_you.answersite",
+      "sha256_cert_fingerprints": [
+        "7A:BE:F3:5D:C0:17:74:DD:9F:67:CD:2C:B0:1A:44:8F:52:FA:4C:D7:3A:C5:83:51:72:EA:E8:7C:90:9C:B9:A5"
+      ]
+    }
+  }
+]

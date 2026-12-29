@@ -2314,6 +2314,15 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       transform: none !important;
     }
 
+
+    /* Prevent rubber-band/elastic overscroll from shifting the fixed app bars. */
+    html, body {
+      overscroll-behavior-y: none !important;
+    }
+    header, .app-fixed-footer {
+      flex-shrink: 0 !important;
+      translate: none !important;
+    }
 </style>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./app-icon.svg" type="image/svg+xml">

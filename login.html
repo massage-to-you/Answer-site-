@@ -210,7 +210,7 @@
         import { auth, db } from "./firebase.js";
         import {
           signInWithEmailAndPassword, createUserWithEmailAndPassword,
-          sendEmailVerification, sendPasswordResetEmail, applyActionCode, verifyPasswordResetCode, confirmPasswordReset,
+          applyActionCode, verifyPasswordResetCode, confirmPasswordReset,
           updateProfile, reload, deleteUser, signOut, signInAnonymously,
           onAuthStateChanged
         } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
@@ -253,6 +253,39 @@
           handleCodeInApp: true,
           android: { packageName: "io.github.massage_to_you.answersite" }
         };
+
+        // Branded email service (Apps Script Web App).
+        const EMAIL_API_URL = "https://script.google.com/macros/s/AKfycbw9Hh0-ffPmitZSIAGWNnDyq_kLOGhX-QBnD_2UeNtuAId9JGM2rKywFfN4IsI7bIcs/exec";
+
+        async function callEmailApi(action, email, idToken) {
+          const payload = { action, email };
+          if (idToken) payload.idToken = idToken;
+
+          const response = await fetch(EMAIL_API_URL, {
+            method: "POST",
+            mode: "cors",
+            redirect: "follow",
+            headers: { "Content-Type": "text/plain;charset=UTF-8" },
+            body: JSON.stringify(payload)
+          });
+
+          if (!response.ok) {
+            throw new Error("Email service is temporarily unavailable.");
+          }
+
+          let result;
+          try {
+            result = await response.json();
+          } catch (_) {
+            throw new Error("Email service returned an invalid response.");
+          }
+
+          if (!result || result.success !== true) {
+            throw new Error(result?.message || "Email could not be sent. Please try again later.");
+          }
+
+          return result;
+        }
 
         async function handleIncomingFirebaseAction() {
           const params = new URLSearchParams(location.search);
@@ -456,7 +489,7 @@
             await setDoc(doc(db,"usernames",username),{uid:newUser.uid,username,email:newUser.email || email,createdAt:new Date().toISOString()});
             reserved = true;
             signupStage = "sending-verification-email";
-            await sendEmailVerification(newUser, EMAIL_ACTION_SETTINGS);
+            await callEmailApi("verifyEmail", newUser.email || email, await newUser.getIdToken(true));
             signupStage = "signing-out";
             await signOut(auth);
             $("signupForm").reset();
@@ -485,7 +518,7 @@
           const email = $("email").value.trim().toLowerCase();
           if (!email) { showStatus("Enter your email address first.","error"); return; }
           try {
-            await sendPasswordResetEmail(auth,email, EMAIL_ACTION_SETTINGS);
+            await callEmailApi("passwordReset", email);
             showStatus("If this email is registered, a password reset link has been sent.","success");
           } catch (error) { showStatus(friendlyAuthError(error),"error"); }
         });

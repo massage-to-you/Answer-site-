@@ -2789,15 +2789,17 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
               <option value="Upay">Upay</option>
             </select>
           </div>
-          <div class="form-group">
-            <label>Receiving Mobile / Account Number</label>
-            <input type="tel" id="wdAccountNumber" class="form-control" placeholder="01XXXXXXXXX" required>
+          <div class="profile-account-details-card page-form-border-card">
+            <div class="form-group">
+              <label>Receiving Mobile / Account Number</label>
+              <input type="tel" id="wdAccountNumber" class="form-control" placeholder="01XXXXXXXXX" required>
+            </div>
+            <div class="form-group">
+              <label>Withdraw Amount (BDT)</label>
+              <input type="number" step="0.01" min="0.01" id="wdAmount" class="form-control" placeholder="Enter amount" required>
+            </div>
+            <button type="submit" id="submitWithdrawBtn" class="primary-btn">Submit Withdraw Request</button>
           </div>
-          <div class="form-group">
-            <label>Withdraw Amount (BDT)</label>
-            <input type="number" step="0.01" min="0.01" id="wdAmount" class="form-control" placeholder="Enter amount" required>
-          </div>
-          <button type="submit" id="submitWithdrawBtn" class="primary-btn">Submit Withdraw Request</button>
         </form>
 
         <form id="depositForm" style="display:none;" onsubmit="submitDepositRequest(event)">

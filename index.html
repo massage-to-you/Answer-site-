@@ -1567,6 +1567,30 @@
 .wallet-strip-heading{grid-column:1/-1;color:var(--neon-blue);font-size:12px;font-weight:800;letter-spacing:.45px;padding:0 2px 2px;text-transform:uppercase}
 .home-image-banner{width:100%;max-width:360px;margin:0 auto 8px;border:1px solid var(--border-color);border-radius:9px;overflow:hidden;aspect-ratio:16/9;padding:0;background:var(--bg-card);box-shadow:0 8px 24px rgba(0,0,0,.2)}
 .home-image-banner img{display:block;width:100%;height:100%;object-fit:cover}
+
+    /* Clear outer borders for Home guide, rules, notice and search sections. */
+    #view-home #homeNoticePanel,
+    #view-home #homeGuidePanel,
+    #view-home #homeRulesPanel {
+      border: 1px solid rgba(56, 189, 248, 0.42) !important;
+      border-radius: 13px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.035) !important;
+    }
+
+    #view-home #sec-search {
+      box-sizing: border-box;
+      padding: 5px;
+      border: 1px solid rgba(56, 189, 248, 0.48);
+      border-radius: 15px;
+      background: rgba(8, 18, 34, 0.72);
+      box-shadow: 0 7px 20px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+
+    #view-home #sec-search .search-input {
+      min-width: 0;
+      border-color: rgba(56, 189, 248, 0.16);
+    }
+
 .top-user-number.rank-1{background:linear-gradient(135deg,#e0f2fe,#38bdf8,#1d4ed8);color:#eff6ff;border:1px solid #bae6fd;text-shadow:0 1px 3px #075985}
 .top-user-number.rank-2{background:linear-gradient(135deg,#fff7ad,#fbbf24,#b45309);color:#422006;border:1px solid #fde68a;text-shadow:0 1px 2px #fff}
 .top-user-number.rank-3{background:linear-gradient(135deg,#fed7aa,#b87333,#78350f);color:#fff7ed;border:1px solid #fdba74;text-shadow:0 1px 2px #7c2d12}

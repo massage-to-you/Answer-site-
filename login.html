@@ -540,13 +540,19 @@
               localStorage.setItem("answerSiteBrowserDeviceId",deviceId);
             }
             const ua = navigator.userAgent || "";
-            await addDoc(collection(db,"loginHistory"),{
-              uid:account.uid,loginId:String(profile.loginId || account.displayName || email),
-              ipAddress,deviceId,deviceModel:(ua.match(/Android\s+[^;]+;\s*([^;)]+)/i)||[])[1]?.replace(/\s+Build.*$/i,"").trim()||"Unknown",
-              androidVersion:(ua.match(/Android\s+([0-9.]+)/i)||[])[1]||"Unknown",
-              platform:/Android/i.test(ua)?"Android":(navigator.platform||"Web"),
-              loginAt:serverTimestamp(),clientLoginAt:loginAt.toISOString()
-            });
+            // Login-history logging is secondary: a logging permission issue
+            // must never block an otherwise valid, verified account login.
+            try {
+              await addDoc(collection(db,"loginHistory"),{
+                uid:account.uid,loginId:String(profile.loginId || account.displayName || email),
+                ipAddress,deviceId,deviceModel:(ua.match(/Android\s+[^;]+;\s*([^;)]+)/i)||[])[1]?.replace(/\s+Build.*$/i,"").trim()||"Unknown",
+                androidVersion:(ua.match(/Android\s+([0-9.]+)/i)||[])[1]||"Unknown",
+                platform:/Android/i.test(ua)?"Android":(navigator.platform||"Web"),
+                loginAt:serverTimestamp(),clientLoginAt:loginAt.toISOString()
+              });
+            } catch (historyError) {
+              console.warn("Login history could not be saved; continuing login:",historyError?.code,historyError?.message);
+            }
             localStorage.setItem(SESSION_KEY,String(Date.now()));
             showStatus("Login successful. Opening your account...","success");
             let redirected = false;

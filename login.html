@@ -385,9 +385,10 @@
               }
             }
             const detail = error?.code ? " ("+error.code+")" : "";
+            const rawDetail = error?.message ? " Firebase: "+error.message : "";
             const message = signupStage === "reserving-username"
-              ? "Could not reserve this username. It may already be taken, or Firestore Rules rejected the reservation"+detail+"."
-              : "Sign-up failed while "+signupStage.replaceAll("-"," ")+detail+". "+friendlyAuthError(error);
+              ? "Could not reserve this username. Stage: "+signupStage.replaceAll("-"," ")+detail+"."+rawDetail
+              : "Sign-up failed while "+signupStage.replaceAll("-"," ")+detail+". "+friendlyAuthError(error)+rawDetail;
             showStatus(message,"error","signupStatus");
           } finally { button.disabled = false; $("signupButtonText").textContent = "CREATE ACCOUNT"; }
         });

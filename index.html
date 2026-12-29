@@ -2992,8 +2992,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     let siteSettingsCache = {
       rewardPerSuccess: 0,
       deductionPerFail: 0,
-      depositRenewCost: 4,
-      renewAmount: "500 BDT",
       bkashNumber: "",
       nagadNumber: "",
       rocketNumber: "",
@@ -3333,7 +3331,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     function renderUserWallets() {
       const balVal = computeUserBalance(currentUserData);
       const depVal = Math.max(0, Number(currentUserData.depositBalance ?? 0));
-      const feeVal = Math.max(0, Number(siteSettingsCache.depositRenewCost ?? 4));
+      const feeVal = Math.max(0, Number(renewAccountSettingsCache.depositFee ?? 4));
 
       const balEl = document.getElementById("ui-user-balance");
       const depEl = document.getElementById("ui-user-deposit");
@@ -4897,10 +4895,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const cfg=renewAccountSettingsCache;
       const title=document.querySelector("#view-renew .panel-header h3");
       if(title){const titleText=cfg.pageTitle||"Renew Account";const textNode=Array.from(title.childNodes).find(node=>node.nodeType===Node.TEXT_NODE);if(textNode)textNode.textContent=titleText;else title.textContent=titleText;}
-      const headline=document.getElementById("ui-renew-headline");
-      if(headline)headline.textContent=cfg.headline||"";
-      const marquee=document.getElementById("renew-marquee-box");
-      if(marquee)marquee.style.display=cfg.showHeadline===false||!cfg.headline?"none":"block";
       const amount=document.getElementById("ui-renew-amount");
       if(amount)amount.value=Number(cfg.paymentAmount??500).toFixed(2)+" BDT";
       const fee=document.getElementById("renewPageDepositFee");

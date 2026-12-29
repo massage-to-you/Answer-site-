@@ -1772,11 +1772,49 @@ $("deleteAllLoginHistoryBtn").addEventListener("click",async()=>{
 });
 $("loginHistorySearch").addEventListener("input",()=>{renderLoginHistory();renderDemoLoginHistory();});
 
+async function migrateCumulativeWalletTotals(requestDocs){
+ // One-time backfill for existing users. After these fields are created,
+ // profile totals no longer depend on request documents remaining in history.
+ try{
+  const usersSnap=await getDocs(collection(db,"users"));
+  let batch=writeBatch(db), writes=0;
+  for(const userDoc of usersSnap.docs){
+   const userData=userDoc.data()||{};
+   const uid=String(userData.uid||userDoc.id);
+   const related=requestDocs.filter(r=>String(r.uid||"")===uid);
+   const patch={};
+   if(userData.totalDeposit===undefined){
+    const total=related.reduce((sum,r)=>{
+     const type=String(r.type||r.requestType||"deposit").toLowerCase();
+     const status=String(r.status||"").toLowerCase();
+     const amount=Math.max(0,Number(r.amount)||0);
+     return sum+(type==="deposit" && ["success","approved"].includes(status)?amount:0);
+    },0);
+    patch.totalDeposit=Number(total.toFixed(2));
+   }
+   if(userData.paymentReceived===undefined){
+    const total=related.reduce((sum,r)=>{
+     const type=String(r.type||r.requestType||"").toLowerCase();
+     const status=String(r.status||"").toLowerCase();
+     const amount=Math.max(0,Number(r.amount)||0);
+     return sum+(type==="withdraw" && status==="approved"?amount:0);
+    },0);
+    patch.paymentReceived=Number(total.toFixed(2));
+   }
+   if(Object.keys(patch).length){
+    batch.update(userDoc.ref,patch); writes++;
+    if(writes>=400){await batch.commit();batch=writeBatch(db);writes=0;}
+   }
+  }
+  if(writes) await batch.commit();
+ }catch(err){console.warn("Cumulative wallet totals migration failed:",err);}
+}
 async function loadDwRequests(){
  $("dwEmpty").textContent="Loading deposit/withdraw requests...";
  try{
   const snap=await getDocs(collection(db,"depositWithdrawRequests"));
   dwRequests=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>Date.parse(b.createdAt||0)-Date.parse(a.createdAt||0));
+  await migrateCumulativeWalletTotals(dwRequests);
   renderDwRequests();
  }catch(e){
   $("dwEmpty").textContent="Could not load requests: "+(e.code||e.message);

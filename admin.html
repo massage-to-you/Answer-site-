@@ -503,13 +503,7 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
       <div class="field"><label>TARGET USER (FIREBASE UID OR LOGIN ID)</label><input id="adminButtonTargetUser" placeholder="e.g. user001 or Firebase UID"></div>
       <div class="field"><label>SHOW ADMIN BUTTON TO TARGET USER</label><select id="showAdminButtonToTarget"><option value="false">Hide</option><option value="true">Show</option></select></div>
      </div>
-
-     <div class="subhead">Admin-Controlled Balance &amp; Deposit Renewal Fee</div>
      <div class="notice">Only Admin can add or change a user's withdrawable Balance from that user's profile. Posting, deleting or receiving dislikes on answers never changes Balance.</div>
-     <div class="form-grid">
-      <div class="field"><label>DEPOSIT RENEWAL FEE (30 DAYS)</label><input id="depositRenewCost" type="number" step="0.01" min="0" value="4.00" placeholder="4.00"></div>
-      <div class="field"><label>RENEW AMOUNT TEXT (e.g. 500 BDT)</label><input id="renewAmount" placeholder="500 BDT"></div>
-     </div>
 
      <div class="subhead">Home Page Image Banner</div>
      <div class="notice">Add a public HTTPS image URL. The banner appears above the scrolling headline in a fixed 16:9 frame.</div>
@@ -579,8 +573,6 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
      <div class="form-grid">
       <div class="field"><label>RENEW ACCOUNT PAGE</label><select id="renewEnabled"><option value="true">Enable</option><option value="false">Disable</option></select></div>
       <div class="field"><label>RENEW PAGE TITLE</label><input id="renewPageTitle" value="Renew Account"></div>
-      <div class="field"><label>RENEW PAGE HEADLINE</label><input id="renewPageHeadline" placeholder="Renew your account"></div>
-      <div class="field"><label>SHOW SCROLLING HEADLINE</label><select id="renewPageShowHeadline"><option value="true">Show</option><option value="false">Hide</option></select></div>
      </div>
     </div>
     <div class="panel" style="margin-top:12px">
@@ -2854,8 +2846,6 @@ async function loadRenewAccountSettings(){
   const d=snap.exists()?snap.data():{};
   $("renewEnabled").value=String(d.enabled!==false);
   $("renewPageTitle").value=d.pageTitle||"Renew Account";
-  $("renewPageHeadline").value=d.headline||"Renew your account";
-  $("renewPageShowHeadline").value=String(d.showHeadline!==false);
   $("renewPaymentAmount").value=Number(d.paymentAmount??500);
   $("renewValidityDays").value=Number(d.validityDays??30);
   $("renewDepositEnabled").value=String(d.depositEnabled!==false);
@@ -2886,8 +2876,6 @@ async function saveRenewAccountSettings(){
  const data={
   enabled:$("renewEnabled").value==="true",
   pageTitle:$("renewPageTitle").value.trim()||"Renew Account",
-  headline:$("renewPageHeadline").value.trim(),
-  showHeadline:$("renewPageShowHeadline").value==="true",
   paymentAmount:Number(amount.toFixed(2)),
   validityDays:days,
   depositEnabled:$("renewDepositEnabled").value==="true",
@@ -2915,10 +2903,8 @@ async function loadSettings(){
   await loadRenewAccountSettings();
   const s=await getDocs(collection(db,"siteSettings"));
   const d=s.docs.find(x=>x.id==="home")?.data()||{};
-  homeRates={depositRenewCost:Number(d.depositRenewCost??4)||4};
   $("adminButtonTargetUser").value=d.adminButtonTargetUser||"";
   $("showAdminButtonToTarget").value=String(d.showAdminButtonToTarget===true);
-  $("depositRenewCost").value=homeRates.depositRenewCost.toFixed(2);
   $("homeHeadline").value=d.homeHeadline||"";
   $("renewHeadline").value=d.renewHeadline||"";
   $("allPagesHeadline").value=d.allPagesHeadline||d.homeHeadline||"Welcome to Answer Site";
@@ -2935,7 +2921,6 @@ async function loadSettings(){
   $("workupWindowCount").value=String([0,1,2].includes(Number(d.workupWindowCount))?Number(d.workupWindowCount):1);
   $("supportContactsText").value=Array.isArray(d.supportContacts)?d.supportContacts.map(c=>`${c.label||c.name||"Support"} | ${c.url||""} | ${c.description||""}`).join("\n"):"";
   $("communityInviteUrl").value=d.communityInviteUrl||"";
-  $("renewAmount").value=d.renewAmount||"500 BDT";
   $("homeNotice").value=d.homeNotice||"";
   $("userGuideText").value=d.userGuideText||"";
   $("userRulesText").value=d.userRulesText||"";
@@ -2964,11 +2949,9 @@ const savedVis=d.menuVisibility||{};
 
 $("saveSettingsBtn").addEventListener("click",async()=>{
  const supportContacts=$("supportContactsText").value.split(/\r?\n/).map(line=>line.split("|").map(x=>x.trim())).filter(parts=>parts[1]).map(parts=>({label:parts[0]||"Support",url:parts[1],description:parts[2]||"",visible:true}));
- const depRenewVal=Math.max(0,Number($("depositRenewCost").value)??4);
  const data={
   adminButtonTargetUser:$("adminButtonTargetUser").value.trim(),
   showAdminButtonToTarget:$("showAdminButtonToTarget").value==="true",
-  depositRenewCost:Number(depRenewVal.toFixed(2)),
   homeHeadline:$("homeHeadline").value,
   renewHeadline:$("renewHeadline").value,
   allPagesHeadline:$("allPagesHeadline").value.trim(),
@@ -2985,7 +2968,6 @@ $("saveSettingsBtn").addEventListener("click",async()=>{
   workupWindowCount:Math.max(0,Math.min(2,Number($("workupWindowCount").value)||0)),
   supportContacts,
   communityInviteUrl:$("communityInviteUrl").value.trim(),
-  renewAmount:$("renewAmount").value.trim(),
   homeNotice:$("homeNotice").value,
   userGuideTitle:$("layout-guide-title").value.trim(),
   userGuideText:$("userGuideText").value,
@@ -3010,10 +2992,9 @@ updatedAt:new Date().toISOString()
    supportContacts,
    updatedAt:new Date().toISOString()
   },{merge:true});
-  homeRates={depositRenewCost:data.depositRenewCost};
   renderUsers();
   renderDashUsers();
-  await logAction("Updated Home Page settings","Rates, headlines, section visibility/order, theme colors, notice, guide & rules");
+  await logAction("Updated Home Page settings","Headlines, section visibility/order, theme colors, notice, guide & rules");
   toast("Home Page settings saved.");
  }catch(e){toast("Save failed: "+(e.code||e.message))}
 });

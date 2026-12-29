@@ -5398,7 +5398,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (!target) return;
       // Let the header's own actions run in Demo Mode: the brand returns
       // to Home, while the reload button uses its normal page-reload handler.
-      if (target.closest("#ui-site-title, #siteReloadBtn, #demoLoginPageBtn, #demoTopUsersShortcut, #searchInput, .search-btn, #resultContainer .copy-btn, .back-home-btn, #homeInfoPanels, #uiDialogBackdrop")) return;
+      if (target.closest("#ui-site-title, #siteReloadBtn, #demoLoginPageBtn, #demoTopUsersShortcut, #searchInput, .search-btn, .search-clear-btn, #resultContainer .copy-btn, .back-home-btn, #homeInfoPanels, #uiDialogBackdrop")) return;
       if (target.closest("#resultContainer .dislike-btn")) {
         event.preventDefault();
         event.stopImmediatePropagation();

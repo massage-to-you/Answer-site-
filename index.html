@@ -4103,23 +4103,20 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const depositEl = document.getElementById("profile-total-deposit");
       if (depositEl) depositEl.textContent = "0.00 BDT";
       if (receivedEl) receivedEl.textContent = "0.00 BDT";
+      // Cumulative totals are stored on the user document, independent of request history.
       profileWalletTotalsUnsubscribe = onSnapshot(
-        query(collection(db, "depositWithdrawRequests"), where("uid", "==", currentUser.uid)),
+        doc(db, "users", currentUserDocId || currentUser.uid),
         snap => {
-          const totals = snap.docs.reduce((sum, item) => {
-            const data = item.data() || {};
-            const type = String(data.type || data.requestType || "").toLowerCase();
-            const status = String(data.status || "").toLowerCase();
-            const amount = Number(String(data.amount || 0).replace(/[^0-9.]/g, "")) || 0;
-            if (status === "approved" && type === "withdraw") sum.withdraw += Math.max(0, amount);
-            if (status === "approved" && type === "deposit") sum.deposit += Math.max(0, amount);
-            return sum;
-          }, { withdraw: 0, deposit: 0 });
-          if (receivedEl) receivedEl.textContent = `${fmtMoney(totals.withdraw)} BDT`;
-          if (depositEl) depositEl.textContent = `${fmtMoney(totals.deposit)} BDT`;
+          if (!snap.exists()) return;
+          const data = snap.data() || {};
+          const received = Math.max(0, Number(data.paymentReceived || 0));
+          const deposited = Math.max(0, Number(data.totalDeposit || 0));
+          if (receivedEl) receivedEl.textContent = `${fmtMoney(received)} BDT`;
+          if (depositEl) depositEl.textContent = `${fmtMoney(deposited)} BDT`;
         },
         error => {
           if (receivedEl) receivedEl.textContent = "Unavailable";
+          if (depositEl) depositEl.textContent = "Unavailable";
           console.warn("Profile wallet totals listener failed:", error);
         }
       );

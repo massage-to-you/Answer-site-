@@ -2315,10 +2315,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     }
 
 
-    /* Prevent rubber-band/elastic overscroll from shifting the fixed app bars. */
-    html, body {
-      overscroll-behavior-y: none !important;
-    }
+    /* Keep the app bars stable without blocking the page's native scrolling. */
     header, .app-fixed-footer {
       flex-shrink: 0 !important;
       translate: none !important;

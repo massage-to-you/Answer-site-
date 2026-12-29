@@ -628,31 +628,41 @@ service cloud.firestore {
     // USER PROFILES
 match /users/{userId} {
   allow read: if isAdmin() || (
-    isSignedIn() && (
-      request.auth.uid == userId ||
-      resource.data.get("uid", "") == request.auth.uid
-    )
+    isSignedIn() && (request.auth.uid == userId || resource.data.get("uid", "") == request.auth.uid)
   );
   allow create: if isAdmin() || (
-    isRegularUser() &&
-    request.auth.uid == userId &&
+    isRegularUser() && request.auth.uid == userId &&
     request.auth.token.email_verified == true &&
-    request.resource.data.keys().hasOnly([
-      "uid","loginId","email","status","validUntil","depositBalance","balance",
-      "createdAt","submittedCount","deletedCount","successfulAnswers",
-      "unsuccessfulAnswers","successRate"
-    ]) &&
-    request.resource.data.keys().hasAll([
-      "uid","loginId","email","status","validUntil","depositBalance","balance",
-      "createdAt","submittedCount","deletedCount","successfulAnswers",
-      "unsuccessfulAnswers","successRate"
-    ]) &&
+    request.resource.data.keys().hasOnly(["uid","loginId","email","status","validUntil","depositBalance","balance","createdAt","submittedCount","deletedCount","successfulAnswers","unsuccessfulAnswers","successRate"]) &&
+    request.resource.data.keys().hasAll(["uid","loginId","email","status","validUntil","depositBalance","balance","createdAt","submittedCount","deletedCount","successfulAnswers","unsuccessfulAnswers","successRate"]) &&
     request.resource.data.uid == request.auth.uid &&
-    request.resource.data.loginId is string &&
-    request.resource.data.loginId.matches('^[a-z0-9._-]{3,40}
+    request.resource.data.loginId is string && request.resource.data.loginId.size() >= 3 && request.resource.data.loginId.size() <= 40 &&
+    request.resource.data.email == request.auth.token.email &&
+    request.resource.data.status == "active" && request.resource.data.validUntil == "" &&
+    request.resource.data.depositBalance == 0 && request.resource.data.balance == 0 &&
+    request.resource.data.submittedCount == 0 && request.resource.data.deletedCount == 0 &&
+    request.resource.data.successfulAnswers == 0 && request.resource.data.unsuccessfulAnswers == 0 && request.resource.data.successRate == 0
+  );
+  allow delete: if isAdmin();
+  allow update: if validUserUpdate(userId);
+}
 
-    // JOBS
-    match /jobs/{jobId} {
+match /usernames/{username} {
+  allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+  allow create: if isRegularUser() &&
+    username.size() >= 3 && username.size() <= 40 &&
+    request.resource.data.keys().hasOnly(["uid","username","email","createdAt"]) &&
+    request.resource.data.keys().hasAll(["uid","username","email","createdAt"]) &&
+    request.resource.data.uid == request.auth.uid &&
+    request.resource.data.username == username &&
+    request.resource.data.email == request.auth.token.email &&
+    request.resource.data.createdAt is string;
+  allow update: if isAdmin();
+  allow delete: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+}
+
+// JOBS
+match /jobs/{jobId} {
       allow read: if isSignedIn();
 
       allow create: if isAdmin() ||

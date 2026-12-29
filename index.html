@@ -585,7 +585,9 @@
     .challenge-modal{display:none;position:fixed;inset:0;z-index:1200;background:#000b;align-items:center;justify-content:center;padding:16px}
     .challenge-modal.active{display:flex}
     .challenge-card{width:100%;max-width:480px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:16px;padding:22px;box-shadow:0 20px 60px #0009}
-    .profile-stats{margin-top:18px;padding:16px;border:1px solid var(--border-color);border-radius:12px;background:rgba(6,9,19,.55)}
+    .profile-account-details-card{padding:15px;border:1px solid var(--neon-blue);border-radius:11px;background:rgba(37,99,235,.10);box-shadow:0 6px 18px rgba(0,0,0,.16)}
+    .profile-renew-card{margin:14px 0 0}
+    .profile-stats{margin-top:18px;padding:16px;border:1px solid var(--neon-blue);border-radius:11px;background:rgba(37,99,235,.10)}
     .profile-stats-row{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
     .profile-stat-pie{width:110px;height:110px;border-radius:50%;display:grid;place-items:center;position:relative;background:conic-gradient(var(--success) var(--success-angle,0%),#ef4444 0)}
     .profile-stat-pie:before{content:"";position:absolute;inset:12px;border-radius:50%;background:var(--bg-card)}
@@ -2369,10 +2371,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     <button type="button" class="nav-item" id="nav-marketplace" data-view="marketplace" onclick="handleMenuNav('marketplace', this)">
       <i class="fa-solid fa-store"></i> Marketplace
     </button>
-    <button type="button" class="nav-item" id="nav-renew" data-view="renew" onclick="handleMenuNav('renew', this)">
-      <i class="fa-solid fa-rotate"></i> Renew Your Account
-    </button>
-
     <div class="nav-divider"></div>
     <div class="nav-group-label">Support Options</div>
 
@@ -2537,15 +2535,26 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           <button type="submit" class="primary-btn">Update Profile</button>
         </form>
         <hr style="border-color: var(--border-color); margin: 20px 0;">
-        <h4 style="color:var(--neon-blue); margin-bottom:14px;">Your Account Details</h4>
-        <div class="form-group"><label>Your Login ID</label><input type="text" class="form-control" id="prof-uid-pass" value="Login ID: Loading..." readonly></div>
-        <div class="form-group" id="profileValiditySection"><label>Validity Date</label><input type="text" class="form-control" id="prof-validity" value="Not set" readonly style="color: var(--success); font-weight:600;"></div>
-        <div class="profile-stats-row" id="profileWalletStatsSection" style="margin:14px 0;">
-          <div class="success-meta"><strong>Payment Received</strong><br><span id="profile-payment-received">0.00 BDT</span></div>
-          <div class="success-meta"><strong>Total Deposit</strong><br><span id="profile-total-deposit">0.00 BDT</span></div>
+        <div class="profile-account-details-card">
+          <h4 style="color:var(--neon-blue);margin-bottom:14px;">Your Account Details</h4>
+          <div class="form-group"><label>Your Login ID</label><input type="text" class="form-control" id="prof-uid-pass" value="Login ID: Loading..." readonly></div>
+          <div class="form-group" id="profileValiditySection"><label>Validity Date</label><input type="text" class="form-control" id="prof-validity" value="Not set" readonly style="color:var(--success);font-weight:600;"></div>
+          <div class="profile-stats-row" id="profileWalletStatsSection" style="margin:14px 0;">
+            <div class="success-meta"><strong>Payment Received</strong><br><span id="profile-payment-received">0.00 BDT</span></div>
+            <div class="success-meta"><strong>Total Deposit</strong><br><span id="profile-total-deposit">0.00 BDT</span></div>
+          </div>
+          <div class="send-to-card profile-renew-card" id="profileRenewDepositBalanceBox">
+            <div>
+              <div style="font-size:11px;color:var(--text-muted);font-weight:700;margin-bottom:4px;">INSTANT RENEWAL WITH DEPOSIT BALANCE</div>
+              <div class="send-to-number">Fee: <span id="profileRenewDepositFee">4.00</span> · Deposit: <span id="profileRenewDepositAvail">0.00</span></div>
+            </div>
+            <button type="button" class="deposit-renew-btn" id="profileRenewDepositBtn" onclick="renewAccountWithDeposit()">
+              <i class="fa-solid fa-bolt"></i> Renew account with deposit balance
+            </button>
+          </div>
         </div>
         <div class="profile-stats">
-          <h4 style="color:var(--neon-blue);margin-bottom:12px;">Your Job Success Rate</h4>
+          <h4 style="color:var(--neon-blue);margin-bottom:12px;">Your Success Rate</h4>
           <div class="profile-stats-row">
             <div class="profile-stat-pie" id="profile-success-pie" style="--success-angle:0%"><strong id="profile-success-rate">0%</strong></div>
             <div class="success-meta" id="profile-success-meta">Submitted Jobs: 0<br>Unsuccessful Jobs (Updated/Deleted): 0<br>Successful Jobs: 0</div>
@@ -2669,60 +2678,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       </div>
     </section>
 
-    <!-- ================= 5. RENEW YOUR ACCOUNT VIEW ================= -->
-    <section id="view-renew" class="view-section">
-      <div class="panel-card">
-        <div id="expired-account-alert" style="display:none;background:#7f1d1d;color:#fff;padding:13px;border-radius:10px;margin-bottom:14px;font-weight:700;line-height:1.5;">Your account validity has expired. Only Renew Account access is available. Please submit a renewal request.</div>
-        <div class="panel-header">
-          <button type="button" class="back-home-btn" id="renewBackHomeBtn" onclick="goToOurHomePage()"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>Back</span></button>
-          <h3>Renew Your Account</h3>
-        </div>
-        <div class="headline-box marquee-window" id="renew-marquee-box" style="margin-bottom:18px; padding:12px;">
-          <p class="headline-text" id="ui-renew-headline" style="font-size:14px;">Send Money to 017XXXXXXXX and submit your Trx ID below.</p>
-        </div>
-
-        <div class="send-to-card" id="renewDepositBalanceBox">
-          <div>
-            <div style="font-size:11px;color:var(--text-muted);font-weight:700;margin-bottom:4px;">INSTANT RENEWAL WITH DEPOSIT BALANCE</div>
-            <div class="send-to-number">Fee: <span id="renewPageDepositFee">4.00</span> · Deposit: <span id="renewPageDepositAvail">0.00</span></div>
-          </div>
-          <button type="button" class="deposit-renew-btn" id="renewPageDepositBtn" onclick="renewAccountWithDeposit()">
-            <i class="fa-solid fa-bolt"></i> Renew account with deposit balance
-          </button>
-        </div>
-
-        <label style="display:block; font-size:13px; color:var(--text-muted); margin-bottom:8px;">Select Payment Method</label>
-        <div class="payment-methods" id="renewPaymentMethods"><div class="form-help">Loading enabled payment methods...</div></div>
-
-        <div class="send-to-card">
-          <div><div style="font-size:11px;color:var(--text-muted);font-weight:700;margin-bottom:4px;">SEND MONEY TO (ADMIN NUMBER)</div>
-            <div id="renew-send-to-number" class="send-to-number">01XXXXXXXXX</div>
-          </div>
-          <button type="button" class="copy-number-btn" onclick="copySelectedPaymentNumber()"> <i class="fa-regular fa-copy"></i> Copy Number</button>
-        </div>
-        <div id="renew-payment-numbers" class="form-help" style="margin:0 0 16px;"></div>
-        <form onsubmit="submitRenew(event)">
-          <div class="form-group">
-            <label>Sender Mobile Number</label>
-            <input type="tel" id="renew-sender-mobile" class="form-control" placeholder="01XXXXXXXXX" required>
-          </div>
-          <div class="form-group">
-            <label>Transaction ID (Trx ID)</label>
-            <input type="text" id="renew-trx-id" class="form-control" placeholder="e.g., 9H7G6F5D4S" required>
-          </div>
-          <div class="form-group">
-            <label>Fixed Renewal Amount (Admin Set)</label>
-            <input type="text" id="ui-renew-amount" class="form-control" value="500 BDT" readonly aria-readonly="true" style="color:var(--neon-blue); font-weight:700;">
-          </div>
-          <button type="submit" id="submitRenewBtn" class="primary-btn">Verify Payment &amp; Renew</button>
-        </form>
-        <div class="renew-history-wrap">
-          <h4><i class="fa-solid fa-clock-rotate-left"></i> My Request History</h4>
-          <div id="renewRequestHistory" class="renew-history-list"><div class="form-help">Loading your requests...</div></div>
-        </div>
-      </div>
-    </section>
-
     <!-- ================= 6. SUPPORT CENTER VIEW ================= -->
     <section id="view-support" class="view-section">
       <div class="panel-card">
@@ -2752,7 +2707,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         </div>
         <div class="faq-item">
           <div class="faq-q">How do I renew my account?</div>
-          <div class="faq-a">Open Renew Your Account from the menu, use your Deposit Balance for instant renewal, or choose bKash, NAGAD, or Rocket, send the payment, and submit your Sender Number and Transaction ID.</div>
+          <div class="faq-a">Open My Profile and use Instant Renew with Deposit Balance to extend your account validity.</div>
         </div>
         <div class="faq-item">
           <div class="faq-q">Why does a window open in a new tab?</div>
@@ -3343,12 +3298,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (wdBal) wdBal.textContent = `${fmtMoney(balVal)} BDT`;
       if (wdDep) wdDep.textContent = `${fmtMoney(depVal)} BDT`;
 
-      const rpFee = document.getElementById("renewPageDepositFee");
-      const rpAvail = document.getElementById("renewPageDepositAvail");
+      const rpFee = document.getElementById("profileRenewDepositFee");
+      const rpAvail = document.getElementById("profileRenewDepositAvail");
       if (rpFee) rpFee.textContent = `${fmtMoney(feeVal)} BDT`;
       if (rpAvail) rpAvail.textContent = `${fmtMoney(depVal)} BDT`;
 
-      const renewPageBtn = document.getElementById("renewPageDepositBtn");
+      const renewPageBtn = document.getElementById("profileRenewDepositBtn");
       if (renewPageBtn) {
         renewPageBtn.disabled = depVal < feeVal;
       }
@@ -3380,12 +3335,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const strip = document.getElementById("walletStrip");
       const balBox = document.getElementById("homeBalanceBox");
       const depBox = document.getElementById("homeDepositBox");
-      const renewDepositBox = document.getElementById("renewDepositBalanceBox");
+      const renewDepositBox = document.getElementById("profileRenewDepositBalanceBox");
       const profileWalletStats = document.getElementById("profileWalletStatsSection");
       const profileValidity = document.getElementById("profileValiditySection");
-      const renewVisible = vis.renew !== false && renewAccountSettingsCache.enabled !== false;
+      const renewVisible = renewAccountSettingsCache.enabled !== false && renewAccountSettingsCache.depositEnabled === true;
       if (profileWalletStats) profileWalletStats.style.display = dwVisible ? "" : "none";
-      if (profileValidity) profileValidity.style.display = renewVisible ? "" : "none";
+      if (profileValidity) profileValidity.style.display = dwVisible ? "" : "none";
       if (balBox) balBox.style.display = dwVisible && homeBalVisible ? "" : "none";
       if (depBox) depBox.style.display = dwVisible && homeDepVisible ? "" : "none";
       const layoutSections = siteSettingsCache.homeLayout?.sections || {};
@@ -3400,7 +3355,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         topUsers: document.getElementById("nav-top-users"),
         notifications: document.getElementById("nav-notifications"),
         marketplace: document.getElementById("nav-marketplace"),
-        renew: document.getElementById("nav-renew"),
         depositWithdraw: document.getElementById("nav-wallet-wd"),
         supportTicket: document.getElementById("nav-ticket"),
         support: document.getElementById("nav-support")
@@ -3410,9 +3364,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         if (!el) return;
         const allowed = key === "depositWithdraw"
           ? dwVisible
-          : key === "renew"
-            ? renewVisible
-            : (typeof vis[key] === "boolean" ? vis[key] : true);
+          : (typeof vis[key] === "boolean" ? vis[key] : true);
         el.style.display = allowed ? "" : "none";
       });
       const walletView = document.getElementById("view-wallet-wd");
@@ -4605,7 +4557,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         if (backBtn) backBtn.style.display = "none";
         if (hamBtn) hamBtn.style.display = "none";
         closeSidebar();
-        switchView("renew", document.getElementById("nav-renew"));
+        switchView("profile", document.getElementById("nav-profile"));
       } else {
         if (alertEl) alertEl.style.display = "none";
         if (backBtn) backBtn.style.display = "";
@@ -5344,8 +5296,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         window.uiAlert("This feature is unavailable in Demo Mode.", "Demo Mode");
         return;
       }
-      if (isCurrentUserExpired && viewName !== "renew") {
-        showToast("Account expired. Please complete renewal.");
+      if (isCurrentUserExpired && viewName !== "profile") {
+        showToast("Account expired. Open My Profile to renew your account.");
         switchView("renew", document.getElementById("nav-renew"));
         return;
       }
@@ -5359,8 +5311,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         return;
       }
       if (isCurrentUserExpired && viewName !== "renew") {
-        viewName = "renew";
-        navBtnEl = document.getElementById("nav-renew");
+        viewName = "profile";
+        navBtnEl = document.getElementById("nav-profile");
       }
 
       try { sessionStorage.setItem("answer_site_active_view", viewName); } catch (_) {}
@@ -5400,7 +5352,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
     window.goToOurHomePage = function() {
       if (isCurrentUserExpired) {
-        showToast("Account expired. Only Renew Account is accessible.");
+        showToast("Account expired. Renew your account from My Profile.");
         switchView("renew", document.getElementById("nav-renew"));
         return;
       }

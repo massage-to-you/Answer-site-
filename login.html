@@ -309,12 +309,13 @@
         });
 
         let loginInProgress = false;
+        let signupInProgress = false;
         let checkingSession = false;
         const SESSION_KEY = "answerSiteSessionStart";
         const SESSION_DURATION_MS = 24 * 60 * 60 * 1000;
 
         onAuthStateChanged(auth, async user => {
-          if (!user || user.isAnonymous || loginInProgress || checkingSession) return;
+          if (!user || user.isAnonymous || loginInProgress || signupInProgress || checkingSession) return;
           checkingSession = true;
           try {
             const sessionStart = Number(localStorage.getItem(SESSION_KEY) || 0);
@@ -356,6 +357,7 @@
             showStatus("Username must be 3–40 characters using English letters, numbers, dot, underscore or hyphen.","error","signupStatus"); return;
           }
           if (password !== confirm) { showStatus("Passwords do not match.","error","signupStatus"); return; }
+          signupInProgress = true;
           button.disabled = true; $("signupButtonText").textContent = "CREATING...";
           let newUser = null, reserved = false, signupStage = "creating-auth-account";
           try {
@@ -401,7 +403,7 @@
               ? "Could not reserve this username. Stage: "+signupStage.replaceAll("-"," ")+detail+"."+rawDetail
               : "Sign-up failed while "+signupStage.replaceAll("-"," ")+detail+". "+friendlyAuthError(error)+rawDetail;
             showStatus(message,"error","signupStatus");
-          } finally { button.disabled = false; $("signupButtonText").textContent = "CREATE ACCOUNT"; }
+          } finally { signupInProgress = false; button.disabled = false; $("signupButtonText").textContent = "CREATE ACCOUNT"; }
         });
 
         $("forgotPasswordButton").addEventListener("click", async () => {

@@ -1200,7 +1200,8 @@ match /usernames/{username} {
     request.resource.data.username == username &&
     request.resource.data.email == request.auth.token.email &&
     request.resource.data.createdAt is string;
-  allow update, delete: if isAdmin();
+  allow update: if isAdmin();
+  allow delete: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
 }
 
     // JOBS

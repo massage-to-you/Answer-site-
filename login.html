@@ -225,7 +225,6 @@
 
         const $ = id => document.getElementById(id);
         $("year").textContent = new Date().getFullYear();
-        let telegramSupportUrl = "";
         function setAuthTab(mode) {
           const isLogin = mode === "login";
           $("loginForm").hidden = !isLogin;

@@ -132,3 +132,40 @@ describe("Answer Site atomic job submission rules", () => {
     );
   });
 });
+
+
+describe("Username reservation rules", () => {
+  const username = "fresh-user-123";
+  const payload = (uid) => ({
+    uid,
+    username,
+    email: "fresh@example.com",
+    createdAt: new Date().toISOString()
+  });
+
+  it("allows an email/password account to create its own username reservation", async () => {
+    const db = testEnv.authenticatedContext("fresh-auth-uid", {
+      email: "fresh@example.com",
+      firebase: { sign_in_provider: "password" }
+    }).firestore();
+
+    await assertSucceeds(setDoc(doc(db, "usernames", username), payload("fresh-auth-uid")));
+  });
+
+  it("rejects an anonymous account from reserving a username", async () => {
+    const db = testEnv.authenticatedContext("demo-auth-uid", {
+      firebase: { sign_in_provider: "anonymous" }
+    }).firestore();
+
+    await assertFails(setDoc(doc(db, "usernames", username), payload("demo-auth-uid")));
+  });
+
+  it("rejects reserving a username for another UID", async () => {
+    const db = testEnv.authenticatedContext("fresh-auth-uid", {
+      email: "fresh@example.com",
+      firebase: { sign_in_provider: "password" }
+    }).firestore();
+
+    await assertFails(setDoc(doc(db, "usernames", username), payload("someone-else")));
+  });
+});

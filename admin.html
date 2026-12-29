@@ -523,6 +523,8 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
      <div class="subhead">Scrolling Headlines</div>
      <div class="field"><label>HOME PAGE SCROLLING HEADLINE</label><input id="homeHeadline" placeholder="Welcome to Answer Site"></div>
      <div class="field"><label>RENEW ACCOUNT SCROLLING HEADLINE</label><input id="renewHeadline" placeholder="Renew your account"></div>
+     <div class="field"><label>ALL PAGES SCROLLING HEADLINE (SAME TEXT &amp; SPEED ON EVERY PAGE)</label><input id="allPagesHeadline" placeholder="Write the scrolling headline for every page"></div>
+     <div class="field"><label>SHOW ALL PAGES SCROLLING HEADLINE</label><select id="showAllPagesHeadline"><option value="true">Show</option><option value="false">Hide</option></select></div>
 
      <div class="subhead">Section Headlines</div>
      <div class="form-grid">
@@ -2923,6 +2925,8 @@ async function loadSettings(){
   $("depositRenewCost").value=homeRates.depositRenewCost.toFixed(2);
   $("homeHeadline").value=d.homeHeadline||"";
   $("renewHeadline").value=d.renewHeadline||"";
+  $("allPagesHeadline").value=d.allPagesHeadline||d.homeHeadline||"Welcome to Answer Site";
+  $("showAllPagesHeadline").value=String(d.showAllPagesHeadline!==false);
    $("homeBannerUrl").value=d.homeBannerUrl||"";
    $("showHomeBanner").value=String(d.showHomeBanner===true);
    $("homeTheme").value=["original","emerald","purple","ocean"].includes(d.homeTheme)?d.homeTheme:"original";
@@ -2971,6 +2975,8 @@ $("saveSettingsBtn").addEventListener("click",async()=>{
   depositRenewCost:Number(depRenewVal.toFixed(2)),
   homeHeadline:$("homeHeadline").value,
   renewHeadline:$("renewHeadline").value,
+  allPagesHeadline:$("allPagesHeadline").value.trim(),
+  showAllPagesHeadline:$("showAllPagesHeadline").value==="true",
    homeBannerUrl:$("homeBannerUrl").value.trim(),
    showHomeBanner:$("showHomeBanner").value==="true",
    homeTheme:$("homeTheme").value,

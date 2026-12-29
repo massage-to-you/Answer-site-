@@ -4886,7 +4886,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     function getRenewMethodConfig(key) { return renewAccountSettingsCache.methods?.[key] || {}; }
     function getEnabledRenewMethods() {
       // The existing SMS verifier currently parses bKash and NAGAD payment SMS.
-      return ["bkash","nagad"].filter(key => {
+      return ["bkash","nagad","rocket","upay"].filter(key => {
         const item=getRenewMethodConfig(key);
         return item.enabled===true && Boolean(String(item.number||"").trim());
       });

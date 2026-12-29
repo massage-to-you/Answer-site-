@@ -357,22 +357,26 @@
           }
           if (password !== confirm) { showStatus("Passwords do not match.","error","signupStatus"); return; }
           button.disabled = true; $("signupButtonText").textContent = "CREATING...";
-          let newUser = null, reserved = false;
+          let newUser = null, reserved = false, signupStage = "creating-auth-account";
           try {
             const credential = await createUserWithEmailAndPassword(auth,email,password);
             newUser = credential.user;
+            signupStage = "setting-username";
             await updateProfile(newUser,{displayName:username});
-            // The username document is create-only for users, preventing duplicate usernames.
+            signupStage = "reserving-username";
+            // Create-only reservation prevents two accounts from claiming the same username.
             await setDoc(doc(db,"usernames",username),{uid:newUser.uid,username,email:newUser.email || email,createdAt:new Date().toISOString()});
             reserved = true;
+            signupStage = "sending-verification-email";
             await sendEmailVerification(newUser);
+            signupStage = "signing-out";
             await signOut(auth);
             $("signupForm").reset();
             $("email").value = email;
             setAuthTab("login");
             showStatus("Account created. A verification link has been sent to your email. Verify it, then log in with your email and password.","success");
           } catch (error) {
-            console.error("Sign up failed:",error);
+            console.error("Sign up failed at "+signupStage+":",error?.code,error?.message,error);
             if (newUser) {
               if (reserved) await deleteDoc(doc(db,"usernames",username)).catch(()=>{});
               if (auth.currentUser) {
@@ -380,9 +384,11 @@
                 await signOut(auth).catch(()=>{});
               }
             }
-            showStatus(error?.code === "permission-denied"
-              ? "Username reservation was rejected by Firestore. Try a different username; if it still happens, the Firestore rules need updating."
-              : friendlyAuthError(error),"error","signupStatus");
+            const detail = error?.code ? " ("+error.code+")" : "";
+            const message = signupStage === "reserving-username"
+              ? "Could not reserve this username. It may already be taken, or Firestore Rules rejected the reservation"+detail+"."
+              : "Sign-up failed while "+signupStage.replaceAll("-"," ")+detail+". "+friendlyAuthError(error);
+            showStatus(message,"error","signupStatus");
           } finally { button.disabled = false; $("signupButtonText").textContent = "CREATE ACCOUNT"; }
         });
 

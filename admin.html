@@ -520,22 +520,23 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
      <div class="subhead">Home Page Theme</div>
      <div class="field"><label>CHOOSE HOME PAGE THEME</label><select id="homeTheme"><option value="original">Original Dark Blue</option><option value="emerald">Emerald Green</option><option value="purple">Purple Night</option><option value="ocean">Ocean Cyan</option></select></div>
 
-     <div class="subhead">Scrolling Headlines</div>
-     <div class="field"><label>HOME PAGE SCROLLING HEADLINE</label><input id="homeHeadline" placeholder="Welcome to Answer Site"></div>
-     <div class="field"><label>RENEW ACCOUNT SCROLLING HEADLINE</label><input id="renewHeadline" placeholder="Renew your account"></div>
-     <div class="field"><label>ALL PAGES SCROLLING HEADLINE (SAME TEXT &amp; SPEED ON EVERY PAGE)</label><input id="allPagesHeadline" placeholder="Write the scrolling headline for every page"></div>
-     <div class="field"><label>SHOW ALL PAGES SCROLLING HEADLINE</label><select id="showAllPagesHeadline"><option value="true">Show</option><option value="false">Hide</option></select></div>
-
-     <div class="subhead">Section Headlines</div>
+     <div class="subhead">Scrolling Headlines — All Pages</div>
      <div class="form-grid">
-      <div class="field"><label>POST NEW ANSWER HEADLINE</label><input id="postAnswerHeadline" placeholder="Post New Answer"></div>
+      <div class="field"><label>HOME PAGE HEADLINE TEXT</label><input id="homeHeadline" placeholder="Welcome to Answer Site"></div>
+      <div class="field"><label>SHOW HOME PAGE HEADLINE</label><select id="showHomeHeadline"><option value="true">Show</option><option value="false">Hide</option></select></div>
+      <div class="field"><label>POST NEW ANSWER HEADLINE TEXT</label><input id="postAnswerHeadline" placeholder="Post New Answer"></div>
       <div class="field"><label>SHOW POST NEW ANSWER HEADLINE</label><select id="showPostAnswerHeadline"><option value="true">Show</option><option value="false">Hide</option></select></div>
-      <div class="field"><label>MY ANSWER SCROLLING HEADLINE</label><input id="myAnswerHeadline" placeholder="My Answer"></div>
+      <div class="field"><label>MY ANSWER HEADLINE TEXT</label><input id="myAnswerHeadline" placeholder="My Answer"></div>
       <div class="field"><label>SHOW MY ANSWER HEADLINE</label><select id="showMyAnswerHeadline"><option value="true">Show</option><option value="false">Hide</option></select></div>
-      <div class="field"><label>TOP USERS SCROLLING HEADLINE</label><input id="topUsersHeadline" placeholder="Top Users"></div>
+      <div class="field"><label>TOP USERS HEADLINE TEXT</label><input id="topUsersHeadline" placeholder="Top Users"></div>
       <div class="field"><label>SHOW TOP USERS HEADLINE</label><select id="showTopUsersHeadline"><option value="true">Show</option><option value="false">Hide</option></select></div>
-      <div class="field"><label>DEFAULT WORKUPJOB WINDOWS FOR ALL USERS</label><select id="workupWindowCount"><option value="1" selected>Show 1 (Default)</option><option value="2">Show 2</option><option value="0">Hide</option></select></div>
+      <div class="field"><label>RENEW ACCOUNT HEADLINE TEXT</label><input id="renewHeadline" placeholder="Renew your account"></div>
+      <div class="field"><label>SHOW RENEW ACCOUNT HEADLINE</label><select id="showRenewHeadline"><option value="true">Show</option><option value="false">Hide</option></select></div>
+      <div class="field"><label>OTHER PAGES HEADLINE TEXT</label><input id="allPagesHeadline" placeholder="Write the scrolling headline for other pages"></div>
+      <div class="field"><label>SHOW OTHER PAGES HEADLINE</label><select id="showAllPagesHeadline"><option value="true">Show</option><option value="false">Hide</option></select></div>
      </div>
+     <div class="subhead">General Display</div>
+     <div class="field"><label>DEFAULT WORKUPJOB WINDOWS FOR ALL USERS</label><select id="workupWindowCount"><option value="1" selected>Show 1 (Default)</option><option value="2">Show 2</option><option value="0">Hide</option></select></div>
 
      <div class="subhead">Support Contacts</div>
      <div class="notice">One contact per line: Label | URL | Description. Example: Telegram | https://t.me/example | Contact support.</div>
@@ -548,11 +549,6 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
      <div class="field"><label>USER GUIDE CONTENT</label><textarea id="userGuideText" rows="5" placeholder="Explain how users can submit answers, check their profile, and use the website..."></textarea></div>
      <div class="field"><label>RULES &amp; INSTRUCTIONS</label><textarea id="userRulesText" rows="6" placeholder="Write the rules users must follow..."></textarea></div>
 
-     <div class="subhead">Headline Visibility</div>
-     <div class="form-grid">
-      <div class="field"><label>SHOW HOME HEADLINE</label><select id="showHomeHeadline"><option value="true">Show</option><option value="false">Hide</option></select></div>
-      <div class="field"><label>SHOW RENEW HEADLINE</label><select id="showRenewHeadline"><option value="true">Show</option><option value="false">Hide</option></select></div>
-     </div>
      <div class="divider" style="height:1px;background:var(--line);margin:18px 0"></div>
      <div class="subhead"><i class="fa-solid fa-layer-group"></i> Home Page Section Control</div>
      <div class="notice">Show / hide sections, change their order (smaller number appears first), and edit their visible headings. Changes apply live on the Home Page.</div>

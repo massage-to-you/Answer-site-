@@ -649,7 +649,8 @@ match /users/{userId} {
         request.resource.data.keys().hasOnly(["uid","username","email","createdAt"]) &&
         request.resource.data.keys().hasAll(["uid","username","email","createdAt"]) &&
         request.resource.data.uid == request.auth.uid && request.resource.data.username == username &&
-        request.resource.data.email == request.auth.token.email && request.resource.data.createdAt is string;
+        request.resource.data.email is string && request.resource.data.email.size() > 3 &&
+        request.resource.data.createdAt is string;
       allow update: if isAdmin();
       allow delete: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
     }

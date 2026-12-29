@@ -339,6 +339,8 @@ function createAutoDeposit_(user, body, smsDoc) {
 
   const amount = amountInPaisa_(body.amount) / 100;
   const newBalance = Math.round((oldBalance + amount) * 100) / 100;
+  const oldTotalDeposit = Math.max(0, Number(fieldValue_(userFields, "totalDeposit") || 0));
+  const newTotalDeposit = Math.round((oldTotalDeposit + amount) * 100) / 100;
   const userDocName = userDoc.name;
   const requestDocName = "projects/" + PROJECT_ID + "/databases/(default)/documents/" + REQUEST_COLLECTION + "/" + requestId;
   const now = new Date().toISOString();
@@ -368,9 +370,12 @@ function createAutoDeposit_(user, body, smsDoc) {
       {
         update: {
           name: userDocName,
-          fields: { depositBalance: { doubleValue: newBalance } }
+          fields: {
+            depositBalance: { doubleValue: newBalance },
+            totalDeposit: { doubleValue: newTotalDeposit }
+          }
         },
-        updateMask: { fieldPaths: ["depositBalance"] },
+        updateMask: { fieldPaths: ["depositBalance", "totalDeposit"] },
         currentDocument: { updateTime: userDoc.updateTime }
       },
       {

@@ -123,6 +123,12 @@
         .small-note{text-align:center;color:#64748b;font-size:10px;line-height:1.6;margin-top:18px}
         footer{text-align:center;color:#64748b;font-size:10px;padding:15px 12px;border-top:1px solid rgba(56,189,248,.1)}
         @media(max-width:380px){.login-card{padding:25px 18px}.brand{font-size:19px}}
+        .auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:5px;margin:0 0 22px;border:1px solid var(--line);border-radius:12px;background:#080e1d}
+        .auth-tab{height:40px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:12px;font-weight:800;letter-spacing:.5px;cursor:pointer}
+        .auth-tab.active{background:linear-gradient(100deg,#1d4ed8,#0284c7);color:#fff}
+        .forgot-link{display:block;margin:-3px 0 8px auto;border:0;background:transparent;color:#7dd3fc;font-size:11px;font-weight:700;cursor:pointer}
+        .form-hint{margin-top:6px;color:#64748b;font-size:10px;line-height:1.5}
+        [hidden]{display:none!important}
         @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
       
         .login-reload-btn{width:38px;height:38px;border:1px solid var(--line);border-radius:11px;background:rgba(56,189,248,.1);color:var(--cyan);display:grid;place-items:center;cursor:pointer;transition:transform .25s ease,background .25s ease,box-shadow .25s ease}
@@ -145,7 +151,7 @@
           <div class="marquee-track">
             <div class="marquee-text">
               <i class="fa-solid fa-bolt"></i> WELCOME TO ANSWER SITE
-              <i class="fa-solid fa-circle"></i> LOGIN WITH YOUR LOGIN ID AND PASSWORD
+              <i class="fa-solid fa-circle"></i> CREATE AN ACCOUNT OR LOG IN WITH YOUR EMAIL
               <i class="fa-solid fa-circle"></i> NEED ACCESS? CONTACT ADMIN
               <i class="fa-solid fa-circle"></i> WELCOME TO ANSWER SITE
             </div>
@@ -163,29 +169,29 @@
           <h1>Welcome Back</h1>
           <p class="subtitle">Sign in to your account to continue to the Answer Site</p>
 
+          <div class="auth-tabs" role="tablist" aria-label="Account options">
+            <button type="button" class="auth-tab active" id="showLoginTab" role="tab" aria-selected="true">LOGIN</button>
+            <button type="button" class="auth-tab" id="showSignupTab" role="tab" aria-selected="false">SIGN UP</button>
+          </div>
           <form id="loginForm" autocomplete="on">
-            <div class="field">
-              <label for="uid">LOGIN ID</label>
-              <div class="input-wrap">
-                <i class="fa-solid fa-user"></i>
-                <input id="uid" name="username" type="text" placeholder="Enter your Login ID" autocomplete="username" required maxlength="80" autocapitalize="none" autocorrect="off" spellcheck="false">
-              </div>
-            </div>
-            <div class="field">
-              <label for="password">PASSWORD</label>
-              <div class="input-wrap">
-                <i class="fa-solid fa-lock"></i>
-                <input id="password" name="password" type="password" placeholder="Enter your password" autocomplete="current-password" required maxlength="128">
-                <button class="toggle-pass" type="button" id="togglePassword" aria-label="Show password"><i class="fa-regular fa-eye"></i></button>
-              </div>
-            </div>
-            <label class="remember-row" for="rememberMe"><input id="rememberMe" type="checkbox"> Remember my Login ID</label>
-            <button class="login-btn" id="loginButton" type="submit">
-              <span id="loginButtonText">LOGIN TO ACCOUNT</span> <i class="fa-solid fa-arrow-right-to-bracket"></i>
-            </button>
+            <div class="field"><label for="email">EMAIL ADDRESS</label><div class="input-wrap"><i class="fa-solid fa-envelope"></i><input id="email" name="email" type="email" placeholder="Enter your email" autocomplete="email" required maxlength="254" autocapitalize="none" spellcheck="false></div></div>
+            <div class="field"><label for="password">PASSWORD</label><div class="input-wrap"><i class="fa-solid fa-lock"></i><input id="password" name="password" type="password" placeholder="Enter your password" autocomplete="current-password" required maxlength="128"><button class="toggle-pass" type="button" id="togglePassword" aria-label="Show password"><i class="fa-regular fa-eye"></i></button></div></div>
+            <button class="forgot-link" id="forgotPasswordButton" type="button">Forgot Password?</button>
+            <button class="login-btn" id="loginButton" type="submit"><span id="loginButtonText">LOGIN TO ACCOUNT</span> <i class="fa-solid fa-arrow-right-to-bracket"></i></button>
             <button class="login-btn" id="demoLoginButton" type="button" style="margin-top:10px;background:linear-gradient(135deg,#0f766e,#0891b2);"><span>TRY DEMO MODE</span> <i class="fa-solid fa-eye"></i></button>
             <div id="status" class="status" role="status" aria-live="polite"></div>
           </form>
+          <form id="signupForm" autocomplete="on" hidden>
+            <div class="field"><label for="signupUsername">UNIQUE USERNAME</label><div class="input-wrap"><i class="fa-solid fa-at"></i><input id="signupUsername" name="username" type="text" placeholder="Choose a username" autocomplete="username" required minlength="3" maxlength="40" pattern="[A-Za-z0-9._-]+" autocapitalize="none" spellcheck="false"></div><p class="form-hint">3–40 characters: English letters, numbers, dot, underscore or hyphen.</p></div>
+            <div class="field"><label for="signupEmail">EMAIL ADDRESS</label><div class="input-wrap"><i class="fa-solid fa-envelope"></i><input id="signupEmail" name="email" type="email" placeholder="Enter your email" autocomplete="email" required maxlength="254" autocapitalize="none" spellcheck="false"></div></div>
+            <div class="field"><label for="signupPassword">PASSWORD</label><div class="input-wrap"><i class="fa-solid fa-lock"></i><input id="signupPassword" name="new-password" type="password" placeholder="Create password (min. 6 characters)" autocomplete="new-password" required minlength="6" maxlength="128"><button class="toggle-pass" type="button" id="toggleSignupPassword" aria-label="Show password"><i class="fa-regular fa-eye"></i></button></div></div>
+            <div class="field"><label for="signupConfirmPassword">CONFIRM PASSWORD</label><div class="input-wrap"><i class="fa-solid fa-lock"></i><input id="signupConfirmPassword" name="confirm-password" type="password" placeholder="Enter password again" autocomplete="new-password" required minlength="6" maxlength="128"></div></div>
+            <button class="login-btn" id="signupButton" type="submit"><span id="signupButtonText">CREATE ACCOUNT</span> <i class="fa-solid fa-user-plus"></i></button>
+            <div id="signupStatus" class="status" role="status" aria-live="polite"></div>
+          </form>
+          <div class="divider">NEED HELP?</div>
+          <div class="contact-buttons"><a class="contact-btn telegram" id="telegramLink" href="#" target="_self" rel="noopener noreferrer"><i class="fa-brands fa-telegram"></i> CONTACT VIA TELEGRAM</a></div>
+          <p class="small-note"><i class="fa-solid fa-circle-info"></i> Verify your email before logging in.</p>
 
           <div class="divider">NEW USER?</div>
           <p class="get-title">Don't have a Login ID or Password?</p>
@@ -203,8 +209,8 @@
       <script type="module">
         import { auth, db } from "./firebase.js";
         import {
-          signInWithEmailAndPassword,
-          signInAnonymously,
+          signInWithEmailAndPassword, createUserWithEmailAndPassword,
+          sendEmailVerification, sendPasswordResetEmail, updateProfile, reload, signOut, signInAnonymously,
           onAuthStateChanged,
           signOut
         } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
@@ -215,23 +221,55 @@
           collection,
           addDoc,
           serverTimestamp,
-          onSnapshot
+          onSnapshot, setDoc
         } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
-
-        const INTERNAL_EMAIL_DOMAIN = "@answer-site.test";
 
         const $ = id => document.getElementById(id);
         $("year").textContent = new Date().getFullYear();
-        const REMEMBER_LOGIN_KEY = "answerSiteRememberedLoginId";
-        try {
-          const savedLoginId = localStorage.getItem(REMEMBER_LOGIN_KEY) || "";
-          if (savedLoginId) {
-            $("uid").value = savedLoginId;
-            $("rememberMe").checked = true;
-          }
-        } catch (_) {}
-        $("uid").setAttribute("autocomplete", "username");
-        $("password").setAttribute("autocomplete", "current-password");
+        let telegramSupportUrl = "";
+        function setAuthTab(mode) {
+          const isLogin = mode === "login";
+          $("loginForm").hidden = !isLogin;
+          $("signupForm").hidden = isLogin;
+          $("showLoginTab").classList.toggle("active", isLogin);
+          $("showSignupTab").classList.toggle("active", !isLogin);
+          $("showLoginTab").setAttribute("aria-selected", String(isLogin));
+          $("showSignupTab").setAttribute("aria-selected", String(!isLogin));
+          $("h1").textContent = isLogin ? "Welcome Back" : "Create Account";
+          document.querySelector(".subtitle").textContent = isLogin
+            ? "Sign in with your verified email address"
+            : "Choose a unique username and verify your email";
+          $("status").className = "status";
+          $("signupStatus").className = "status";
+        }
+        $("showLoginTab").addEventListener("click", () => setAuthTab("login"));
+        $("showSignupTab").addEventListener("click", () => setAuthTab("signup"));
+        function showStatus(message, type, target = "status") {
+          const box = $(target); box.textContent = message; box.className = "status " + type;
+        }
+        function togglePassword(inputId, buttonId) {
+          const input = $(inputId), button = $(buttonId), visible = input.type === "text";
+          input.type = visible ? "password" : "text";
+          button.innerHTML = visible ? '<i class="fa-regular fa-eye"></i>' : '<i class="fa-regular fa-eye-slash"></i>';
+          button.setAttribute("aria-label", visible ? "Show password" : "Hide password");
+        }
+        $("togglePassword").addEventListener("click", () => togglePassword("password","togglePassword"));
+        $("toggleSignupPassword").addEventListener("click", () => togglePassword("signupPassword","toggleSignupPassword"));
+        function friendlyAuthError(error) {
+          const code = error?.code || "";
+          if (["auth/invalid-credential","auth/user-not-found","auth/wrong-password"].includes(code)) return "Invalid email or password.";
+          if (code === "auth/too-many-requests") return "Too many attempts. Please wait and try again.";
+          if (code === "auth/network-request-failed") return "Network error. Check your internet connection.";
+          if (code === "auth/invalid-email") return "Please enter a valid email address.";
+          if (code === "auth/user-disabled") return "This account has been disabled. Contact admin.";
+          if (code === "auth/email-already-in-use") return "This email is already registered. Please log in.";
+          if (code === "auth/weak-password") return "Password must contain at least 6 characters.";
+          if (code === "auth/operation-not-allowed") return "Enable Email/Password sign-in in Firebase Authentication.";
+          return "Authentication failed: " + code + (error?.message ? " — " + error.message : "");
+        }
+        const pageParams = new URLSearchParams(window.location.search);
+        if (pageParams.get("account") === "inactive") showStatus("Your account is inactive. Please contact the admin.", "error");
+        else if (pageParams.get("status-check") === "failed") showStatus("Account status could not be verified. Please try again.", "error");
         let telegramSupportUrl = "";
         function applyLoginTelegramContact(settingsData) {
           const telegramButton = $("telegramLink");
@@ -310,200 +348,162 @@
 
         let loginInProgress = false;
         let checkingSession = false;
-
         const SESSION_KEY = "answerSiteSessionStart";
         const SESSION_DURATION_MS = 24 * 60 * 60 * 1000;
 
         onAuthStateChanged(auth, async user => {
-          // Anonymous sessions belong to the read-only demo flow. Do not run
-          // the regular 24-hour session/profile checks or sign them out here.
           if (!user || user.isAnonymous || loginInProgress || checkingSession) return;
           checkingSession = true;
-
           try {
             const sessionStart = Number(localStorage.getItem(SESSION_KEY) || 0);
             if (!sessionStart || Date.now() - sessionStart >= SESSION_DURATION_MS) {
-              localStorage.removeItem(SESSION_KEY);
-              await signOut(auth);
-              return;
+              localStorage.removeItem(SESSION_KEY); await signOut(auth); return;
             }
-            // Read the global logout signal and only this account's private flag.
             const [globalSnap, privateSnap] = await Promise.all([
-              getDoc(doc(db, "siteSettings", "sessionControl", "global", "state")),
-              getDoc(doc(db, "sessionControlUsers", user.uid))
+              getDoc(doc(db,"siteSettings","sessionControl","global","state")),
+              getDoc(doc(db,"sessionControlUsers",user.uid))
             ]);
             const globalData = globalSnap.exists() ? globalSnap.data() : {};
             const privateData = privateSnap.exists() ? privateSnap.data() : {};
-            const globalAt = Date.parse(globalData.globalLogoutAt || "") || 0;
-            const userAt = Date.parse(privateData.forceLogoutAt || "") || 0;
-            if (globalAt >= sessionStart - 2000 || userAt >= sessionStart - 2000) {
-              localStorage.removeItem(SESSION_KEY);
-              await signOut(auth);
-              showStatus(privateData.reason || globalData.globalLogoutReason || "Your session was ended by an administrator. Please sign in again.", "error");
-              return;
+            if ((Date.parse(globalData.globalLogoutAt || "") || 0) >= sessionStart - 2000 ||
+                (Date.parse(privateData.forceLogoutAt || "") || 0) >= sessionStart - 2000) {
+              localStorage.removeItem(SESSION_KEY); await signOut(auth);
+              showStatus(privateData.reason || globalData.globalLogoutReason || "Your session was ended by an administrator.", "error"); return;
             }
-            const profileRef = doc(db, "users", user.uid);
-            const profileSnap = await getDoc(profileRef);
+            const profileSnap = await getDoc(doc(db,"users",user.uid));
             const status = String(profileSnap.exists() ? (profileSnap.data().status || "active") : "missing").toLowerCase();
-
-            if (!profileSnap.exists() || ["inactive","blocked","deactivated"].includes(status)) {
-              await signOut(auth);
-              showStatus("Your account is inactive or not approved. Please contact the admin.", "error");
-              return;
+            if (!profileSnap.exists() || ["inactive","blocked","deactivated"].includes(status) || !user.emailVerified) {
+              await signOut(auth); return;
             }
-
             window.location.replace("index.html");
           } catch (error) {
-            console.error("Account status check failed:", error);
-            await signOut(auth).catch(() => {});
-            showStatus("Account status check failed: " + (error?.code || error?.message || "unknown error"), "error");
-          } finally {
-            checkingSession = false;
+            console.error("Account status check failed:",error);
+            await signOut(auth).catch(()=>{});
+            showStatus("Account status check failed: " + (error?.code || error?.message || "unknown error"),"error");
+          } finally { checkingSession = false; }
+        });
+
+        $("signupForm").addEventListener("submit", async event => {
+          event.preventDefault();
+          const username = $("signupUsername").value.trim().toLowerCase();
+          const email = $("signupEmail").value.trim().toLowerCase();
+          const password = $("signupPassword").value;
+          const confirm = $("signupConfirmPassword").value;
+          const button = $("signupButton");
+          if (!/^[a-z0-9._-]{3,40}$/.test(username)) {
+            showStatus("Username must be 3–40 characters using English letters, numbers, dot, underscore or hyphen.","error","signupStatus"); return;
           }
+          if (password !== confirm) { showStatus("Passwords do not match.","error","signupStatus"); return; }
+          button.disabled = true; $("signupButtonText").textContent = "CREATING...";
+          let newUser = null, reserved = false;
+          try {
+            const credential = await createUserWithEmailAndPassword(auth,email,password);
+            newUser = credential.user;
+            await updateProfile(newUser,{displayName:username});
+            // The username document is create-only for users, preventing duplicate usernames.
+            await setDoc(doc(db,"usernames",username),{uid:newUser.uid,username,email,createdAt:new Date().toISOString()});
+            reserved = true;
+            await sendEmailVerification(newUser);
+            await signOut(auth);
+            $("signupForm").reset();
+            $("email").value = email;
+            setAuthTab("login");
+            showStatus("Account created. A verification link has been sent to your email. Verify it, then log in with your email and password.","success");
+          } catch (error) {
+            console.error("Sign up failed:",error);
+            if (newUser) {
+              if (reserved) await setDoc(doc(db,"usernames",username),{uid:newUser.uid,username,email,createdAt:new Date().toISOString()}).catch(()=>{});
+              if (auth.currentUser) await signOut(auth).catch(()=>{});
+            }
+            showStatus(error?.code === "permission-denied"
+              ? "Could not reserve this username. It may already be taken; choose another username."
+              : friendlyAuthError(error),"error","signupStatus");
+          } finally { button.disabled = false; $("signupButtonText").textContent = "CREATE ACCOUNT"; }
+        });
+
+        $("forgotPasswordButton").addEventListener("click", async () => {
+          const email = $("email").value.trim().toLowerCase();
+          if (!email) { showStatus("Enter your email address first.","error"); return; }
+          try {
+            await sendPasswordResetEmail(auth,email);
+            showStatus("If this email is registered, a password reset link has been sent.","success");
+          } catch (error) { showStatus(friendlyAuthError(error),"error"); }
         });
 
         $("loginForm").addEventListener("submit", async event => {
           event.preventDefault();
-
-          const uid = $("uid").value.trim().toLowerCase();
-          const password = $("password").value;
+          const email = $("email").value.trim().toLowerCase(), password = $("password").value;
           const button = $("loginButton");
-          const buttonText = $("loginButtonText");
-
-          if (!uid || !password) {
-            showStatus("Please enter both Login ID and password.", "error");
-            return;
-          }
-
-          if (!/^[a-z0-9._-]{3,80}$/.test(uid)) {
-            showStatus("Login ID may contain only English letters, numbers, dot, underscore, or hyphen.", "error");
-            return;
-          }
-
+          if (!email || !password) { showStatus("Enter your email and password.","error"); return; }
+          loginInProgress = true; button.disabled = true; $("loginButtonText").textContent = "VERIFYING...";
+          showStatus("Verifying your account...","success");
           try {
-            if ($("rememberMe").checked) localStorage.setItem(REMEMBER_LOGIN_KEY, uid);
-            else localStorage.removeItem(REMEMBER_LOGIN_KEY);
-          } catch (_) {}
-          const internalEmail = uid + INTERNAL_EMAIL_DOMAIN;
-          loginInProgress = true;
-          button.disabled = true;
-          buttonText.textContent = "VERIFYING...";
-          showStatus("Verifying your login details...", "success");
-
-          try {
-            const credential = await signInWithEmailAndPassword(auth, internalEmail, password);
-            const profileRef = doc(db, "users", credential.user.uid);
-            const profileSnap = await getDoc(profileRef);
-
+            const credential = await signInWithEmailAndPassword(auth,email,password);
+            const account = credential.user;
+            await reload(account);
+            await account.getIdToken(true);
+            if (!account.emailVerified) {
+              await signOut(auth);
+              showStatus("Your email is not verified. Open the verification link sent to your inbox, then log in again.","error"); return;
+            }
+            let profileSnap = await getDoc(doc(db,"users",account.uid));
             if (!profileSnap.exists()) {
-              await signOut(auth);
-              showStatus("Your user profile was not found. Please contact the admin.", "error");
-              return;
+              const username = String(account.displayName || "").trim().toLowerCase();
+              if (!/^[a-z0-9._-]{3,40}$/.test(username)) {
+                await signOut(auth);
+                showStatus("Username record is missing. Please contact support.","error"); return;
+              }
+              const usernameSnap = await getDoc(doc(db,"usernames",username));
+              if (!usernameSnap.exists() || usernameSnap.data().uid !== account.uid) {
+                await signOut(auth);
+                showStatus("Your unique username reservation could not be verified. Please contact support.","error"); return;
+              }
+              const profile = {
+                uid: account.uid, loginId: username, email: account.email || email,
+                status:"active",validUntil:"",depositBalance:0,balance:0,
+                createdAt:new Date().toISOString(),submittedCount:0,deletedCount:0,
+                successfulAnswers:0,unsuccessfulAnswers:0,successRate:0
+              };
+              await setDoc(doc(db,"users",account.uid),profile);
+              profileSnap = await getDoc(doc(db,"users",account.uid));
             }
-
             const profile = profileSnap.data();
-            const accountStatus = String(profile.status || "active").toLowerCase();
-
-            if (["inactive","blocked","deactivated"].includes(accountStatus)) {
-              await signOut(auth);
-              showStatus("Your account is inactive. Please contact the admin.", "error");
-              return;
+            if (["inactive","blocked","deactivated"].includes(String(profile.status || "active").toLowerCase())) {
+              await signOut(auth); showStatus("Your account is inactive. Please contact the admin.","error"); return;
             }
-
-            // Record every successful login. IP lookup is best-effort; the login event
-            // and timestamp are still recorded if the IP provider is unavailable.
             const loginAt = new Date();
             let ipAddress = "Unavailable";
-            try {
-              const ipResponse = await fetch("https://api.ipify.org?format=json");
-              if (ipResponse.ok) {
-                const ipData = await ipResponse.json();
-                if (typeof ipData.ip === "string" && ipData.ip.length <= 64) ipAddress = ipData.ip;
-              }
-            } catch (ipError) {
-              console.warn("Could not retrieve login IP:", ipError);
-            }
-
-            // App-installation identifier only; no IMEI, serial number, GPS or Android permission.
+            try { const response = await fetch("https://api.ipify.org?format=json"); if(response.ok){const data=await response.json();if(typeof data.ip==="string"&&data.ip.length<=64)ipAddress=data.ip;} } catch(error){console.warn("IP lookup unavailable",error);}
             let deviceId = localStorage.getItem("answerSiteBrowserDeviceId");
             if (!deviceId) {
-              deviceId = (globalThis.crypto && typeof crypto.randomUUID === "function")
-                ? crypto.randomUUID()
-                : "installation-" + Math.random().toString(36).slice(2) + Date.now().toString(36);
-              localStorage.setItem("answerSiteBrowserDeviceId", deviceId);
+              deviceId = (globalThis.crypto && typeof crypto.randomUUID === "function") ? crypto.randomUUID() : "installation-" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+              localStorage.setItem("answerSiteBrowserDeviceId",deviceId);
             }
-            const userAgent = navigator.userAgent || "";
-            const androidVersion = (userAgent.match(/Android\s+([0-9.]+)/i) || [])[1] || "Unknown";
-            const deviceModel = (userAgent.match(/Android\s+[^;]+;\s*([^;)]+)/i) || [])[1]?.replace(/\s+Build.*$/i, "").trim() || "Unknown";
-            await addDoc(collection(db, "loginHistory"), {
-              uid: credential.user.uid,
-              loginId: String(profile.loginId || uid),
-              ipAddress,
-              deviceId,
-              deviceModel,
-              androidVersion,
-              platform: /Android/i.test(userAgent) ? "Android" : (navigator.platform || "Web"),
-              loginAt: serverTimestamp(),
-              clientLoginAt: loginAt.toISOString()
+            const ua = navigator.userAgent || "";
+            await addDoc(collection(db,"loginHistory"),{
+              uid:account.uid,loginId:String(profile.loginId || account.displayName || email),
+              ipAddress,deviceId,deviceModel:(ua.match(/Android\s+[^;]+;\s*([^;)]+)/i)||[])[1]?.replace(/\s+Build.*$/i,"").trim()||"Unknown",
+              androidVersion:(ua.match(/Android\s+([0-9.]+)/i)||[])[1]||"Unknown",
+              platform:/Android/i.test(ua)?"Android":(navigator.platform||"Web"),
+              loginAt:serverTimestamp(),clientLoginAt:loginAt.toISOString()
             });
-
-            // Login history is the source of login timestamps; do not update users/{uid}
-            // because regular users are intentionally not allowed to write their profile.
-            localStorage.setItem(SESSION_KEY, String(Date.now()));
-
-            showStatus("Login successful. Opening your account...", "success");
-            // Keep the login form alive until Android has processed Autofill.commit().
-            // The native APK calls this callback after commit; browsers without the
-            // native bridge continue immediately.
-            let accountRedirected = false;
+            localStorage.setItem(SESSION_KEY,String(Date.now()));
+            showStatus("Login successful. Opening your account...","success");
+            let redirected = false;
             const continueToAccount = () => {
-              if (accountRedirected) return;
-              accountRedirected = true;
-              try {
-                localStorage.setItem("answerSiteCommunityInviteAfterLogin", "1");
-                sessionStorage.removeItem("answerSiteCommunityInviteDismissed");
-              } catch (_) {}
+              if (redirected) return; redirected = true;
+              try { localStorage.setItem("answerSiteCommunityInviteAfterLogin","1"); sessionStorage.removeItem("answerSiteCommunityInviteDismissed"); } catch(_){}
               window.location.replace("index.html");
             };
             window.answerNativeAutofillCommitted = continueToAccount;
-
-            let nativeAutofillRequested = false;
-            try {
-              if (window.AnswerNativeBridge &&
-                  typeof window.AnswerNativeBridge.loginSucceeded === "function") {
-                nativeAutofillRequested = true;
-                window.AnswerNativeBridge.loginSucceeded();
-              }
-            } catch (autofillError) {
-              console.warn("Native password save prompt was unavailable:", autofillError);
-            }
-
-            if (nativeAutofillRequested) {
-              // Safety fallback in case the Android bridge callback is unavailable.
-              window.setTimeout(continueToAccount, 1200);
-            } else {
-              continueToAccount();
-            }
+            let nativeRequested = false;
+            try { if(window.AnswerNativeBridge && typeof window.AnswerNativeBridge.loginSucceeded==="function"){nativeRequested=true;window.AnswerNativeBridge.loginSucceeded();} } catch(error){console.warn("Autofill bridge unavailable",error);}
+            if(nativeRequested) window.setTimeout(continueToAccount,1200); else continueToAccount();
           } catch (error) {
-            console.error("Firebase login error:", error);
-
-            const code = error?.code || "unknown";
-            if (auth.currentUser) {
-              await signOut(auth).catch(() => {});
-            }
-
-            if (code === "permission-denied" || code === "firestore/permission-denied") {
-              showStatus("Firestore permission denied while checking your profile. Please check the published Firestore Rules.", "error");
-            } else if (code.startsWith("auth/")) {
-              showStatus(friendlyAuthError(error), "error");
-            } else {
-              showStatus("Login error: " + code + (error?.message ? " — " + error.message : ""), "error");
-            }
-          } finally {
-            loginInProgress = false;
-            button.disabled = false;
-            buttonText.textContent = "LOGIN TO ACCOUNT";
-          }
+            console.error("Login failed:",error);
+            if(auth.currentUser) await signOut(auth).catch(()=>{});
+            showStatus(error?.code==="permission-denied" ? "Firestore denied account setup. Check the updated Firestore Rules." : friendlyAuthError(error),"error");
+          } finally { loginInProgress = false; button.disabled = false; $("loginButtonText").textContent = "LOGIN TO ACCOUNT"; }
         });
 
         $("demoLoginButton").addEventListener("click", async () => {

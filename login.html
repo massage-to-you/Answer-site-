@@ -174,7 +174,7 @@
             <button type="button" class="auth-tab" id="showSignupTab" role="tab" aria-selected="false">SIGN UP</button>
           </div>
           <form id="loginForm" autocomplete="on">
-            <div class="field"><label for="email">EMAIL ADDRESS</label><div class="input-wrap"><i class="fa-solid fa-envelope"></i><input id="email" name="email" type="email" placeholder="Enter your email" autocomplete="email" required maxlength="254" autocapitalize="none" spellcheck="false></div></div>
+            <div class="field"><label for="email">EMAIL ADDRESS</label><div class="input-wrap"><i class="fa-solid fa-envelope"></i><input id="email" name="email" type="email" placeholder="Enter your email" autocomplete="email" required maxlength="254" autocapitalize="none" spellcheck="false"></div></div>
             <div class="field"><label for="password">PASSWORD</label><div class="input-wrap"><i class="fa-solid fa-lock"></i><input id="password" name="password" type="password" placeholder="Enter your password" autocomplete="current-password" required maxlength="128"><button class="toggle-pass" type="button" id="togglePassword" aria-label="Show password"><i class="fa-regular fa-eye"></i></button></div></div>
             <button class="forgot-link" id="forgotPasswordButton" type="button">Forgot Password?</button>
             <button class="login-btn" id="loginButton" type="submit"><span id="loginButtonText">LOGIN TO ACCOUNT</span> <i class="fa-solid fa-arrow-right-to-bracket"></i></button>
@@ -210,9 +210,8 @@
         import { auth, db } from "./firebase.js";
         import {
           signInWithEmailAndPassword, createUserWithEmailAndPassword,
-          sendEmailVerification, sendPasswordResetEmail, updateProfile, reload, signOut, signInAnonymously,
-          onAuthStateChanged,
-          signOut
+          sendEmailVerification, sendPasswordResetEmail, updateProfile, reload, deleteUser, signOut, signInAnonymously,
+          onAuthStateChanged
         } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
         import {
           doc,
@@ -221,7 +220,7 @@
           collection,
           addDoc,
           serverTimestamp,
-          onSnapshot, setDoc
+          onSnapshot, setDoc, deleteDoc
         } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
         const $ = id => document.getElementById(id);
@@ -412,8 +411,11 @@
           } catch (error) {
             console.error("Sign up failed:",error);
             if (newUser) {
-              if (reserved) await setDoc(doc(db,"usernames",username),{uid:newUser.uid,username,email,createdAt:new Date().toISOString()}).catch(()=>{});
-              if (auth.currentUser) await signOut(auth).catch(()=>{});
+              if (reserved) await deleteDoc(doc(db,"usernames",username)).catch(()=>{});
+              if (auth.currentUser) {
+                await deleteUser(auth.currentUser).catch(()=>{});
+                await signOut(auth).catch(()=>{});
+              }
             }
             showStatus(error?.code === "permission-denied"
               ? "Could not reserve this username. It may already be taken; choose another username."

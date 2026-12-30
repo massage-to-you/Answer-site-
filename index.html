@@ -55,6 +55,33 @@
       flex-direction: column;
     }
 
+    /* Keep the default shell hidden until Firebase profile + admin permissions are applied. */
+    body.portal-loading > header,
+    body.portal-loading > main,
+    body.portal-loading > .app-fixed-footer,
+    body.portal-loading > .sidebar,
+    body.portal-loading > .drawer-overlay {
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+    body.portal-loading::before {
+      content: "Loading your permitted account interface...";
+      position: fixed;
+      inset: 0;
+      z-index: 2147483646;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      color: #e0f2fe;
+      font-size: 14px;
+      font-weight: 800;
+      text-align: center;
+      background: radial-gradient(circle at 50% 42%, rgba(37,99,235,.18), transparent 42%), #060913;
+      animation: portalLoadingPulse 1.25s ease-in-out infinite;
+    }
+    @keyframes portalLoadingPulse { 0%,100%{opacity:.72} 50%{opacity:1} }
+
     body.window-fullscreen-lock {
       overflow: hidden !important;
       height: 100vh !important;
@@ -1359,6 +1386,18 @@
     .renew-admin-note{color:var(--text-muted);font-size:11px;margin-top:5px}
     @media(max-width:540px){.uid-badge{font-size:10px;padding:5px 8px}.wallet-value{font-size:18px}}
 
+    /* Shared animated checking / success / not-found confirmation UI. */
+    .deposit-status-backdrop { z-index: 2147483001 !important; }
+    .deposit-status-dialog { text-align: center; }
+    .deposit-status-icon { width:66px;height:66px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;font-size:31px; }
+    .deposit-status-icon.checking { color:#7dd3fc;background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.35); }
+    .deposit-status-icon.success { color:#4ade80;background:rgba(34,197,94,.13);border:1px solid rgba(34,197,94,.42);animation:answerStatusPop .42s cubic-bezier(.2,.8,.2,1) both; }
+    .deposit-status-icon.error,.deposit-status-icon.notfound { color:#f87171;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.42);animation:answerStatusPop .42s cubic-bezier(.2,.8,.2,1) both; }
+    .deposit-status-icon.success i,.deposit-status-icon.error i,.deposit-status-icon.notfound i { animation:answerStatusDraw .5s ease both; }
+    .deposit-status-subtitle { display:none;color:#7dd3fc;font-size:12px;font-weight:700;margin:-8px 0 16px; }
+    @keyframes answerStatusPop { from{opacity:0;transform:scale(.55)}to{opacity:1;transform:scale(1)} }
+    @keyframes answerStatusDraw { from{opacity:0;transform:scale(.25) rotate(-35deg)}to{opacity:1;transform:scale(1) rotate(0)} }
+
     /* ================= MODERN POPUP UI (CONFIRM / ALERT) ================= */
     .ui-dialog-backdrop {
       position: fixed;
@@ -2327,7 +2366,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./app-icon.svg" type="image/svg+xml">
 </head>
-<body>
+<body class="portal-loading">
   <!-- index.html - Top Header -->
   <header>
     <button type="button" id="hamburgerBtn" class="menu-btn" aria-label="Open Menu">
@@ -3536,6 +3575,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       isSubmittingWallet = true;
       const btn = document.getElementById("submitWithdrawBtn");
       btn.disabled = true;
+      showDepositStatus("checking", "Checking your withdrawal request...", "Checking withdrawal");
       try {
         const nextBal = Number((avail - amount).toFixed(2));
         const userRef = doc(db, "users", currentUserDocId || currentUser.uid);
@@ -3588,37 +3628,51 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         await loadMyDwHistory();
         showDepositStatus("success", "Your withdrawal request has been submitted successfully.", "Withdraw Request Submitted");
       } catch (err) {
-        showToast("Withdraw failed: " + (err.message || err));
+        showDepositStatus("error", "Withdraw failed: " + (err.message || err), "Withdraw Request", "Withdraw Unsuccessful");
       } finally {
         isSubmittingWallet = false;
         btn.disabled = false;
       }
     };
 
-    function showDepositStatus(state, message, successTitle = "Deposit Successful", errorTitle = "Deposit Unsuccessful") {
+    function showDepositStatus(state, message, successTitle = "Deposit Successful", errorTitle = "Deposit Unsuccessful", subtitle = "") {
       let overlay = document.getElementById("depositStatusOverlay");
       if (!overlay) {
         overlay = document.createElement("div");
         overlay.id = "depositStatusOverlay";
         overlay.className = "answer-delete-backdrop deposit-status-backdrop";
-        overlay.innerHTML = '<section class="answer-delete-dialog deposit-status-dialog" role="dialog" aria-modal="true" aria-live="polite"><div class="deposit-status-icon" id="depositStatusIcon"></div><h3 id="depositStatusTitle"></h3><p id="depositStatusMessage"></p><div class="answer-delete-actions" id="depositStatusActions"></div></section>';
+        overlay.innerHTML = '<section class="answer-delete-dialog deposit-status-dialog" role="dialog" aria-modal="true" aria-live="polite"><div class="deposit-status-icon" id="depositStatusIcon"></div><h3 id="depositStatusTitle"></h3><p id="depositStatusMessage"></p><p class="deposit-status-subtitle" id="depositStatusSubtitle"></p><div class="answer-delete-actions" id="depositStatusActions"></div></section>';
         document.body.appendChild(overlay);
       }
       const icon = document.getElementById("depositStatusIcon");
       const title = document.getElementById("depositStatusTitle");
       const text = document.getElementById("depositStatusMessage");
       const actions = document.getElementById("depositStatusActions");
+      const subtitleEl = document.getElementById("depositStatusSubtitle");
       const config = state === "checking"
-        ? {icon:'<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>', title:"Checking Your Information", cls:"checking"}
+        ? {icon:'<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>', title:successTitle === "Checking your Job ID" ? successTitle : "Checking Your Information", cls:"checking"}
         : state === "success"
-          ? {icon:'<i class="fa-solid fa-circle-check" aria-hidden="true"></i>', title:successTitle, cls:"success"}
-          : {icon:'<i class="fa-solid fa-circle-xmark" aria-hidden="true"></i>', title:errorTitle, cls:"error"};
+          ? {icon:'<i class="fa-solid fa-check" aria-hidden="true"></i>', title:successTitle, cls:"success"}
+          : state === "notfound"
+            ? {icon:'<i class="fa-solid fa-xmark" aria-hidden="true"></i>', title:"Not found", cls:"notfound"}
+            : {icon:'<i class="fa-solid fa-xmark" aria-hidden="true"></i>', title:errorTitle, cls:"error"};
       icon.className = "deposit-status-icon " + config.cls;
       icon.innerHTML = config.icon;
       title.textContent = config.title;
       text.textContent = message;
-      actions.innerHTML = state === "checking" ? "" : '<button type="button" class="answer-delete-ok" id="depositStatusOk">OK</button>';
-      if (state !== "checking") {
+      if (subtitleEl) {
+        subtitleEl.textContent = subtitle;
+        subtitleEl.style.display = subtitle ? "block" : "none";
+      }
+      actions.innerHTML = state === "checking" ? "" : (state === "notfound"
+        ? '<button type="button" class="answer-delete-ok" id="depositStatusPost">Post New Answer</button>'
+        : '<button type="button" class="answer-delete-ok" id="depositStatusOk">OK</button>');
+      if (state === "notfound") {
+        document.getElementById("depositStatusPost").addEventListener("click", () => {
+          overlay.remove();
+          switchView("post-answer", document.getElementById("nav-post"));
+        }, {once:true});
+      } else if (state !== "checking") {
         document.getElementById("depositStatusOk").addEventListener("click", () => overlay.remove(), {once:true});
       }
       return overlay;
@@ -5125,6 +5179,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         setDisplay("homeDepositBox", "block");
         // Show the demo shell immediately; load job data in the background.
         document.body.style.visibility = "visible";
+        document.body.classList.remove("portal-loading");
         hideSmoothReloadSpinner();
         signalNativePageReady();
         loadAllJobs().catch(err => console.warn("Demo jobs background load failed:", err));
@@ -5228,6 +5283,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const expired = checkAccountExpiration(currentUserData);
       document.body.style.visibility = "visible";
       applyExpiredAccountState(expired);
+      // Reveal only after profile, site settings and per-user menu permissions have been applied.
+      document.body.classList.remove("portal-loading");
       loadMyDwHistory();
       loadProfilePaymentTotals();
 
@@ -5569,7 +5626,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         return;
       }
 
-      await loadAllJobs();
+      showDepositStatus("checking", "Checking your Job ID: " + rawQuery, "Checking your Job ID");
+      try { await loadAllJobs(); }
+      catch (searchError) {
+        showDepositStatus("error", "Could not check this Job ID. Please check your connection and try again.", "Search Failed", "Search Failed");
+        return;
+      }
       const qNorm = normalizeJobId(rawQuery);
       const qLower = rawQuery.toLowerCase();
 
@@ -5581,10 +5643,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
       resultsSection.classList.add("search-active");
       if (!matches.length) {
-        container.innerHTML = `<div class="form-help" style="text-align:center;padding:18px;">No matching answer found for "${escapeHtml(rawQuery)}".</div>`;
+        container.innerHTML = "";
+        showDepositStatus("notfound", "No answer found for Job ID: " + rawQuery, "Not found", "Not found", "You can post this answer.");
         return;
       }
 
+      document.getElementById("depositStatusOverlay")?.remove();
       // Realtime listeners are attached after result cards are rendered.
       container.innerHTML = matches.map(j => {
         const jobId = j.jobId || j.id;
@@ -5936,6 +6000,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       isSubmittingAnswer = true;
       const btn = document.getElementById("postAnswerSubmitBtn");
       if (btn) btn.disabled = true;
+      showDepositStatus("checking", "Posting your answer...", "Posting your answer");
+      await new Promise(resolve => setTimeout(resolve, 1000));
 
       let submitDiagnosticStage = "Preparing submission";
       let submitDiagnosticProfile = null;
@@ -6119,12 +6185,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           preview.style.display = "none";
         }
 
-        const postedOk = await showAnswerDeleteDialog({
-          title:"Answer Posted!",
-          message:"Answer submitted successfully!",
-          confirmText:"OK"
-        });
-        // OK only closes the success message; no extra reload popup.
+        showDepositStatus("success", "Your answer has been posted successfully!", "Answer Posted!");
 
       } catch (err) {
         const submitDiagnostic = {
@@ -6154,9 +6215,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             ", reward=" + String(p.rewardPerSuccess) + " (" + p.rewardPerSuccessType + ")" +
             ", deduction=" + String(p.deductionPerFail) + " (" + p.deductionPerFailType + ")"
           : "";
-        showToast("Could not submit answer. Stage: " + submitDiagnosticStage +
-          " | Code: " + (err?.code || "unknown") +
-          " | " + (err?.message || err) + profileCheck);
+        showDepositStatus("error", "Could not submit your answer. " + (err?.message || err), "Posting Failed", "Posting Failed");
+        console.error("Answer submission details:", submitDiagnostic, profileCheck);
       } finally {
         isSubmittingAnswer = false;
         if (btn) btn.disabled = false;

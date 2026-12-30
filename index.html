@@ -697,12 +697,28 @@
     }
 
     .result-box {
-      background: var(--bg-card);
-      border: 1px solid var(--border-color);
-      border-radius: 16px;
-      padding: 20px;
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+      padding: 0;
       margin-bottom: 28px;
     }
+    .result-card {
+      border: 1px solid rgba(56,189,248,.42);
+      border-radius: 14px;
+      box-shadow: 0 6px 18px rgba(0,0,0,.20), inset 0 1px 0 rgba(255,255,255,.035);
+      transition: opacity .24s ease, transform .24s ease, max-height .28s ease, margin .28s ease, padding .28s ease;
+    }
+    .result-card.result-closing {opacity:0;transform:translateY(-10px) scale(.985);max-height:0!important;margin:0!important;padding-top:0!important;padding-bottom:0!important;overflow:hidden}
+    .result-card .card-actions {display:flex;flex-wrap:nowrap;align-items:center;gap:7px;width:100%}
+    .result-card .card-actions > * {min-width:0;flex:1 1 0;justify-content:center;white-space:nowrap;padding:8px 7px;font-size:clamp(10px,2.7vw,13px);gap:5px}
+    .result-close-row {display:flex;justify-content:center;margin-top:10px}
+    .result-close-btn {width:100%;max-width:220px;padding:9px 16px;border-radius:9px;border:1px solid rgba(148,163,184,.35);background:rgba(148,163,184,.10);color:#cbd5e1;font-weight:700;cursor:pointer;transition:.2s ease}
+    .result-close-btn:hover {border-color:var(--neon-blue);color:#fff;background:rgba(37,99,235,.18)}
+    .yt-btn.platform-youtube {background:rgba(239,68,68,.15);border-color:rgba(239,68,68,.42);color:#f87171}
+    .yt-btn.platform-facebook {background:rgba(37,99,235,.16);border-color:rgba(59,130,246,.45);color:#93c5fd}
+    .yt-btn.platform-telegram {background:rgba(14,165,233,.15);border-color:rgba(56,189,248,.45);color:#7dd3fc}
+    @media(max-width:420px) {.result-card .card-actions{gap:5px}.result-card .card-actions>*{padding:7px 4px;font-size:10px;gap:3px}.result-card .card-actions .dislike-count-badge{padding:1px 4px;font-size:9px}}
 
     .result-card {
       display: grid;
@@ -2478,21 +2494,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         <p class="headline-text" id="ui-headline-text">Welcome to Answer Site — Search Job ID or Name to get instant verified answers!</p>
       </div>
 
-      <div id="homeInfoPanels" class="home-info-panels">
-        <section class="info-accordion hidden-by-admin" id="homeNoticePanel">
-          <button type="button" class="info-accordion-toggle" aria-expanded="false" aria-controls="homeNoticeContent" onclick="toggleHomeInfo('homeNoticePanel')"><span><i class="fa-solid fa-bullhorn"></i> <span id="homeNoticeTitle">Notice</span></span><i class="fa-solid fa-plus accordion-icon"></i></button>
-          <div class="info-accordion-content" id="homeNoticeContent"><div class="info-accordion-inner" id="homeNoticeText"></div></div>
-        </section>
-        <section class="info-accordion hidden-by-admin" id="homeGuidePanel">
-          <button type="button" class="info-accordion-toggle" aria-expanded="false" aria-controls="homeGuideContent" onclick="toggleHomeInfo('homeGuidePanel')"><span><i class="fa-solid fa-book-open"></i> <span id="homeGuideTitle">User Guide</span></span><i class="fa-solid fa-plus accordion-icon"></i></button>
-          <div class="info-accordion-content" id="homeGuideContent"><div class="info-accordion-inner" id="homeGuideText"></div></div>
-        </section>
-        <section class="info-accordion hidden-by-admin" id="homeRulesPanel">
-          <button type="button" class="info-accordion-toggle" aria-expanded="false" aria-controls="homeRulesContent" onclick="toggleHomeInfo('homeRulesPanel')"><span><i class="fa-solid fa-scale-balanced"></i> <span id="homeRulesTitle">Rules</span></span><i class="fa-solid fa-plus accordion-icon"></i></button>
-          <div class="info-accordion-content" id="homeRulesContent"><div class="info-accordion-inner" id="homeRulesText"></div></div>
-        </section>
-      </div>
-
       <!-- Search Bar -->
       <div id="demoModeInstructions" style="display:none;margin:10px 0 12px;padding:12px 14px;border:1px solid rgba(56,189,248,.4);border-radius:12px;background:rgba(14,116,144,.13);color:#e0f2fe;font-size:13px;line-height:1.6;"><strong style="color:#7dd3fc;">DEMO MODE INSTRUCTIONS</strong><br>Enter Job ID <strong>123456</strong> in the search bar below to explore the search results. Demo access is read-only.</div>
       <div class="search-wrapper" id="sec-search">
@@ -2519,6 +2520,22 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       <div id="sec-results">
         <div class="section-title"><i class="fa-solid fa-square-poll-vertical"></i> <span id="sec-results-title">Result Box</span></div>
         <div class="result-box" id="resultContainer"></div>
+      </div>
+
+      <!-- Notice, Guide and Rules appear below Search and Results. -->
+      <div id="homeInfoPanels" class="home-info-panels">
+        <section class="info-accordion hidden-by-admin" id="homeNoticePanel">
+          <button type="button" class="info-accordion-toggle" aria-expanded="false" aria-controls="homeNoticeContent" onclick="toggleHomeInfo('homeNoticePanel')"><span><i class="fa-solid fa-bullhorn"></i> <span id="homeNoticeTitle">Notice</span></span><i class="fa-solid fa-plus accordion-icon"></i></button>
+          <div class="info-accordion-content" id="homeNoticeContent"><div class="info-accordion-inner" id="homeNoticeText"></div></div>
+        </section>
+        <section class="info-accordion hidden-by-admin" id="homeGuidePanel">
+          <button type="button" class="info-accordion-toggle" aria-expanded="false" aria-controls="homeGuideContent" onclick="toggleHomeInfo('homeGuidePanel')"><span><i class="fa-solid fa-book-open"></i> <span id="homeGuideTitle">User Guide</span></span><i class="fa-solid fa-plus accordion-icon"></i></button>
+          <div class="info-accordion-content" id="homeGuideContent"><div class="info-accordion-inner" id="homeGuideText"></div></div>
+        </section>
+        <section class="info-accordion hidden-by-admin" id="homeRulesPanel">
+          <button type="button" class="info-accordion-toggle" aria-expanded="false" aria-controls="homeRulesContent" onclick="toggleHomeInfo('homeRulesPanel')"><span><i class="fa-solid fa-scale-balanced"></i> <span id="homeRulesTitle">Rules</span></span><i class="fa-solid fa-plus accordion-icon"></i></button>
+          <div class="info-accordion-content" id="homeRulesContent"><div class="info-accordion-inner" id="homeRulesText"></div></div>
+        </section>
       </div>
 
       <!-- Dual WorkUpJob Windows -->
@@ -5657,6 +5674,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         const imgSrc = j.image || j.imageUrl || "";
         const ytLink = j.platformLink || j.youtubeLink || "";
         const ytLabel = j.platformCategory || "YouTube";
+        const platformKey = String(ytLabel).toLowerCase().includes("face") ? "facebook" : (String(ytLabel).toLowerCase().includes("tele") ? "telegram" : "youtube");
+        const platformIcon = platformKey === "facebook" ? "fa-facebook" : (platformKey === "telegram" ? "fa-telegram" : "fa-youtube");
         const dislikes = Math.max(Number(j.dislikes || 0), Array.isArray(j.dislikeSuggestions) ? j.dislikeSuggestions.length : 0);
         const sender = j.authorLoginId || j.authorUID || "User";
         const senderUid = String(j.authorUID || "").trim();
@@ -5675,15 +5694,18 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
               ${dislikes > 0 && Array.isArray(j.dislikeSuggestions) && j.dislikeSuggestions.length ? `<div class="answer-container"><span class="correct-answer-label">Suggested Answer:</span>${j.dislikeSuggestions.slice(0, 2).map(s => `<div class="answer-text"><b>${escapeHtml(s.loginId || s.uid || "User")}:</b> ${escapeHtml(s.suggestedAnswer || "")}</div>`).join("")}</div>` : ""}
               <div class="card-actions">
                 <button type="button" class="copy-btn" onclick="copyAnswerText(decodeURIComponent('${encodeURIComponent(ansText)}'))"><i class="fa-regular fa-copy"></i> Copy Answer</button>
-                ${ytLink ? `<a href="${escapeHtml(ytLink)}" target="_self" rel="noopener noreferrer" class="yt-btn"><i class="fa-brands fa-youtube"></i> ${escapeHtml(ytLabel)} link</a>` : ""}
+                ${ytLink ? `<a href="${escapeHtml(ytLink)}" target="_self" rel="noopener noreferrer" class="yt-btn platform-${platformKey}"><i class="fa-brands ${platformIcon}"></i> ${escapeHtml(ytLabel)} link</a>` : ""}
                 <button type="button" class="dislike-btn" onclick="openDislikeModal(decodeURIComponent('${encodeURIComponent(j.id)}'), decodeURIComponent('${encodeURIComponent(jobId)}'), decodeURIComponent('${encodeURIComponent(jobName)}'))">
                   <i class="fa-solid fa-thumbs-down"></i> Dislike <span class="dislike-count-badge">${dislikes}/3</span>
                 </button>
               </div>
+              <div class="result-close-row"><button type="button" class="result-close-btn" onclick="closeAnswerResult(this)"><i class="fa-solid fa-xmark"></i> Close</button></div>
             </div>
           </div>
         `;
       }).join("");
+
+      requestAnimationFrame(() => resultsSection.scrollIntoView({behavior:"smooth", block:"start"}));
 
       const rateAuthors = new Map();
       matches.forEach(job => {
@@ -5727,6 +5749,21 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         }, error => console.warn("Public result success-rate listener failed:", error));
         window.__answerResultRateUnsubscribers.push(unsubscribe);
       });
+    };
+
+    window.closeAnswerResult = function(button) {
+      const card = button?.closest(".result-card");
+      if (!card) return;
+      card.classList.add("result-closing");
+      window.setTimeout(() => {
+        card.remove();
+        const container = document.getElementById("resultContainer");
+        if (!container.querySelector(".result-card")) {
+          document.getElementById("sec-results").classList.remove("search-active");
+          container.innerHTML = "";
+        }
+        document.getElementById("sec-search")?.scrollIntoView({behavior:"smooth", block:"start"});
+      }, 280);
     };
 
     async function copyTextToClipboard(value) {

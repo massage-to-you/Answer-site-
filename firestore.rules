@@ -644,7 +644,12 @@ match /users/{userId} {
 }
     // Unique username reservations are create-only for users.
     match /usernames/{username} {
-      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      // Let a signed-in account check whether its username reservation is missing.
+      // Existing reservations remain private to their owner and admins.
+      allow read: if isAdmin() || (isSignedIn() && (
+        !exists(/databases/$(database)/documents/usernames/$(username)) ||
+        resource.data.uid == request.auth.uid
+      ));
       // Signup reservations are allowed only for an authenticated account
       // that has an email claim matching the reservation. This excludes
       // anonymous demo sessions without relying on the provider sub-map.

@@ -560,10 +560,19 @@
                 await signOut(auth);
                 showStatus("Username record is missing. Please contact support.","error"); return;
               }
-              const usernameSnap = await getDoc(doc(db,"usernames",username));
-              if (!usernameSnap.exists() || usernameSnap.data().uid !== account.uid) {
+              const usernameRef = doc(db,"usernames",username);
+              const usernameSnap = await getDoc(usernameRef);
+              if (usernameSnap.exists() && usernameSnap.data().uid !== account.uid) {
                 await signOut(auth);
-                showStatus("Your unique username reservation could not be verified. Please contact support.","error"); return;
+                showStatus("This username is already linked to another account. Please contact support.","error"); return;
+              }
+              // Restore a missing reservation for an existing verified Auth account.
+              // Firestore Rules allow create-only reservation writes for password accounts.
+              if (!usernameSnap.exists()) {
+                await setDoc(usernameRef,{
+                  uid:account.uid,username,email:account.email || email,
+                  createdAt:new Date().toISOString()
+                });
               }
               const profile = {
                 uid: account.uid, loginId: username, email: account.email || email,

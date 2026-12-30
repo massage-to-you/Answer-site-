@@ -362,16 +362,30 @@
         $("togglePassword").addEventListener("click", () => togglePassword("password","togglePassword"));
         $("toggleSignupPassword").addEventListener("click", () => togglePassword("signupPassword","toggleSignupPassword"));
         function friendlyAuthError(error) {
-          const code = error?.code || "";
+          const code = String(error?.code || "").toLowerCase();
+          const raw = String(error?.message || "").toLowerCase();
+
+          // Firebase may expose duplicate-email errors through either its
+          // namespaced Auth code or the REST API message.
+          if (
+            code === "auth/email-already-in-use" ||
+            code === "auth/account-exists-with-different-credential" ||
+            raw.includes("email-already-in-use") ||
+            raw.includes("email_exists") ||
+            raw.includes("email already exists") ||
+            raw.includes("email is already in use")
+          ) {
+            return "This email is already taken. Please log in with this email or use another email address.";
+          }
+
           if (["auth/invalid-credential","auth/user-not-found","auth/wrong-password"].includes(code)) return "Invalid email or password.";
           if (code === "auth/too-many-requests") return "Too many attempts. Please wait and try again.";
           if (code === "auth/network-request-failed") return "Network error. Check your internet connection.";
           if (code === "auth/invalid-email") return "Please enter a valid email address.";
           if (code === "auth/user-disabled") return "This account has been disabled. Contact admin.";
-          if (code === "auth/email-already-in-use") return "This email is already registered. Please log in.";
           if (code === "auth/weak-password") return "Password must contain at least 6 characters.";
           if (code === "auth/operation-not-allowed") return "Enable Email/Password sign-in in Firebase Authentication.";
-          return "Authentication failed: " + code + (error?.message ? " — " + error.message : "");
+          return "Authentication failed: " + (code || "unknown-error") + (error?.message ? " — " + error.message : "");
         }
         const pageParams = new URLSearchParams(window.location.search);
         if (pageParams.get("account") === "inactive") showStatus("Your account is inactive. Please contact the admin.", "error");

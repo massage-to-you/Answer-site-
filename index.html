@@ -2378,6 +2378,56 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       flex-shrink: 0 !important;
       translate: none !important;
     }
+
+    /* Keep the home information panels after the search/results area even when
+       Admin has saved a custom home-section order. */
+    #view-home #sec-search { order: 6 !important; }
+    #view-home #sec-post-shortcut { order: 7 !important; }
+    #view-home #sec-results { order: 8 !important; }
+    #view-home #homeNoticePanel { order: 9 !important; }
+    #view-home #homeGuidePanel { order: 10 !important; }
+    #view-home #homeRulesPanel { order: 11 !important; }
+
+    /* Match the blue illuminated border used by the Success Rate panel. */
+    #view-home #resultContainer .result-card {
+      border: 1px solid rgba(56, 189, 248, .48) !important;
+      box-shadow: 0 0 0 1px rgba(37, 99, 235, .10),
+                  0 0 14px rgba(37, 99, 235, .16),
+                  0 6px 18px rgba(0, 0, 0, .20) !important;
+    }
+    #view-home .result-close-btn {
+      border: 1px solid #2563eb !important;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8) !important;
+      color: #fff !important;
+      box-shadow: 0 0 12px rgba(37, 99, 235, .35);
+    }
+    #view-home .result-close-btn:hover {
+      background: linear-gradient(135deg, #3b82f6, #2563eb) !important;
+      box-shadow: 0 0 18px rgba(37, 99, 235, .52);
+    }
+
+    /* Bright blue crop frame and handles for clearer 16:9 positioning. */
+    #cropModal .cropper-view-box {
+      outline: 2px solid #38bdf8 !important;
+      outline-color: #38bdf8 !important;
+      box-shadow: 0 0 0 1px rgba(37, 99, 235, .9),
+                  0 0 12px rgba(56, 189, 248, .85),
+                  0 0 24px rgba(37, 99, 235, .55) !important;
+    }
+    #cropModal .cropper-line,
+    #cropModal .cropper-point {
+      background-color: #38bdf8 !important;
+      box-shadow: 0 0 7px rgba(56, 189, 248, .9);
+    }
+    #cropModal .cropper-point {
+      width: 9px;
+      height: 9px;
+      opacity: 1 !important;
+    }
+    #cropModal .cropper-center {
+      background-color: #e0f2fe !important;
+      box-shadow: 0 0 7px #38bdf8;
+    }
 </style>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./app-icon.svg" type="image/svg+xml">
@@ -5699,7 +5749,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
                   <i class="fa-solid fa-thumbs-down"></i> Dislike <span class="dislike-count-badge">${dislikes}/3</span>
                 </button>
               </div>
-              <div class="result-close-row"><button type="button" class="result-close-btn" onclick="closeAnswerResult(this)"><i class="fa-solid fa-xmark"></i> Close</button></div>
+              <div class="result-close-row"><button type="button" class="result-close-btn" onclick="closeAnswerResult(this)">Close</button></div>
             </div>
           </div>
         `;
@@ -5754,6 +5804,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     window.closeAnswerResult = function(button) {
       const card = button?.closest(".result-card");
       if (!card) return;
+      const searchInput = document.getElementById("searchInput");
+      if (searchInput) searchInput.value = "";
       card.classList.add("result-closing");
       window.setTimeout(() => {
         card.remove();

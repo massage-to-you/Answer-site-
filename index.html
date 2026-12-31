@@ -3879,7 +3879,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             targetUid: currentUser.uid,
             eventType: "auto_deposit_approved",
             category: "user_action",
-            templateKey: "auto_deposit_approved",
+            templateKey: "deposit_approved",
             meta: { amount, method, trxId }
           });
         } catch (notificationError) {
@@ -3917,7 +3917,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             return;
           }
           box.innerHTML = items.map(it => {
-            const st = String(it.status || "pending").toLowerCase();
+            const rawStatus = String(it.status || "pending").toLowerCase();
+            // The SMS auto-verifier stores successful deposits as "success";
+            // show the same user-facing approval state used by Withdraw history.
+            const st = String(it.type || "deposit").toLowerCase() === "deposit" && rawStatus === "success"
+              ? "approved"
+              : rawStatus;
             return `<div class="renew-history-item">
               <div class="renew-history-top">
                 <strong>${escapeHtml(String(it.type || "deposit").toUpperCase())} · ${fmtMoney(it.amount)} BDT (${escapeHtml(it.method || "")})</strong>

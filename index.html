@@ -474,7 +474,7 @@
     #homeHeadlineExpiredGroup{display:flex;flex-direction:column;flex:0 0 auto;min-width:0}
     #homeHeadlineExpiredGroup>#sec-headline,
     #homeHeadlineExpiredGroup>#expired-account-alert{order:initial}
-    #homeInfoPanels{display:contents}
+    #homeInfoPanels{display:flex;flex-direction:column;min-width:0}
     #walletStrip{order:0}
     #view-home>*{flex-shrink:0}
     .home-section-animated{animation:homeSectionIn .42s cubic-bezier(.2,.7,.2,1) both}
@@ -4812,7 +4812,9 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         el.classList.toggle("hidden-by-admin", !visible);
         if (!visible) el.style.display = "none";
         else if (key !== "wallet") el.style.display = "";
-        el.style.order = String(Number.isFinite(Number(cfg.order)) ? Number(cfg.order) : index + 1);
+        // Notice, Guide and Rules are ordered together after the WorkUp window section below.
+        if (["notice", "guide", "rules"].includes(key)) el.style.removeProperty("order");
+        else el.style.order = String(Number.isFinite(Number(cfg.order)) ? Number(cfg.order) : index + 1);
         if (key === "search") {
           const searchEl = document.getElementById("searchInput");
           if (searchEl) searchEl.placeholder = "Enter Job ID";
@@ -4827,6 +4829,17 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           if (titleEl) titleEl.textContent = cfg.title;
         }
       });
+      // Keep Notice, User Guide and Rules together after the complete WorkUp window section.
+      // The wrapper is a single flex item, so one or two visible windows cannot split or overtake it.
+      const homeInfoPanels = document.getElementById("homeInfoPanels");
+      const workupSection = document.getElementById("sec-windows");
+      if (homeInfoPanels && workupSection && workupSection.parentNode) {
+        workupSection.insertAdjacentElement("afterend", homeInfoPanels);
+        const workupCfg = sections.workup || {};
+        const workupOrder = Number.isFinite(Number(workupCfg.order)) ? Number(workupCfg.order) : 9;
+        homeInfoPanels.style.order = String(workupOrder + 0.1);
+      }
+
       // Physically place the banner between the fixed header and scrolling headline.
       // Keep Balance & Deposit below the headline; CSS order alone does not work in normal block layout.
       const homeView = document.getElementById("view-home");

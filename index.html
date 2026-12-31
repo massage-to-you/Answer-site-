@@ -2554,6 +2554,16 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         <p class="headline-text" id="ui-headline-text">Welcome to Answer Site — Search Job ID or Name to get instant verified answers!</p>
       </div>
 
+      <!-- Expired account form: directly below scrolling headline and before Post New Answer. -->
+      <section id="expired-account-alert" class="panel-card profile-account-details-card page-form-border-card expired-account-panel" style="display:none;margin:12px 0 18px;padding:18px;text-align:center;">
+        <div style="font-size:22px;color:#fbbf24;margin-bottom:9px;"><i class="fa-solid fa-circle-exclamation"></i></div>
+        <h3 style="color:#fbbf24;font-size:17px;margin-bottom:8px;">Account Validity Expired</h3>
+        <p id="expired-account-message" style="color:#e2e8f0;font-size:13px;line-height:1.7;margin-bottom:14px;"></p>
+        <button type="button" class="deposit-renew-btn" onclick="renewAccountWithDeposit()" style="justify-content:center;background:linear-gradient(135deg,#16a34a,#22c55e);color:#052e16;">
+          <i class="fa-solid fa-bolt"></i> Instant renew account
+        </button>
+      </section>
+
       <div id="demoModeInstructions" style="display:none;margin:10px 0 12px;padding:12px 14px;border:1px solid rgba(56,189,248,.4);border-radius:12px;background:rgba(14,116,144,.13);color:#e0f2fe;font-size:13px;line-height:1.6;"><strong style="color:#7dd3fc;">DEMO MODE INSTRUCTIONS</strong><br>Enter Job ID <strong>123456</strong> in the search bar below to explore the search results. Demo access is read-only.</div>
       <div class="search-wrapper" id="sec-search">
         <input
@@ -2568,16 +2578,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           <i class="fa-solid fa-magnifying-glass"></i>
         </button>
       </div>
-
-      <!-- Expired account form: shown after search and immediately before Post New Answer. -->
-      <section id="expired-account-alert" class="panel-card profile-account-details-card page-form-border-card expired-account-panel" style="display:none;margin:12px 0 18px;padding:18px;text-align:center;">
-        <div style="font-size:22px;color:#fbbf24;margin-bottom:9px;"><i class="fa-solid fa-circle-exclamation"></i></div>
-        <h3 style="color:#fbbf24;font-size:17px;margin-bottom:8px;">Account Validity Expired</h3>
-        <p id="expired-account-message" style="color:#e2e8f0;font-size:13px;line-height:1.7;margin-bottom:14px;"></p>
-        <button type="button" class="deposit-renew-btn" onclick="renewAccountWithDeposit()" style="justify-content:center;background:linear-gradient(135deg,#16a34a,#22c55e);color:#052e16;">
-          <i class="fa-solid fa-bolt"></i> Instant renew account
-        </button>
-      </section>
 
       <div class="post-shortcut-wrap" id="sec-post-shortcut">
         <button type="button" class="post-shortcut-btn" onclick="switchView('post-answer', document.getElementById('nav-post'))">
@@ -4737,6 +4737,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (isCurrentUserExpired) {
         if (alertEl) alertEl.style.display = "block";
         if (searchEl) searchEl.style.display = "none";
+        const demoInstructions = document.getElementById("demoModeInstructions");
+        if (demoInstructions) demoInstructions.style.display = "none";
         if (messageEl) {
           const username = String(currentUserData?.loginId || currentUserData?.userId || currentUserData?.name || "User");
           messageEl.textContent = "Dear " + username + ", Your account validity has expired. Please renew your account, otherwise you can't search answers with Job ID.";

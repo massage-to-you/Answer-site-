@@ -471,6 +471,9 @@
       display: block;
     }
     #view-home.active{display:flex;flex-direction:column;gap:0}
+    #homeHeadlineExpiredGroup{display:flex;flex-direction:column;flex:0 0 auto;min-width:0}
+    #homeHeadlineExpiredGroup>#sec-headline,
+    #homeHeadlineExpiredGroup>#expired-account-alert{order:initial}
     #homeInfoPanels{display:contents}
     #walletStrip{order:0}
     #view-home>*{flex-shrink:0}
@@ -2555,20 +2558,22 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       <div id="demoTopUsersShortcut" style="display:none;margin:10px 0;"><button type="button" class="primary-btn" style="width:100%;background:linear-gradient(135deg,#0f766e,#0891b2);" onclick="switchView('top-users', null)"><i class="fa-solid fa-trophy"></i> View Top Users</button></div>
       <div id="homeImageBanner" class="home-image-banner" style="display:none"><img id="homeImageBannerImg" src="" alt="Home banner"></div>
 
-      <!-- Scrolling Headline -->
-      <div class="headline-box marquee-window" id="sec-headline">
-        <p class="headline-text" id="ui-headline-text">Welcome to Answer Site — Search Job ID or Name to get instant verified answers!</p>
-      </div>
+      <!-- Scrolling Headline and Expired Account share one Home layout item to preserve their visual order. -->
+      <div id="homeHeadlineExpiredGroup">
+        <div class="headline-box marquee-window" id="sec-headline">
+          <p class="headline-text" id="ui-headline-text">Welcome to Answer Site — Search Job ID or Name to get instant verified answers!</p>
+        </div>
 
-      <!-- Expired account form: directly below scrolling headline and before Post New Answer. -->
-      <section id="expired-account-alert" class="panel-card profile-account-details-card page-form-border-card expired-account-panel" style="display:none;margin:12px 0 18px;padding:18px;text-align:center;">
+        <!-- Expired account form stays directly below the scrolling headline and before Notice. -->
+        <section id="expired-account-alert" class="panel-card profile-account-details-card page-form-border-card expired-account-panel" style="display:none;margin:12px 0 18px;padding:18px;text-align:center;">
         <div style="font-size:22px;color:#fbbf24;margin-bottom:9px;"><i class="fa-solid fa-circle-exclamation"></i></div>
         <h3 style="color:#fbbf24;font-size:17px;margin-bottom:8px;">Account Validity Expired</h3>
         <p id="expired-account-message" style="color:#e2e8f0;font-size:13px;line-height:1.7;margin-bottom:14px;"></p>
         <button type="button" class="deposit-renew-btn" onclick="renewAccountWithDeposit()" style="justify-content:center;background:linear-gradient(135deg,#16a34a,#22c55e);color:#052e16;">
           <i class="fa-solid fa-bolt"></i> Instant renew account
         </button>
-      </section>
+        </section>
+      </div>
 
       <div id="demoModeInstructions" style="display:none;margin:10px 0 12px;padding:12px 14px;border:1px solid rgba(56,189,248,.4);border-radius:12px;background:rgba(14,116,144,.13);color:#e0f2fe;font-size:13px;line-height:1.6;"><strong style="color:#7dd3fc;">DEMO MODE INSTRUCTIONS</strong><br>Enter Job ID <strong>123456</strong> in the search bar below to explore the search results. Demo access is read-only.</div>
       <div class="search-wrapper" id="sec-search">
@@ -4743,13 +4748,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const homeHeadline = document.getElementById("sec-headline");
       const messageEl = document.getElementById("expired-account-message");
       if (isCurrentUserExpired) {
-        // Keep the expiry card immediately after the visible Home scrolling headline.
-        if (alertEl && homeHeadline && homeHeadline.parentNode) {
-          homeHeadline.insertAdjacentElement("afterend", alertEl);
-          const headlineOrder = Number.parseInt(getComputedStyle(homeHeadline).order, 10);
-          if (Number.isFinite(headlineOrder)) alertEl.style.order = String(headlineOrder);
-          else alertEl.style.removeProperty("order");
-        }
+        // The expiry card is permanently grouped with the Home headline in the DOM.
+        // The shared wrapper controls their position as one Flex item.
         if (alertEl) alertEl.style.display = "block";
         if (searchEl) { searchEl.style.setProperty("display", "none", "important"); searchEl.setAttribute("aria-hidden", "true"); }
         if (postEl) { postEl.style.setProperty("display", "none", "important"); postEl.setAttribute("aria-hidden", "true"); }
@@ -4828,18 +4828,19 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const walletStrip = document.getElementById("walletStrip");
       const homeBanner = document.getElementById("homeImageBanner");
       const homeHeadline = document.getElementById("sec-headline");
-      const expiredAlert = document.getElementById("expired-account-alert");
-      if (homeView && walletStrip && homeBanner && homeHeadline) {
+      const headlineExpiredGroup = document.getElementById("homeHeadlineExpiredGroup");
+      if (homeView && walletStrip && homeBanner && headlineExpiredGroup) {
         homeView.insertBefore(homeBanner, walletStrip);
-        homeView.insertBefore(walletStrip, homeHeadline.nextSibling);
+        homeView.insertBefore(walletStrip, headlineExpiredGroup.nextSibling);
       }
-      // Match the headline's computed flex order so the card follows it in the actual visual layout.
-      // Equal order preserves DOM sequence: headline, expired form, then the following home sections.
-      if (homeHeadline && expiredAlert && homeHeadline.parentNode) {
-        homeHeadline.insertAdjacentElement("afterend", expiredAlert);
-        const headlineOrder = Number.parseInt(getComputedStyle(homeHeadline).order, 10);
-        if (Number.isFinite(headlineOrder)) expiredAlert.style.order = String(headlineOrder);
-        else expiredAlert.style.removeProperty("order");
+      // Admin order applies to the combined headline + expired form group, never between them.
+      if (homeHeadline && headlineExpiredGroup) {
+        const headlineOrder = Number.parseInt(homeHeadline.style.order || getComputedStyle(homeHeadline).order, 10);
+        if (Number.isFinite(headlineOrder)) headlineExpiredGroup.style.order = String(headlineOrder);
+        else headlineExpiredGroup.style.removeProperty("order");
+        homeHeadline.style.removeProperty("order");
+        const expiredAlert = document.getElementById("expired-account-alert");
+        if (expiredAlert) expiredAlert.style.removeProperty("order");
       }
       // Admin Home Layout may re-show sections; expired-account restrictions always take priority.
       if (isCurrentUserExpired) applyExpiredAccountState(true);

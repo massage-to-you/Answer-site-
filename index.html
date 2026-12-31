@@ -4743,9 +4743,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const homeHeadline = document.getElementById("sec-headline");
       const messageEl = document.getElementById("expired-account-message");
       if (isCurrentUserExpired) {
-        // Always anchor the expiry card directly after the actual scrolling headline.
-        if (alertEl && homeHeadline && homeHeadline.parentNode) {
-          homeHeadline.insertAdjacentElement("afterend", alertEl);
+        // Keep the expiry card in the Home content immediately before Notice / User Guide / Rules.
+        const homeInfoPanels = document.getElementById("homeInfoPanels");
+        if (alertEl && homeInfoPanels && homeInfoPanels.parentNode) {
+          homeInfoPanels.parentNode.insertBefore(alertEl, homeInfoPanels);
           alertEl.style.removeProperty("order");
         }
         if (alertEl) alertEl.style.display = "block";
@@ -4831,10 +4832,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         homeView.insertBefore(homeBanner, walletStrip);
         homeView.insertBefore(walletStrip, homeHeadline.nextSibling);
       }
-      // Keep the expiry card in normal document flow immediately after the Home scrolling headline.
+      // Place Expired Account between the Home scrolling headline/content and the Notice panel group.
       // Do not apply any Admin flex/order value to this card.
-      if (homeHeadline && expiredAlert && homeHeadline.parentNode) {
-        homeHeadline.insertAdjacentElement("afterend", expiredAlert);
+      const homeInfoPanels = document.getElementById("homeInfoPanels");
+      if (homeInfoPanels && expiredAlert && homeInfoPanels.parentNode) {
+        homeInfoPanels.parentNode.insertBefore(expiredAlert, homeInfoPanels);
         expiredAlert.style.removeProperty("order");
       }
       // Admin Home Layout may re-show sections; expired-account restrictions always take priority.

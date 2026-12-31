@@ -499,6 +499,15 @@
       font-weight: 700;
       color: var(--neon-blue);
     }
+    .expired-account-panel{
+      border:2px solid #2563eb !important;
+      border-radius:16px;
+      background:linear-gradient(145deg,rgba(37,99,235,.16),rgba(13,19,36,.96)) !important;
+      outline:1px solid rgba(56,189,248,.35);
+      outline-offset:2px;
+    }
+    .expired-account-panel .deposit-renew-btn{border:1px solid #38bdf8;}
+
     #homeInfoPanels > .info-accordion { margin-bottom: 12px; }
     #sec-search { margin-top: 12px; }
     .global-page-marquee {
@@ -2544,9 +2553,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         <p class="headline-text" id="ui-headline-text">Welcome to Answer Site — Search Job ID or Name to get instant verified answers!</p>
       </div>
 
-      <!-- Search Bar -->
-      <div id="demoModeInstructions" style="display:none;margin:10px 0 12px;padding:12px 14px;border:1px solid rgba(56,189,248,.4);border-radius:12px;background:rgba(14,116,144,.13);color:#e0f2fe;font-size:13px;line-height:1.6;"><strong style="color:#7dd3fc;">DEMO MODE INSTRUCTIONS</strong><br>Enter Job ID <strong>123456</strong> in the search bar below to explore the search results. Demo access is read-only.</div>
-      <section id="expired-account-alert" class="panel-card" style="display:none;margin:12px 0 18px;border:2px solid #f59e0b;border-radius:16px;background:linear-gradient(145deg,#1c1720,#0d1324);padding:18px;text-align:center;">
+      <!-- Expired notice appears directly below the scrolling headline. -->
+      <section id="expired-account-alert" class="panel-card page-form-border-card expired-account-panel" style="display:none;margin:12px 0 18px;padding:18px;text-align:center;">
         <div style="font-size:22px;color:#fbbf24;margin-bottom:9px;"><i class="fa-solid fa-circle-exclamation"></i></div>
         <h3 style="color:#fbbf24;font-size:17px;margin-bottom:8px;">Account Validity Expired</h3>
         <p id="expired-account-message" style="color:#e2e8f0;font-size:13px;line-height:1.7;margin-bottom:14px;"></p>
@@ -2554,6 +2562,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           <i class="fa-solid fa-bolt"></i> Instant renew account
         </button>
       </section>
+      <div id="demoModeInstructions" style="display:none;margin:10px 0 12px;padding:12px 14px;border:1px solid rgba(56,189,248,.4);border-radius:12px;background:rgba(14,116,144,.13);color:#e0f2fe;font-size:13px;line-height:1.6;"><strong style="color:#7dd3fc;">DEMO MODE INSTRUCTIONS</strong><br>Enter Job ID <strong>123456</strong> in the search bar below to explore the search results. Demo access is read-only.</div>
       <div class="search-wrapper" id="sec-search">
         <input
           type="text"
@@ -3730,7 +3739,9 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           ? {icon:'<i class="fa-solid fa-check" aria-hidden="true"></i>', title:successTitle, cls:"success"}
           : state === "notfound"
             ? {icon:'<i class="fa-solid fa-xmark" aria-hidden="true"></i>', title:"Not found", cls:"notfound"}
-            : {icon:'<i class="fa-solid fa-xmark" aria-hidden="true"></i>', title:successTitle || errorTitle, cls:"error"};
+            : state === "insufficient-deposit"
+              ? {icon:'<i class="fa-solid fa-exclamation" aria-hidden="true"></i>', title:successTitle || "Insufficient Deposit Balance", cls:"error"}
+              : {icon:'<i class="fa-solid fa-xmark" aria-hidden="true"></i>', title:successTitle || errorTitle, cls:"error"};
       icon.className = "deposit-status-icon " + config.cls;
       icon.innerHTML = config.icon;
       title.textContent = config.title;
@@ -3925,7 +3936,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         message:`Deduct ${fmtMoney(fee)} BDT from your Deposit Balance to renew your account for ${Math.max(1,Number(renewAccountSettingsCache.validityDays)||30)} days?`,
         confirmText:"Confirm",
         cancelText:"Cancel",
-        danger:true
+        danger:true,
+        iconClass:"fa-circle-question"
       });
       if (!ok) return;
 
@@ -5422,7 +5434,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     const overlay = document.getElementById("drawerOverlay");
 
     function openSidebar() {
-      if (isCurrentUserExpired) return;
+      // Expired users retain full access to the navigation drawer.
       // Hide the separate native WorkUp WebViews immediately, before the
       // drawer starts scrolling, so they cannot paint over the menu.
       try { if (window.AnswerNativeBridge) window.AnswerNativeBridge.setMenuOpen(true); } catch (_) {}
@@ -6615,12 +6627,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         statisticsErrorDetails: ""
       };
     }
-    function showAnswerDeleteDialog({title,message,confirmText="OK",cancelText="",danger=false}={}) {
+    function showAnswerDeleteDialog({title,message,confirmText="OK",cancelText="",danger=false,iconClass="fa-trash-can"}={}) {
       return new Promise(resolve => {
         const backdrop=document.createElement("div");
         backdrop.className="answer-delete-backdrop";
         backdrop.innerHTML=`<section class="answer-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="answerDeleteTitle">
-          <div class="answer-delete-icon"><i class="fa-solid fa-trash-can"></i></div>
+          <div class="answer-delete-icon"><i class="fa-solid ${iconClass}"></i></div>
           <h3 id="answerDeleteTitle">${title}</h3>
           <p>${message}</p>
           <div class="answer-delete-actions">

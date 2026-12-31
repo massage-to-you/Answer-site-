@@ -2398,14 +2398,17 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       translate: none !important;
     }
 
-    /* Keep the home information panels after the search/results area even when
-       Admin has saved a custom home-section order. */
-    #view-home #sec-search { order: 6 !important; }
-    #view-home #sec-post-shortcut { order: 7 !important; }
-    #view-home #sec-results { order: 8 !important; }
-    #view-home #homeNoticePanel { order: 9 !important; }
-    #view-home #homeGuidePanel { order: 10 !important; }
-    #view-home #homeRulesPanel { order: 11 !important; }
+    /* Enforce the exact Home page order regardless of saved Admin section order.
+       Fixed Header is outside #view-home; all other sections are ordered here. */
+    #view-home #homeImageBanner { order: 10 !important; }
+    #view-home #walletStrip { order: 20 !important; }
+    #view-home #homeHeadlineExpiredGroup { order: 30 !important; }
+    #view-home #demoModeInstructions { order: 35 !important; }
+    #view-home #sec-search { order: 40 !important; }
+    #view-home #sec-post-shortcut { order: 50 !important; }
+    #view-home #sec-results { order: 55 !important; }
+    #view-home #sec-windows { order: 60 !important; }
+    #view-home #homeInfoPanels { order: 70 !important; }
 
     /* Match the blue illuminated border used by the Success Rate panel. */
     #view-home #resultContainer .result-card {

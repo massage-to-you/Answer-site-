@@ -4743,11 +4743,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const homeHeadline = document.getElementById("sec-headline");
       const messageEl = document.getElementById("expired-account-message");
       if (isCurrentUserExpired) {
-        // Keep the expiry card in the Home content immediately before Notice / User Guide / Rules.
-        const homeInfoPanels = document.getElementById("homeInfoPanels");
-        if (alertEl && homeInfoPanels && homeInfoPanels.parentNode) {
-          homeInfoPanels.parentNode.insertBefore(alertEl, homeInfoPanels);
-          alertEl.style.removeProperty("order");
+        // Keep the expiry card immediately after the visible Home scrolling headline.
+        if (alertEl && homeHeadline && homeHeadline.parentNode) {
+          homeHeadline.insertAdjacentElement("afterend", alertEl);
+          const headlineOrder = Number.parseInt(getComputedStyle(homeHeadline).order, 10);
+          if (Number.isFinite(headlineOrder)) alertEl.style.order = String(headlineOrder);
+          else alertEl.style.removeProperty("order");
         }
         if (alertEl) alertEl.style.display = "block";
         if (searchEl) { searchEl.style.setProperty("display", "none", "important"); searchEl.setAttribute("aria-hidden", "true"); }
@@ -4832,12 +4833,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         homeView.insertBefore(homeBanner, walletStrip);
         homeView.insertBefore(walletStrip, homeHeadline.nextSibling);
       }
-      // Place Expired Account between the Home scrolling headline/content and the Notice panel group.
-      // Do not apply any Admin flex/order value to this card.
-      const homeInfoPanels = document.getElementById("homeInfoPanels");
-      if (homeInfoPanels && expiredAlert && homeInfoPanels.parentNode) {
-        homeInfoPanels.parentNode.insertBefore(expiredAlert, homeInfoPanels);
-        expiredAlert.style.removeProperty("order");
+      // Match the headline's computed flex order so the card follows it in the actual visual layout.
+      // Equal order preserves DOM sequence: headline, expired form, then the following home sections.
+      if (homeHeadline && expiredAlert && homeHeadline.parentNode) {
+        homeHeadline.insertAdjacentElement("afterend", expiredAlert);
+        const headlineOrder = Number.parseInt(getComputedStyle(homeHeadline).order, 10);
+        if (Number.isFinite(headlineOrder)) expiredAlert.style.order = String(headlineOrder);
+        else expiredAlert.style.removeProperty("order");
       }
       // Admin Home Layout may re-show sections; expired-account restrictions always take priority.
       if (isCurrentUserExpired) applyExpiredAccountState(true);

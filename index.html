@@ -2546,6 +2546,14 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
       <!-- Search Bar -->
       <div id="demoModeInstructions" style="display:none;margin:10px 0 12px;padding:12px 14px;border:1px solid rgba(56,189,248,.4);border-radius:12px;background:rgba(14,116,144,.13);color:#e0f2fe;font-size:13px;line-height:1.6;"><strong style="color:#7dd3fc;">DEMO MODE INSTRUCTIONS</strong><br>Enter Job ID <strong>123456</strong> in the search bar below to explore the search results. Demo access is read-only.</div>
+      <section id="expired-account-alert" class="panel-card" style="display:none;margin:12px 0 18px;border:2px solid #f59e0b;border-radius:16px;background:linear-gradient(145deg,#1c1720,#0d1324);padding:18px;text-align:center;">
+        <div style="font-size:22px;color:#fbbf24;margin-bottom:9px;"><i class="fa-solid fa-circle-exclamation"></i></div>
+        <h3 style="color:#fbbf24;font-size:17px;margin-bottom:8px;">Account Validity Expired</h3>
+        <p id="expired-account-message" style="color:#e2e8f0;font-size:13px;line-height:1.7;margin-bottom:14px;"></p>
+        <button type="button" class="deposit-renew-btn" onclick="renewAccountWithDeposit()" style="justify-content:center;background:linear-gradient(135deg,#16a34a,#22c55e);color:#052e16;">
+          <i class="fa-solid fa-bolt"></i> Instant renew account
+        </button>
+      </section>
       <div class="search-wrapper" id="sec-search">
         <input
           type="text"
@@ -3722,7 +3730,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           ? {icon:'<i class="fa-solid fa-check" aria-hidden="true"></i>', title:successTitle, cls:"success"}
           : state === "notfound"
             ? {icon:'<i class="fa-solid fa-xmark" aria-hidden="true"></i>', title:"Not found", cls:"notfound"}
-            : {icon:'<i class="fa-solid fa-xmark" aria-hidden="true"></i>', title:errorTitle, cls:"error"};
+            : {icon:'<i class="fa-solid fa-xmark" aria-hidden="true"></i>', title:successTitle || errorTitle, cls:"error"};
       icon.className = "deposit-status-icon " + config.cls;
       icon.innerHTML = config.icon;
       title.textContent = config.title;
@@ -3733,8 +3741,16 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       }
       actions.innerHTML = state === "checking" ? "" : (state === "notfound"
         ? '<button type="button" class="answer-delete-ok" id="depositStatusPost">Post New Answer</button>'
-        : '<button type="button" class="answer-delete-ok" id="depositStatusOk">OK</button>');
-      if (state === "notfound") {
+        : state === "insufficient-deposit"
+          ? '<button type="button" class="answer-delete-ok" id="depositStatusDeposit">Deposit</button><button type="button" class="answer-delete-cancel" id="depositStatusCancel">Cancel</button>'
+          : '<button type="button" class="answer-delete-ok" id="depositStatusOk">OK</button>');
+      if (state === "insufficient-deposit") {
+        document.getElementById("depositStatusDeposit").addEventListener("click", () => {
+          overlay.remove();
+          openWalletPage("deposit");
+        }, {once:true});
+        document.getElementById("depositStatusCancel").addEventListener("click", () => overlay.remove(), {once:true});
+      } else if (state === "notfound") {
         document.getElementById("depositStatusPost").addEventListener("click", () => {
           overlay.remove();
           switchView("post-answer", document.getElementById("nav-post"));
@@ -3886,10 +3902,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const curDep = Math.max(0, Number(currentUserData.depositBalance ?? 0));
 
       if (curDep < fee) {
-        await window.uiAlert(
-          `Insufficient Deposit Balance.\nRequired: ${fmtMoney(fee)} BDT\nYour Deposit Balance: ${fmtMoney(curDep)} BDT`,
-          "Insufficient Deposit Balance"
-        );
+        showDepositStatus("insufficient-deposit", "Insufficient Deposit Balance! Please deposit.", "Insufficient Deposit Balance");
         return;
       }
 
@@ -3943,7 +3956,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         if (valInput) valInput.value = nextValidStr;
 
         renderUserWallets();
-        await showAnswerDeleteDialog({title:"Account Renewed",message:`Account renewed until ${nextValidStr}!`,confirmText:"OK"});
+        showDepositStatus("success", "Your account has been renewed successfully. New Validity Date: " + nextValidStr + ".", "Approved");
 
         try {
           await addDoc(collection(db, "renewRequests"), {
@@ -4691,14 +4704,20 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const backBtn = document.getElementById("renewBackHomeBtn");
       const hamBtn = document.getElementById("hamburgerBtn");
 
+      const searchEl = document.getElementById("sec-search");
+      const messageEl = document.getElementById("expired-account-message");
       if (isCurrentUserExpired) {
         if (alertEl) alertEl.style.display = "block";
-        if (backBtn) backBtn.style.display = "none";
-        if (hamBtn) hamBtn.style.display = "none";
-        closeSidebar();
-        switchView("profile", document.getElementById("nav-profile"));
+        if (searchEl) searchEl.style.display = "none";
+        if (messageEl) {
+          const username = String(currentUserData?.loginId || currentUserData?.userId || currentUserData?.name || "User");
+          messageEl.textContent = "Dear " + username + ", Your account validity has expired. Please renew your account, otherwise you can't search answers with Job ID.";
+        }
+        if (backBtn) backBtn.style.display = "";
+        if (hamBtn) hamBtn.style.display = "inline-flex";
       } else {
         if (alertEl) alertEl.style.display = "none";
+        if (searchEl) searchEl.style.display = "";
         if (backBtn) backBtn.style.display = "";
         if (hamBtn) hamBtn.style.display = "inline-flex";
       }
@@ -5438,11 +5457,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         window.uiAlert("This feature is unavailable in Demo Mode.", "Demo Mode");
         return;
       }
-      if (isCurrentUserExpired && viewName !== "profile") {
-        showToast("Account expired. Open My Profile to renew your account.");
-        switchView("profile", document.getElementById("nav-profile"));
-        return;
-      }
       switchView(viewName, navBtnEl);
       closeSidebar();
     };
@@ -5452,11 +5466,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         window.uiAlert("This feature is unavailable in Demo Mode.", "Demo Mode");
         return;
       }
-      if (isCurrentUserExpired && viewName !== "profile") {
-        viewName = "profile";
-        navBtnEl = document.getElementById("nav-profile");
-      }
-
       try { sessionStorage.setItem("answer_site_active_view", viewName); } catch (_) {}
       document.querySelectorAll(".view-section").forEach(sec => sec.classList.remove("active"));
       const target = document.getElementById("view-" + viewName);
@@ -5493,11 +5502,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     };
 
     window.goToOurHomePage = function() {
-      if (isCurrentUserExpired) {
-        showToast("Account expired. Renew your account from My Profile.");
-        switchView("profile", document.getElementById("nav-profile"));
-        return;
-      }
       switchView("home", document.querySelector('.nav-item[data-view="home"]'));
     };
 

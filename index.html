@@ -3845,9 +3845,23 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
         e.target.reset();
         updateDepositSendNumber();
-        showDepositStatus("success", "Your payment has been verified and your deposit was added successfully.");
+        showDepositStatus("success", "Your payment has been verified and your deposit was added successfully.", "Approved");
         try { await loadMyDwHistory(); }
         catch (historyError) { console.warn("Deposit succeeded, but history refresh failed:", historyError); }
+        try {
+          await create48hNotification({
+            title: "Deposit Approved",
+            message: "Your deposit of " + fmtMoney(amount) + " BDT has been successfully verified and approved.",
+            targetUid: currentUser.uid,
+            eventType: "auto_deposit_approved",
+            category: "user_action",
+            templateKey: "auto_deposit_approved",
+            meta: { amount, method, trxId }
+          });
+        } catch (notificationError) {
+          console.error("Deposit approval notification could not be saved:", notificationError);
+          showToast("Deposit approved, but notification could not be saved. Please check Notifications later.");
+        }
       } catch (err) {
         console.error("Deposit verification request failed:", {
           errorName: err?.name || "Error",

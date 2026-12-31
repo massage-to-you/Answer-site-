@@ -4740,8 +4740,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
       const searchEl = document.getElementById("sec-search");
       const postEl = document.getElementById("sec-post-shortcut");
+      const homeHeadline = document.getElementById("sec-headline");
       const messageEl = document.getElementById("expired-account-message");
       if (isCurrentUserExpired) {
+        // Always anchor the expiry card directly after the actual scrolling headline.
+        if (alertEl && homeHeadline && homeHeadline.parentNode) {
+          homeHeadline.insertAdjacentElement("afterend", alertEl);
+        }
         if (alertEl) alertEl.style.display = "block";
         if (searchEl) { searchEl.style.setProperty("display", "none", "important"); searchEl.setAttribute("aria-hidden", "true"); }
         if (postEl) { postEl.style.setProperty("display", "none", "important"); postEl.setAttribute("aria-hidden", "true"); }
@@ -4823,9 +4828,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const expiredAlert = document.getElementById("expired-account-alert");
       if (homeView && walletStrip && homeBanner && homeHeadline) {
         homeView.insertBefore(homeBanner, walletStrip);
-        // Expired notice must be the very next home section after the scrolling headline.
-        if (expiredAlert) homeView.insertBefore(expiredAlert, homeHeadline.nextSibling);
-        homeView.insertBefore(walletStrip, expiredAlert ? expiredAlert.nextSibling : homeHeadline.nextSibling);
+        homeView.insertBefore(walletStrip, homeHeadline.nextSibling);
+      }
+      // Place expiry card after all banner/wallet repositioning so it cannot land under the fixed header.
+      if (homeHeadline && expiredAlert && homeHeadline.parentNode) {
+        homeHeadline.insertAdjacentElement("afterend", expiredAlert);
       }
       // Admin Home Layout may re-show sections; expired-account restrictions always take priority.
       if (isCurrentUserExpired) applyExpiredAccountState(true);

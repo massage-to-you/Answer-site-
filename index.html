@@ -4746,8 +4746,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         // Always anchor the expiry card directly after the actual scrolling headline.
         if (alertEl && homeHeadline && homeHeadline.parentNode) {
           homeHeadline.insertAdjacentElement("afterend", alertEl);
-          const headlineOrder = Number.parseFloat(homeHeadline.style.order);
-          alertEl.style.order = String(Number.isFinite(headlineOrder) ? headlineOrder + 0.01 : 0.01);
+          alertEl.style.removeProperty("order");
         }
         if (alertEl) alertEl.style.display = "block";
         if (searchEl) { searchEl.style.setProperty("display", "none", "important"); searchEl.setAttribute("aria-hidden", "true"); }
@@ -4832,13 +4831,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         homeView.insertBefore(homeBanner, walletStrip);
         homeView.insertBefore(walletStrip, homeHeadline.nextSibling);
       }
-      // Place expiry card after all banner/wallet repositioning so it cannot land under the fixed header.
+      // Keep the expiry card in normal document flow immediately after the Home scrolling headline.
+      // Do not apply any Admin flex/order value to this card.
       if (homeHeadline && expiredAlert && homeHeadline.parentNode) {
         homeHeadline.insertAdjacentElement("afterend", expiredAlert);
-        // Home is rendered with Admin-controlled flex ordering. Keep the expiry card
-        // immediately after the headline in that same visual order, not at default order 0.
-        const headlineOrder = Number.parseFloat(homeHeadline.style.order);
-        expiredAlert.style.order = String(Number.isFinite(headlineOrder) ? headlineOrder + 0.01 : 0.01);
+        expiredAlert.style.removeProperty("order");
       }
       // Admin Home Layout may re-show sections; expired-account restrictions always take priority.
       if (isCurrentUserExpired) applyExpiredAccountState(true);

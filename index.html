@@ -3396,16 +3396,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         setTimeout(() => bubble.classList.remove("gc-swipe-reply"), 320);
         setGroupChatReply(msg);
       });
-      if (msg.uid === currentUser?.uid) {
-        const edit = document.createElement("button");
-        edit.type = "button";
-        edit.textContent = "Edit";
-        edit.addEventListener("click", () => {
-          closeGroupChatActions();
-          setGroupChatEdit(msg);
-        });
-        actions.appendChild(edit);
-      }
       actions.appendChild(reply);
       if (msg.uid === currentUser?.uid) {
         const del = document.createElement("button");
@@ -3441,6 +3431,14 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           }
         });
         actions.appendChild(del);
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.textContent = "Edit";
+        edit.addEventListener("click", () => {
+          closeGroupChatActions();
+          setGroupChatEdit(msg);
+        });
+        actions.appendChild(edit);
       }
       overlay.classList.add("active");
     }

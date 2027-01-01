@@ -916,12 +916,26 @@ async function sendAuto48hNotification({title,message,targetUid="all",eventType=
  const cleanTitle=String(title||"").trim(),cleanMsg=String(message||"").trim();
  if(!cleanTitle || !cleanMsg)throw new Error("Notification title/message is empty.");
  const nowMs=Date.now(),expiresAtDate=new Date(nowMs+FORTY_EIGHT_HOURS_MS);
- await addDoc(collection(db,"notifications"),{
+ const notificationRef=await addDoc(collection(db,"notifications"),{
   title:cleanTitle,message:cleanMsg,targetUid:String(targetUid||"all"),eventType,category,
   templateKey:String(templateKey||""),meta,
   createdAt:Timestamp.fromDate(new Date(nowMs)),expiresAt:Timestamp.fromDate(expiresAtDate),
   clientCreatedAt:new Date(nowMs).toISOString(),clientExpiresAt:expiresAtDate.toISOString(),createdBy:ADMIN_UID
  });
+ // Send the exact saved Admin notification to Android via the free Apps Script FCM gateway.
+ // In-app history remains successful even if push delivery is temporarily unavailable.
+ try{
+  if(!auth?.currentUser || auth.currentUser.uid!==ADMIN_UID)throw new Error("Admin authentication is unavailable for push delivery.");
+  const idToken=await auth.currentUser.getIdToken();
+  const pushResponse=await fetch("https://script.google.com/macros/s/AKfycbxDJVKiupDqIf5LBjNb89QopiL9tyKRKdEjIrWRVUvdMNfYIi8Gsl80_Wl3y_IU5A6L/exec",{
+   method:"POST",
+   headers:{"Content-Type":"text/plain;charset=utf-8"},
+   body:JSON.stringify({action:"sendPushNotification",idToken,notificationId:notificationRef.id})
+  });
+  const pushResult=await pushResponse.json();
+  if(!pushResponse.ok || pushResult?.success!==true)console.warn("Admin notification push was not sent:",pushResult||pushResponse.status);
+ }catch(pushError){console.warn("Admin notification push request failed:",pushError);}
+
 }
 
 function toast(msg){$("toast").textContent=msg;$("toast").classList.add("show");clearTimeout(window.__admToast);window.__admToast=setTimeout(()=>$("toast").classList.remove("show"),2600)}

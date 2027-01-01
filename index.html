@@ -3646,11 +3646,26 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
       try {
         if (groupChatEditTarget) {
-          await updateDoc(doc(db,"groupMessages",groupChatEditTarget.id),{
-            message:message,
-            editedAt:serverTimestamp(),
+          const editTime = serverTimestamp();
+          const historyRef = doc(collection(db,"groupEditedMessages"));
+          const messageRef = doc(db,"groupMessages",groupChatEditTarget.id);
+          const batch = writeBatch(db);
+          batch.set(historyRef,{
+            originalMessageId:groupChatEditTarget.id,
+            uid:currentUser.uid,
+            loginId:String(currentUserData?.loginId || "User").slice(0,40),
+            senderName:String(currentUserData?.name || currentUserData?.loginId || "User").slice(0,60),
+            previousMessage:groupChatEditTarget.originalMessage,
+            newMessage:message,
+            editedAt:editTime,
             editedBy:currentUser.uid
           });
+          batch.update(messageRef,{
+            message:message,
+            editedAt:editTime,
+            editedBy:currentUser.uid
+          });
+          await batch.commit();
         } else {
           await addDoc(collection(db,"groupMessages"),{
             uid:currentUser.uid,

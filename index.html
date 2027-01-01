@@ -5260,6 +5260,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     });
     window.setInterval(enforceHomeSessionExpiry, 30000);
 
+    let lastRegisteredAndroidPushTokenKey = "";
     async function registerAndroidPushToken(user) {
       if (!user || user.isAnonymous || !window.AnswerNativeBridge ||
           typeof window.AnswerNativeBridge.getPushToken !== "function") return;
@@ -5267,12 +5268,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         try {
           const token = String(window.AnswerNativeBridge.getPushToken() || "").trim();
           if (token) {
+            const registrationKey = user.uid + "|" + token;
+            if (registrationKey === lastRegisteredAndroidPushTokenKey) return;
             await setDoc(doc(db, "deviceTokens", user.uid + "_android"), {
-              uid: user.uid,
-              token,
-              platform: "android",
-              updatedAt: serverTimestamp()
+              uid: user.uid, token, platform: "android", updatedAt: serverTimestamp()
             });
+            lastRegisteredAndroidPushTokenKey = registrationKey;
             return;
           }
         } catch (error) {
@@ -5282,6 +5283,14 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         await new Promise(resolve => setTimeout(resolve, 900));
       }
     }
+    // Re-register if Android rotates the FCM token after the initial login.
+    window.answerRefreshAndroidPushToken = () => registerAndroidPushToken(currentUser);
+    window.setInterval(() => {
+      if (currentUser && !currentUser.isAnonymous) registerAndroidPushToken(currentUser);
+    }, 60000);
+    window.addEventListener("focus", () => {
+      if (currentUser && !currentUser.isAnonymous) registerAndroidPushToken(currentUser);
+    });
 
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
@@ -6109,6 +6118,14 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
                 lastArchivedJobId: docId,
                 updatedAt: new Date().toISOString()
               });
+              await create48hNotification({
+                title: "Answer Marked Unsuccessful",
+                message: "Your answer for Job ID " + displayJobId + " was marked unsuccessful after receiving three dislikes.",
+                targetUid: authorUid,
+                eventType: "answer_unsuccessful_auto",
+                category: "user_action",
+                meta: { jobId: displayJobId, dislikeCount: nextDislikes }
+              });
             } catch (countError) {
               if (countError?.code !== "permission-denied") throw countError;
               console.info("This failure ID was already counted or its owner profile is unavailable.");
@@ -6381,6 +6398,18 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         });
 
         currentUserData = { ...currentUserData, ...committedUserData };
+        try {
+          await create48hNotification({
+            title: "Answer Submitted Successfully",
+            message: "Your answer for Job ID " + cleanDocId + " was submitted successfully.",
+            targetUid: currentUser.uid,
+            eventType: "answer_submitted_success",
+            category: "user_action",
+            meta: { jobId: cleanDocId }
+          });
+        } catch (notificationError) {
+          console.warn("Answer submitted, but its notification could not be saved:", notificationError);
+        }
 
         // A leaderboard mirror failure must never roll back or misreport a
         // successfully committed answer. Keep this write isolated and logged.
@@ -6723,6 +6752,20 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       }
 
       currentUserData = updatedUserData || currentUserData;
+      if (!alreadyCounted) {
+        try {
+          await create48hNotification({
+            title: "Answer Marked Unsuccessful",
+            message: "Your answer for Job ID " + normalizedJobId + " was deleted and counted as unsuccessful.",
+            targetUid: currentUser.uid,
+            eventType: "answer_unsuccessful_deleted",
+            category: "user_action",
+            meta: { jobId: normalizedJobId }
+          });
+        } catch (notificationError) {
+          console.warn("Answer deleted, but its notification could not be saved:", notificationError);
+        }
+      }
       allJobsCache = allJobsCache.filter(item =>
         String(item.docId || item.id) !== normalizedJobId
       );

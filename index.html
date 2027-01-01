@@ -2837,7 +2837,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             <div class="form-help">Loading messages...</div>
           </div>
           <form id="groupChatForm" style="display:flex;gap:8px;align-items:flex-end;margin-top:12px;">
-            <textarea id="groupChatInput" rows="2" maxlength="500" placeholder="Write a message..." required style="flex:1;min-width:0;resize:vertical;background:#080e1d;color:#fff;border:1px solid var(--border-color);border-radius:12px;padding:12px;font:inherit;"></textarea>
+            <div style="flex:1;min-width:0;">
+              <div id="gcReplyComposer" aria-live="polite">
+                <div class="gc-reply-composer-copy"><span class="gc-reply-composer-title" id="gcReplyComposerTitle"></span><span class="gc-reply-composer-body" id="gcReplyComposerBody"></span></div>
+                <button type="button" id="gcReplyCancel" aria-label="Cancel reply" title="Cancel reply">×</button>
+              </div>
+              <textarea id="groupChatInput" rows="2" maxlength="500" placeholder="Write a message..." required style="width:100%;box-sizing:border-box;min-width:0;resize:vertical;background:#080e1d;color:#fff;border:1px solid var(--border-color);border-radius:12px;padding:12px;font:inherit;"></textarea>
+            </div>
             <button type="submit" id="groupChatSendBtn" class="deposit-renew-btn" style="min-height:44px;background:#2563eb;color:#fff;border-color:#3b82f6;"><i class="fa-solid fa-paper-plane"></i> Send</button>
           </form>
         </div>
@@ -3116,7 +3122,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     // PUBLIC GROUP CHAT
     let groupChatUnsubscribe = null;
     let groupChatReplyTarget = null;
-    let groupChatReplyDraftPrefix = "";
     let groupChatBusy = false;
     let groupChatPressTimer = null;
     let groupChatPressTriggered = false;
@@ -3226,6 +3231,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         .gc-time { display:block; width:100%; text-align:right; margin-top:4px; font-size:9px; color:#b8c8dc; opacity:.75; font-weight:400; }
         .gc-reply-preview { margin:0 0 7px; padding:6px 8px; border-left:3px solid #38bdf8; border-radius:5px; background:rgba(2,8,23,.28); font-size:11px; color:#cbd5e1; }
         .gc-reply-preview strong { display:block; font-size:10px; margin-bottom:2px; }
+        #gcReplyComposer { display:none; align-items:flex-start; gap:8px; margin:0 0 8px; padding:8px 10px; border-left:3px solid #38bdf8; border-radius:8px; background:rgba(2,8,23,.34); color:#cbd5e1; }
+        #gcReplyComposer.active { display:flex; }
+        #gcReplyComposer .gc-reply-composer-copy { flex:1; min-width:0; }
+        #gcReplyComposer .gc-reply-composer-title { display:block; color:#7dd3fc; font-size:11px; font-weight:700; margin-bottom:3px; }
+        #gcReplyComposer .gc-reply-composer-body { display:block; font-size:12px; line-height:1.35; overflow-wrap:anywhere; }
+        #gcReplyCancel { flex:0 0 26px; width:26px; height:26px; padding:0; border:0; border-radius:50%; background:rgba(239,68,68,.14); color:#f87171; font-size:17px; line-height:26px; cursor:pointer; }
         .gc-swipe-reply { animation:gcSwipeReply .28s ease; }
         @keyframes gcSwipeReply { 0%{transform:translateX(0)} 45%{transform:translateX(-17px)} 100%{transform:translateX(0)} }
         #gcActionOverlay {
@@ -3270,7 +3281,9 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
     function cancelGroupChatReply() {
       groupChatReplyTarget = null;
-      groupChatReplyDraftPrefix = "";
+      document.getElementById("gcReplyComposer")?.classList.remove("active");
+      const input = document.getElementById("groupChatInput");
+      if (input) input.focus();
     }
 
     function setGroupChatReply(msg) {
@@ -3280,11 +3293,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         text:String(msg.message || "").slice(0,180)
       };
       const input = document.getElementById("groupChatInput");
-      if (!input) return;
-      groupChatReplyDraftPrefix = "↪ " + groupChatReplyTarget.loginId + ": " + groupChatReplyTarget.text + "\n";
-      input.value = groupChatReplyDraftPrefix;
-      input.focus();
-      input.setSelectionRange(input.value.length,input.value.length);
+      const composer = document.getElementById("gcReplyComposer");
+      const title = document.getElementById("gcReplyComposerTitle");
+      const body = document.getElementById("gcReplyComposerBody");
+      if (title) title.textContent = "Reply to " + groupChatReplyTarget.loginId;
+      if (body) body.textContent = groupChatReplyTarget.text;
+      composer?.classList.add("active");
+      input?.focus();
     }
 
     function startGroupChat() {
@@ -3522,14 +3537,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       }
     }
 
+    document.getElementById("gcReplyCancel")?.addEventListener("click", cancelGroupChatReply);
+
     document.getElementById("groupChatForm")?.addEventListener("submit", async event => {
       event.preventDefault();
       if (!currentUser || groupChatBusy) return;
       const input = document.getElementById("groupChatInput");
-      const draft = String(input?.value || "");
-      const message = (groupChatReplyDraftPrefix && draft.startsWith(groupChatReplyDraftPrefix)
-        ? draft.slice(groupChatReplyDraftPrefix.length)
-        : draft).trim();
+      const message = String(input?.value || "").trim();
       if (!message || message.length > 500) return;
 
       groupChatBusy = true;

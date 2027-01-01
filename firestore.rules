@@ -1055,6 +1055,38 @@ match /users/{userId} {
       allow delete: if isAdmin();
     }
 
+    // ADMIN-ONLY EDIT HISTORY: users can add a snapshot of their own
+    // previous message only as part of the same atomic edit operation.
+    match /groupEditedMessages/{editId} {
+      allow read: if isAdmin();
+      allow create: if isRegularUser() &&
+        request.resource.data.keys().hasOnly([
+          "originalMessageId", "uid", "loginId", "senderName",
+          "previousMessage", "newMessage", "editedAt", "editedBy"
+        ]) &&
+        request.resource.data.keys().hasAll([
+          "originalMessageId", "uid", "loginId",
+          "previousMessage", "newMessage", "editedAt", "editedBy"
+        ]) &&
+        request.resource.data.originalMessageId is string &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.editedBy == request.auth.uid &&
+        request.resource.data.loginId is string &&
+        request.resource.data.loginId.size() <= 40 &&
+        request.resource.data.previousMessage is string &&
+        request.resource.data.previousMessage.size() > 0 &&
+        request.resource.data.previousMessage.size() <= 500 &&
+        request.resource.data.newMessage is string &&
+        request.resource.data.newMessage.size() > 0 &&
+        request.resource.data.newMessage.size() <= 500 &&
+        request.resource.data.editedAt is timestamp &&
+        exists(/databases/$(database)/documents/groupMessages/$(request.resource.data.originalMessageId)) &&
+        get(/databases/$(database)/documents/groupMessages/$(request.resource.data.originalMessageId)).data.uid == request.auth.uid &&
+        request.resource.data.previousMessage == get(/databases/$(database)/documents/groupMessages/$(request.resource.data.originalMessageId)).data.message &&
+        request.resource.data.newMessage == getAfter(/databases/$(database)/documents/groupMessages/$(request.resource.data.originalMessageId)).data.message;
+      allow update, delete: if isAdmin();
+    }
+
     // ADMIN-ONLY KYC NOTES
     match /userKycNotes/{noteId} {
       allow read, write: if isAdmin();

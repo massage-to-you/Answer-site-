@@ -3227,7 +3227,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         .gc-popup-actions .gc-delete { color:#fecaca; border-color:#7f303d; background:#3b1721; }
         #view-group-chat .gc-no-select, #view-group-chat .gc-no-select * { -webkit-user-select:none !important; user-select:none !important; -webkit-touch-callout:none !important; }
         #view-group-chat #groupChatInput { user-select:text !important; -webkit-user-select:text !important; }
-      `
+      `;
       document.head.appendChild(style);
       document.querySelector("#view-group-chat .panel-card")?.classList.add("group-chat-shell");
       const header = document.querySelector("header");
@@ -3272,6 +3272,9 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     function startGroupChat() {
       if (!currentUser || isDemoMode || groupChatUnsubscribe) return;
       ensureGroupChatStyles();
+      document.body.classList.add("gc-chat-open");
+      const header = document.querySelector("header");
+      if (header) document.documentElement.style.setProperty("--gc-header-bottom", Math.max(48, Math.ceil(header.getBoundingClientRect().bottom)) + "px");
       const host = document.getElementById("groupChatMessages");
       if (!host) return;
       const q = query(collection(db, "groupMessages"), orderBy("createdAt", "desc"), limit(50));
@@ -3288,6 +3291,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     function stopGroupChat() {
       if (groupChatUnsubscribe) groupChatUnsubscribe();
       groupChatUnsubscribe = null;
+      document.body.classList.remove("gc-chat-open");
+      closeGroupChatActions();
     }
 
     function closeGroupChatActions() {

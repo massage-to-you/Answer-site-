@@ -1018,7 +1018,7 @@ match /users/{userId} {
           request.resource.data.uid == uid &&
           request.resource.data.emoji in ["👍", "❤️", "😂", "😮", "👏"] &&
           request.resource.data.createdAt is timestamp;
-        allow delete: if isRegularUser() && request.auth.uid == uid;
+        allow delete: if isAdmin() || (isRegularUser() && request.auth.uid == uid) || (isRegularUser() && get(/databases/$(database)/documents/groupMessages/$(messageId)).data.uid == request.auth.uid && !existsAfter(/databases/$(database)/documents/groupMessages/$(messageId)));
       }
     }
 

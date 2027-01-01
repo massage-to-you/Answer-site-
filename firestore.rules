@@ -1040,7 +1040,10 @@ match /users/{userId} {
         request.resource.data.message.size() > 0 &&
         request.resource.data.message.size() <= 500 &&
         exists(/databases/$(database)/documents/groupMessages/$(messageId)) &&
-        get(/databases/$(database)/documents/groupMessages/$(messageId)).data.uid == request.auth.uid;
+        get(/databases/$(database)/documents/groupMessages/$(messageId)).data.uid == request.auth.uid &&
+        request.resource.data.message == get(/databases/$(database)/documents/groupMessages/$(messageId)).data.message &&
+        request.resource.data.loginId == get(/databases/$(database)/documents/groupMessages/$(messageId)).data.loginId &&
+        request.resource.data.createdAt == get(/databases/$(database)/documents/groupMessages/$(messageId)).data.createdAt;
       allow update: if false;
       allow delete: if isAdmin();
     }

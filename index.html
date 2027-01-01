@@ -3147,6 +3147,22 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           background:#060913;
         }
         body.gc-chat-open { overflow:hidden !important; }
+        body.gc-chat-open main {
+          width:100% !important; max-width:none !important; margin:0 !important;
+          padding:0 !important; border:0 !important; outline:0 !important;
+          box-shadow:none !important; background:transparent !important;
+        }
+        #view-group-chat.active {
+          width:100% !important; max-width:none !important;
+          margin:0 !important; border:0 !important; outline:0 !important;
+          box-shadow:none !important;
+        }
+        #view-group-chat > .panel-card {
+          border:0 !important; outline:0 !important; box-shadow:none !important;
+        }
+        #view-group-chat .panel-card.group-chat-shell {
+          padding:7px !important;
+        }
         #view-group-chat .panel-card.group-chat-shell {
           height:100% !important; min-height:0 !important; max-height:100% !important;
           display:flex !important; flex-direction:column !important;

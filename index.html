@@ -3211,12 +3211,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         .gc-row { display:flex; align-items:flex-start; gap:9px; width:100%; margin:8px 0; }
         .gc-row.mine { justify-content:flex-end; flex-direction:row-reverse; }
         .gc-row.other { justify-content:flex-start; }
-        .gc-avatar { flex:0 0 34px; width:34px; height:34px; display:flex; align-items:center; justify-content:center; border-radius:50%; background:#172943; color:#9fc5ec; font-size:20px; }
-        .gc-message-wrap { display:flex; flex-direction:column; align-items:flex-start; width:fit-content; max-width:calc(100% - 44px); min-width:90px; }
+        .gc-avatar { flex:0 0 36px; width:36px; height:36px; display:flex; align-items:center; justify-content:center; overflow:hidden; border-radius:50%; background:#172943; color:#9fc5ec; font-size:20px; }
+        .gc-avatar img { width:100%; height:100%; object-fit:cover; display:block; }
+        .gc-message-wrap { display:flex; flex-direction:column; align-items:flex-start; width:fit-content; max-width:calc(100% - 45px); min-width:90px; }
         .gc-row.mine .gc-message-wrap { align-items:flex-end; }
         .gc-bubble {
           position:relative; width:fit-content; max-width:100%; min-width:90px;
-          padding:9px 12px 8px; border:1px solid rgba(148,163,184,.2);
+          padding:9px 12px 7px; border:1px solid rgba(148,163,184,.2);
           border-radius:15px; background:#111b31; color:#f8fafc;
           user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
           touch-action:pan-y; overflow-wrap:anywhere;
@@ -3225,7 +3226,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         .gc-userline { display:flex; align-items:center; gap:7px; margin:0 3px 5px; color:#a9c9ed; font-size:11px; font-weight:600; line-height:1.2; }
         .gc-userline i { display:none; }
         .gc-message-text { font-size:14px; line-height:1.45; white-space:pre-wrap; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
-        .gc-time { display:inline-block; margin-left:3px; font-size:9px; color:#b8c8dc; opacity:.75; font-weight:400; }
+        .gc-time { display:block; width:100%; text-align:right; margin-top:4px; font-size:9px; color:#b8c8dc; opacity:.75; font-weight:400; }
         .gc-reply-preview { margin:0 0 7px; padding:6px 8px; border-left:3px solid #38bdf8; border-radius:5px; background:rgba(2,8,23,.28); font-size:11px; color:#cbd5e1; }
         .gc-reply-preview strong { display:block; font-size:10px; margin-bottom:2px; }
         .gc-swipe-reply { animation:gcSwipeReply .28s ease; }
@@ -3392,8 +3393,20 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
         const avatar = document.createElement("div");
         avatar.className = "gc-avatar";
-        avatar.innerHTML = '<i class="fa-solid fa-circle-user" aria-hidden="true"></i>';
         avatar.setAttribute("aria-hidden","true");
+        const avatarUrl = String(msg.senderPhotoUrl || "").trim();
+        if (avatarUrl) {
+          const avatarImage = document.createElement("img");
+          avatarImage.src = avatarUrl;
+          avatarImage.alt = "";
+          avatarImage.onerror = () => {
+            avatarImage.remove();
+            avatar.innerHTML = '<i class="fa-solid fa-circle-user" aria-hidden="true"></i>';
+          };
+          avatar.appendChild(avatarImage);
+        } else {
+          avatar.innerHTML = '<i class="fa-solid fa-circle-user" aria-hidden="true"></i>';
+        }
 
         const messageWrap = document.createElement("div");
         messageWrap.className = "gc-message-wrap";
@@ -3401,15 +3414,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         const userLine = document.createElement("div");
         userLine.className = "gc-userline";
         const userName = document.createElement("span");
-        userName.textContent = msg.loginId || "User";
+        userName.textContent = msg.senderName || msg.loginId || "User";
         userLine.appendChild(userName);
-
-        const date = msg.createdAt?.toDate ? msg.createdAt.toDate().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : "";
-        const time = document.createElement("span");
-        time.className = "gc-time";
-        time.textContent = date;
-        userLine.appendChild(time);
-        messageWrap.appendChild(userLine);
 
         const bubble = document.createElement("div");
         bubble.className = "gc-bubble gc-no-select";
@@ -3431,6 +3437,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         messageText.className = "gc-message-text";
         messageText.textContent = msg.message || "";
         bubble.appendChild(messageText);
+
+        const date = msg.createdAt?.toDate ? msg.createdAt.toDate().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : "";
+        const time = document.createElement("span");
+        time.className = "gc-time";
+        time.textContent = date;
+        bubble.appendChild(time);
 
         let startX = 0;
         let startY = 0;
@@ -3526,6 +3538,13 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         await addDoc(collection(db,"groupMessages"),{
           uid:currentUser.uid,
           loginId:String(currentUserData?.loginId || "User").slice(0,40),
+          senderName:String(currentUserData?.name || currentUserData?.loginId || "User").slice(0,60),
+          senderPhotoUrl:String(
+            currentUserData?.profilePic || currentUserData?.profileImage ||
+            currentUserData?.photoUrl || currentUserData?.photoURL ||
+            currentUserData?.imageUrl || currentUserData?.avatarUrl ||
+            currentUser?.photoURL || ""
+          ).trim().slice(0,2048),
           message:message,
           createdAt:serverTimestamp(),
           replyToId:groupChatReplyTarget?.id || "",

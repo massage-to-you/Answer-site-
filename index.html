@@ -3281,11 +3281,42 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       }
     }
 
+    let groupChatEditTarget = null;
+
     function cancelGroupChatReply() {
       groupChatReplyTarget = null;
+      groupChatEditTarget = null;
       document.getElementById("gcReplyComposer")?.classList.remove("active");
+      const title = document.getElementById("gcReplyComposerTitle");
+      const body = document.getElementById("gcReplyComposerBody");
+      if (title) title.textContent = "";
+      if (body) body.textContent = "";
       const input = document.getElementById("groupChatInput");
-      if (input) input.focus();
+      if (input) {
+        input.placeholder = "Write a message...";
+        input.focus();
+      }
+      const send = document.getElementById("groupChatSendBtn");
+      if (send) send.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Send';
+    }
+
+    function setGroupChatEdit(msg) {
+      groupChatReplyTarget = null;
+      groupChatEditTarget = {id:msg.id, originalMessage:String(msg.message || "")};
+      const input = document.getElementById("groupChatInput");
+      const title = document.getElementById("gcReplyComposerTitle");
+      const body = document.getElementById("gcReplyComposerBody");
+      if (title) title.textContent = "Editing your message";
+      if (body) body.textContent = groupChatEditTarget.originalMessage;
+      document.getElementById("gcReplyComposer")?.classList.add("active");
+      if (input) {
+        input.value = groupChatEditTarget.originalMessage;
+        input.placeholder = "Edit your message...";
+        input.focus();
+        input.setSelectionRange(input.value.length,input.value.length);
+      }
+      const send = document.getElementById("groupChatSendBtn");
+      if (send) send.innerHTML = '<i class="fa-solid fa-check"></i> Update';
     }
 
     function setGroupChatReply(msg) {
@@ -3365,6 +3396,16 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         setTimeout(() => bubble.classList.remove("gc-swipe-reply"), 320);
         setGroupChatReply(msg);
       });
+      if (msg.uid === currentUser?.uid) {
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.textContent = "Edit";
+        edit.addEventListener("click", () => {
+          closeGroupChatActions();
+          setGroupChatEdit(msg);
+        });
+        actions.appendChild(edit);
+      }
       actions.appendChild(reply);
       if (msg.uid === currentUser?.uid) {
         const del = document.createElement("button");
@@ -3373,7 +3414,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         del.textContent = "Delete";
         del.addEventListener("click", async () => {
           closeGroupChatActions();
-          if (!confirm("Delete your message?")) return;
           try {
             const batch = writeBatch(db);
             const originalRef = doc(db,"groupMessages",msg.id);
@@ -3476,7 +3516,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         const date = msg.createdAt?.toDate ? msg.createdAt.toDate().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : "";
         const time = document.createElement("span");
         time.className = "gc-time";
-        time.textContent = date;
+        time.textContent = date + (msg.editedAt ? " · edited" : "");
         bubble.appendChild(time);
 
         let startX = 0;
@@ -3607,22 +3647,30 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       if (btn) btn.disabled = true;
 
       try {
-        await addDoc(collection(db,"groupMessages"),{
-          uid:currentUser.uid,
-          loginId:String(currentUserData?.loginId || "User").slice(0,40),
-          senderName:String(currentUserData?.name || currentUserData?.loginId || "User").slice(0,60),
-          senderPhotoUrl:String(
-            currentUserData?.profilePic || currentUserData?.profileImage ||
-            currentUserData?.photoUrl || currentUserData?.photoURL ||
-            currentUserData?.imageUrl || currentUserData?.avatarUrl ||
-            currentUser?.photoURL || ""
-          ).trim().slice(0,2048),
-          message:message,
-          createdAt:serverTimestamp(),
-          replyToId:groupChatReplyTarget?.id || "",
-          replyToLoginId:groupChatReplyTarget?.loginId || "",
-          replyToText:groupChatReplyTarget?.text || ""
-        });
+        if (groupChatEditTarget) {
+          await updateDoc(doc(db,"groupMessages",groupChatEditTarget.id),{
+            message:message,
+            editedAt:serverTimestamp(),
+            editedBy:currentUser.uid
+          });
+        } else {
+          await addDoc(collection(db,"groupMessages"),{
+            uid:currentUser.uid,
+            loginId:String(currentUserData?.loginId || "User").slice(0,40),
+            senderName:String(currentUserData?.name || currentUserData?.loginId || "User").slice(0,60),
+            senderPhotoUrl:String(
+              currentUserData?.profilePic || currentUserData?.profileImage ||
+              currentUserData?.photoUrl || currentUserData?.photoURL ||
+              currentUserData?.imageUrl || currentUserData?.avatarUrl ||
+              currentUser?.photoURL || ""
+            ).trim().slice(0,2048),
+            message:message,
+            createdAt:serverTimestamp(),
+            replyToId:groupChatReplyTarget?.id || "",
+            replyToLoginId:groupChatReplyTarget?.loginId || "",
+            replyToText:groupChatReplyTarget?.text || ""
+          });
+        }
         input.value = "";
         cancelGroupChatReply();
       } catch(e) {

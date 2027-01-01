@@ -2836,15 +2836,15 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           <div id="groupChatMessages" aria-live="polite" style="display:flex;flex-direction:column;gap:8px;min-height:0;overflow-y:auto;padding:12px;border:0;border-radius:0;background:transparent;">
             <div class="form-help">Loading messages...</div>
           </div>
-          <form id="groupChatForm" style="display:flex;gap:8px;align-items:flex-end;margin-top:12px;">
-            <div style="flex:1;min-width:0;">
-              <div id="gcReplyComposer" aria-live="polite">
-                <div class="gc-reply-composer-copy"><span class="gc-reply-composer-title" id="gcReplyComposerTitle"></span><span class="gc-reply-composer-body" id="gcReplyComposerBody"></span></div>
-                <button type="button" id="gcReplyCancel" aria-label="Cancel reply" title="Cancel reply">×</button>
-              </div>
-              <textarea id="groupChatInput" rows="2" maxlength="500" placeholder="Write a message..." required style="width:100%;box-sizing:border-box;min-width:0;resize:vertical;background:#080e1d;color:#fff;border:1px solid var(--border-color);border-radius:12px;padding:12px;font:inherit;"></textarea>
+          <form id="groupChatForm" style="display:flex;flex-direction:column;gap:8px;margin-top:12px;width:100%;">
+            <div id="gcReplyComposer" aria-live="polite" style="width:100%;box-sizing:border-box;">
+              <div class="gc-reply-composer-copy"><span class="gc-reply-composer-title" id="gcReplyComposerTitle"></span><span class="gc-reply-composer-body" id="gcReplyComposerBody"></span></div>
+              <button type="button" id="gcReplyCancel" aria-label="Cancel reply" title="Cancel reply">×</button>
             </div>
-            <button type="submit" id="groupChatSendBtn" class="deposit-renew-btn" style="min-height:44px;background:#2563eb;color:#fff;border-color:#3b82f6;"><i class="fa-solid fa-paper-plane"></i> Send</button>
+            <div style="display:flex;gap:8px;align-items:flex-end;width:100%;min-width:0;">
+              <textarea id="groupChatInput" rows="2" maxlength="500" placeholder="Write a message..." required style="flex:1;width:0;min-width:0;box-sizing:border-box;resize:vertical;background:#080e1d;color:#fff;border:1px solid var(--border-color);border-radius:12px;padding:12px;font:inherit;"></textarea>
+              <button type="submit" id="groupChatSendBtn" class="deposit-renew-btn" style="flex:0 0 auto;min-height:44px;background:#2563eb;color:#fff;border-color:#3b82f6;"><i class="fa-solid fa-paper-plane"></i> Send</button>
+            </div>
           </form>
         </div>
       </div>
@@ -3231,7 +3231,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         .gc-time { display:block; width:100%; text-align:right; margin-top:4px; font-size:9px; color:#b8c8dc; opacity:.75; font-weight:400; }
         .gc-reply-preview { margin:0 0 7px; padding:6px 8px; border-left:3px solid #38bdf8; border-radius:5px; background:rgba(2,8,23,.28); font-size:11px; color:#cbd5e1; }
         .gc-reply-preview strong { display:block; font-size:10px; margin-bottom:2px; }
-        #gcReplyComposer { display:none; align-items:flex-start; gap:8px; margin:0 0 8px; padding:8px 10px; border-left:3px solid #38bdf8; border-radius:8px; background:rgba(2,8,23,.34); color:#cbd5e1; }
+        #gcReplyComposer { display:none; align-items:flex-start; gap:8px; margin:0; padding:8px 10px; border-left:3px solid #38bdf8; border-radius:8px; background:rgba(2,8,23,.34); color:#cbd5e1; }
         #gcReplyComposer.active { display:flex; }
         #gcReplyComposer .gc-reply-composer-copy { flex:1; min-width:0; }
         #gcReplyComposer .gc-reply-composer-title { display:block; color:#7dd3fc; font-size:11px; font-weight:700; margin-bottom:3px; }

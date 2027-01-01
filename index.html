@@ -3438,6 +3438,29 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const visibleNotification = { id: saved.id, ...notification };
       activeNotifications = [visibleNotification, ...activeNotifications.filter(n => n.id !== saved.id)];
       renderNotificationsUI();
+
+      // Send the saved notification to Android through the free Apps Script FCM gateway.
+      if (currentUser && !currentUser.isAnonymous && notification.createdBy === currentUser.uid) {
+        try {
+          const idToken = await currentUser.getIdToken();
+          const pushResponse = await fetch("https://script.google.com/macros/s/AKfycbxDJVKiupDqIf5LBjNb89QopiL9tyKRKdEjIrWRVUvdMNfYIi8Gsl80_Wl3y_IU5A6L/exec", {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({
+              action: "sendPushNotification",
+              idToken,
+              notificationId: saved.id
+            })
+          });
+          const pushResult = await pushResponse.json();
+          if (!pushResponse.ok || !pushResult || pushResult.success !== true) {
+            console.warn("Android push notification was not sent:", pushResult || pushResponse.status);
+          }
+        } catch (pushError) {
+          console.warn("Android push notification request failed:", pushError);
+        }
+      }
+
       return visibleNotification;
     }
 

@@ -1015,10 +1015,7 @@ function renderGroupDeletedMessages(){
  `).join("");
 }
 $("groupDeletedSearch")?.addEventListener("input",renderGroupDeletedMessages);
-$("refreshGroupDeleted")?.addEventListener("click",()=>{
- groupDeletedWatchStarted=false;
- startGroupDeletedMessagesWatch();
-});
+$("refreshGroupDeleted")?.addEventListener("click",renderGroupDeletedMessages);
 function showDashboard(){
  $("loginView").classList.add("hidden");
  $("dashboardView").classList.remove("hidden");

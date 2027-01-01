@@ -827,6 +827,37 @@ match /users/{userId} {
         (isSignedIn() && resource.data.uid == request.auth.uid);
     }
 
+    // AUTO DEPOSIT RESULT NOTIFICATION (success/failure)
+    function validAutoDepositResultNotification() {
+      let data = request.resource.data;
+      let meta = data.get("meta", {});
+      return isRegularUser() &&
+        data.targetUid == request.auth.uid &&
+        data.createdBy == request.auth.uid &&
+        data.eventType in ["auto_deposit_approved", "auto_deposit_failed"] &&
+        data.category == "user_action" &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 120 &&
+        data.message is string && data.message.size() > 0 && data.message.size() <= 500 &&
+        data.templateKey in ["", "deposit_approved"] &&
+        data.meta is map &&
+        meta.keys().hasOnly(["amount", "method", "trxId", "code"]) &&
+        meta.amount is number && meta.amount > 0 &&
+        meta.method is string && meta.method.size() > 0 &&
+        meta.trxId is string && meta.trxId.size() > 0 &&
+        data.createdAt is timestamp &&
+        data.expiresAt is timestamp && data.expiresAt > data.createdAt &&
+        data.keys().hasOnly([
+          "title", "message", "targetUid", "eventType",
+          "category", "templateKey", "meta", "createdAt",
+          "expiresAt", "clientCreatedAt", "clientExpiresAt", "createdBy"
+        ]) &&
+        data.keys().hasAll([
+          "title", "message", "targetUid", "eventType",
+          "category", "templateKey", "meta", "createdAt",
+          "expiresAt", "createdBy"
+        ]);
+    }
+
     // NOTIFICATIONS
     match /notifications/{notifId} {
       allow read: if isAdmin() || (
@@ -839,7 +870,8 @@ match /users/{userId} {
 
       allow create: if isAdmin() ||
         validDislikeNotification(notifId) ||
-        validAutoDepositRenewNotification();
+        validAutoDepositRenewNotification() ||
+        validAutoDepositResultNotification();
 
       allow update, delete: if isAdmin();
     }

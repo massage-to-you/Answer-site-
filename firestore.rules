@@ -998,7 +998,14 @@ match /users/{userId} {
         (!("senderPhotoUrl" in request.resource.data) ||
           (request.resource.data.senderPhotoUrl is string &&
            request.resource.data.senderPhotoUrl.size() <= 2048));
-      allow update: if false;
+      allow update: if isRegularUser() &&
+        resource.data.uid == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(["message", "editedAt", "editedBy"]) &&
+        request.resource.data.message is string &&
+        request.resource.data.message.size() > 0 &&
+        request.resource.data.message.size() <= 500 &&
+        request.resource.data.editedAt is timestamp &&
+        request.resource.data.editedBy == request.auth.uid;
       allow delete: if isAdmin() ||
         (isRegularUser() && resource.data.uid == request.auth.uid);
 

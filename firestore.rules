@@ -812,6 +812,21 @@ match /users/{userId} {
       allow read, write: if false;
     }
 
+    // ANDROID PUSH DEVICE TOKENS
+    // A signed-in user can register only their own Android device token.
+    // Only the trusted backend/admin can read tokens for push delivery.
+    match /deviceTokens/{deviceId} {
+      allow read: if isAdmin();
+      allow create, update: if isSignedIn() &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.platform == "android" &&
+        request.resource.data.token is string &&
+        request.resource.data.token.size() >= 40 &&
+        request.resource.data.keys().hasOnly(["uid", "token", "platform", "updatedAt"]);
+      allow delete: if isAdmin() ||
+        (isSignedIn() && resource.data.uid == request.auth.uid);
+    }
+
     // NOTIFICATIONS
     match /notifications/{notifId} {
       allow read: if isAdmin() || (

@@ -3416,6 +3416,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         const userName = document.createElement("span");
         userName.textContent = msg.senderName || msg.loginId || "User";
         userLine.appendChild(userName);
+        if (!mine) messageWrap.appendChild(userLine);
 
         const bubble = document.createElement("div");
         bubble.className = "gc-bubble gc-no-select";
@@ -3496,7 +3497,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         });
 
         messageWrap.appendChild(bubble);
-        row.append(avatar,messageWrap);
+        if (mine) {
+          row.appendChild(messageWrap);
+        } else {
+          row.append(avatar,messageWrap);
+        }
         host.appendChild(row);
       });
 

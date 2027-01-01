@@ -2023,6 +2023,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       main > .view-section { padding-top: 148px !important; }
       #view-home { padding-top: 148px !important; }
     }
+    /* The Android keyboard must not pull the fixed app footer into the visible keyboard area. */
+    body.keyboard-open .app-fixed-footer { display:none !important; }
+    body.keyboard-open main { padding-bottom:24px !important; }
+
     /* Keep the expanded-window backdrop dim, but do not blur the whole page. */
     #workupExpandBackdrop {
       background: rgba(3, 7, 18, .34) !important;
@@ -7706,6 +7710,14 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         document.documentElement.style.setProperty("--answer-header-height", Math.ceil(header.getBoundingClientRect().height) + "px");
       };
       syncHeaderHeight();
+      const syncKeyboardState = () => {
+        const viewport = window.visualViewport;
+        const keyboardOpen = !!viewport && (window.innerHeight - viewport.height) > 150;
+        document.body.classList.toggle("keyboard-open", keyboardOpen);
+      };
+      syncKeyboardState();
+      if (window.visualViewport) window.visualViewport.addEventListener("resize", syncKeyboardState, { passive: true });
+      window.addEventListener("resize", syncKeyboardState, { passive: true });
       if ("ResizeObserver" in window) new ResizeObserver(syncHeaderHeight).observe(header);
       window.addEventListener("resize", syncHeaderHeight, { passive: true });
       window.addEventListener("orientationchange", syncHeaderHeight, { passive: true });

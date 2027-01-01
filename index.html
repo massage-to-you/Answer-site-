@@ -3422,15 +3422,33 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         del.addEventListener("click", async () => {
           closeGroupChatActions();
           try {
+            const messageRef = doc(db,"groupMessages",msg.id);
+            const archiveRef = doc(db,"groupDeletedMessages",msg.id);
             const reactions = await getDocs(collection(db,"groupMessages",msg.id,"reactions"));
             const batch = writeBatch(db);
+            const archivedMessage = {
+              originalMessageId: msg.id,
+              uid: msg.uid,
+              loginId: msg.loginId || "",
+              message: msg.message || "",
+              createdAt: msg.createdAt,
+              replyToId: msg.replyToId || "",
+              replyToLoginId: msg.replyToLoginId || "",
+              replyToText: msg.replyToText || "",
+              deletedAt: serverTimestamp(),
+              deletedBy: currentUser.uid,
+              deleteReason: "user_deleted"
+            };
+            if (msg.senderName) archivedMessage.senderName = msg.senderName;
+            if (msg.senderPhotoUrl) archivedMessage.senderPhotoUrl = msg.senderPhotoUrl;
+            batch.set(archiveRef, archivedMessage);
             reactions.forEach(reactionDoc => batch.delete(reactionDoc.ref));
-            batch.delete(doc(db,"groupMessages",msg.id));
+            batch.delete(messageRef);
             await batch.commit();
-            showToast("Message permanently deleted.");
+            showToast("Message moved to Admin delete history.");
           } catch(e) {
             console.error(e);
-            showToast("Could not delete message.");
+            showToast("Could not move message to Admin delete history: " + (e.code || e.message));
           }
         });
         actions.appendChild(del);

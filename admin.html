@@ -221,6 +221,7 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
    <div class="nav-label">MAIN MENU</div>
    <button class="nav-btn active" data-section="overview"><i class="fa-solid fa-chart-pie"></i>Dashboard</button>
    <button class="nav-btn" data-section="users"><i class="fa-solid fa-users"></i>Users</button>
+   <button class="nav-btn" data-section="groupdeleted"><i class="fa-solid fa-trash-can-arrow-up"></i>Deleted Chat Messages</button>
    <button class="nav-btn" data-section="workhistory"><i class="fa-solid fa-chart-column"></i>User Work History</button>
    <button class="nav-btn" data-section="loginhistory"><i class="fa-solid fa-clock"></i>Login History (48h)</button>
    <button class="nav-btn" data-section="jobs"><i class="fa-solid fa-list-check"></i>Jobs</button>
@@ -275,6 +276,15 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
     <div class="grid2" style="margin-top:12px">
      <div class="panel"><h3>Recent Jobs</h3><div class="table-wrap"><table><thead><tr><th>JOB ID</th><th>JOB NAME</th><th>SUBMITTER</th></tr></thead><tbody id="recentJobsBody"></tbody></table></div></div>
      <div class="panel"><h3>Quick Actions</h3><div class="actions"><button class="btn" data-go="users">Add / Manage Users</button><button class="btn secondary" data-go="jobs">Add Job</button><button class="btn secondary" data-go="depositwithdraw">Deposit / Withdraw</button><button class="btn secondary" data-go="userkyc">User KYC</button><button class="btn secondary" data-go="supporttickets">Support Tickets</button><button class="btn secondary" data-go="sessioncontrol">Force Logout</button></div></div>
+    </div>
+   </section>
+
+   <section id="section-groupdeleted" class="section">
+    <div class="page-head"><div><h1>Deleted Chat Messages</h1><p>Messages removed by users are preserved here for Admin review.</p></div><span class="tag warn" id="groupDeletedCount">0 DELETED</span></div>
+    <div class="panel">
+     <div class="panel-head"><h3><i class="fa-solid fa-box-archive"></i> User-deleted Group Chat Messages</h3><button class="btn secondary" id="refreshGroupDeleted">Refresh</button></div>
+     <div class="toolbar"><input class="search" id="groupDeletedSearch" placeholder="Search message, Login ID or user name"></div>
+     <div id="groupDeletedMessages"><div class="empty">Loading deleted messages...</div></div>
     </div>
    </section>
 
@@ -961,11 +971,59 @@ function showLogin(msg=""){
  if(msg)setLoginMsg(msg,true);
 }
 let renewWatchStarted=false,notifWatchStarted=false,dwWatchStarted=false,ticketWatchStarted=false,kycWatchStarted=false;
+let groupDeletedWatchStarted=false,groupDeletedMessagesList=[];
 
+function startGroupDeletedMessagesWatch(){
+ if(groupDeletedWatchStarted)return;
+ groupDeletedWatchStarted=true;
+ onSnapshot(collection(db,"groupDeletedMessages"),snap=>{
+  groupDeletedMessagesList=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>{
+   const am=a.deletedAt?.toMillis?a.deletedAt.toMillis():Date.parse(a.deletedAt||0)||0;
+   const bm=b.deletedAt?.toMillis?b.deletedAt.toMillis():Date.parse(b.deletedAt||0)||0;
+   return bm-am;
+  });
+  renderGroupDeletedMessages();
+ },err=>{
+  const host=$("groupDeletedMessages");
+  if(host)host.innerHTML='<div class="empty">Could not load deleted messages: '+esc(err.code||err.message)+'</div>';
+ });
+}
+function renderGroupDeletedMessages(){
+ const host=$("groupDeletedMessages");
+ if(!host)return;
+ const q=String($("groupDeletedSearch")?.value||"").trim().toLowerCase();
+ const rows=groupDeletedMessagesList.filter(m=>
+  [m.loginId,m.senderName,m.message,m.uid].some(v=>String(v||"").toLowerCase().includes(q))
+ );
+ $("groupDeletedCount").textContent=rows.length+" DELETED";
+ if(!rows.length){
+  host.innerHTML='<div class="empty">'+(q?'No matching deleted messages.':'No user-deleted messages yet.')+'</div>';
+  return;
+ }
+ host.innerHTML=rows.map(m=>`
+  <article class="user-profile-answer">
+   <div class="user-profile-answer-head">
+    <div><h4>${esc(m.senderName||m.loginId||"User")} <span class="tag bad">USER DELETED</span></h4>
+     <div class="user-profile-answer-meta"><span>Login ID: ${esc(m.loginId||"—")}</span><span>UID: ${esc(m.uid||"—")}</span></div>
+    </div>
+    <div class="small">Deleted: ${esc(bdDate(m.deletedAt))}</div>
+   </div>
+   <div class="answer-text">${esc(m.message||"")}</div>
+   ${m.replyToText?`<div class="small" style="margin-top:7px;">Reply to ${esc(m.replyToLoginId||"User")}: ${esc(m.replyToText)}</div>`:""}
+   <div class="user-profile-answer-meta"><span>Sent: ${esc(bdDate(m.createdAt))}</span><span>Message ID: ${esc(m.originalMessageId||m.id)}</span></div>
+  </article>
+ `).join("");
+}
+$("groupDeletedSearch")?.addEventListener("input",renderGroupDeletedMessages);
+$("refreshGroupDeleted")?.addEventListener("click",()=>{
+ groupDeletedWatchStarted=false;
+ startGroupDeletedMessagesWatch();
+});
 function showDashboard(){
  $("loginView").classList.add("hidden");
  $("dashboardView").classList.remove("hidden");
  setLoginMsg("",false);
+ startGroupDeletedMessagesWatch();
  refreshAll();
  startTopUsersRealtime();
  loadNotificationTemplates();

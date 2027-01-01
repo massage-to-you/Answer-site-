@@ -1602,6 +1602,28 @@ $("saveProfileBtn").addEventListener("click",async()=>{
    unsuccessfulAnswers:fail
   });
   await batch.commit();
+  const targetNotificationUid=String(currentUser.uid||selectedUserId);
+  const oldBalance=Math.max(0,Number(currentUser.balance||0));
+  try{
+   if(Math.abs(oldBalance-syncedBal)>0.001){
+    await sendAuto48hNotification({
+     title:"Balance Updated by Admin",
+     message:"Your account balance has been updated by Admin. New balance: "+fmtMoney(syncedBal)+" BDT.",
+     targetUid:targetNotificationUid,eventType:"admin_balance_updated",category:"admin_action",
+     meta:{oldBalance,newBalance:syncedBal}
+    });
+   }
+   const oldSuccess=Math.max(0,Number(currentUser.successfulAnswers||0));
+   const oldFail=Math.max(0,Number(currentUser.unsuccessfulAnswers||0));
+   if(oldSuccess!==success || oldFail!==fail){
+    await sendAuto48hNotification({
+     title:"Answer Statistics Updated",
+     message:"Admin updated your answer statistics. Successful: "+success+", Unsuccessful: "+fail+".",
+     targetUid:targetNotificationUid,eventType:"admin_answer_stats_updated",category:"admin_action",
+     meta:{successfulAnswers:success,unsuccessfulAnswers:fail}
+    });
+   }
+  }catch(notificationError){console.warn("Profile saved, but notification delivery could not be started:",notificationError);}
   await persistAutoTopUsers().catch(()=>{});
   await logAction("Updated user profile, job counts & wallet",`${loginOf(currentUser)} | Submitted: ${submitted} | Successful: ${success} | Unsuccessful: ${fail} | Deposit: ${depositVal.toFixed(2)} | Balance: ${syncedBal.toFixed(2)}`);
   await loadUsers();
@@ -1610,7 +1632,24 @@ $("saveProfileBtn").addEventListener("click",async()=>{
  }catch(e){toast("Save failed: "+(e.code||e.message))}
 });
 
-async function toggleUser(id){const u=users.find(x=>x.id===id);if(!u)return;const next=blocked(u)?"active":"blocked";if(!await websiteConfirm(`${next==="active"?"Activate":"Deactivate"} ${loginOf(u)}?`,"Change User Status"))return;try{await updateDoc(doc(db,"users",id),{status:next,statusUpdatedAt:new Date().toISOString()});await logAction("Changed user status",loginOf(u)+" → "+next);await loadUsers();if(selectedUserId===id)openProfile(id);toast("User status updated.")}catch(e){toast("Status update failed: "+(e.code||e.message))}}
+async function toggleUser(id){
+ const u=users.find(x=>x.id===id);if(!u)return;
+ const next=blocked(u)?"active":"blocked";
+ if(!await websiteConfirm(`${next==="active"?"Activate":"Deactivate"} ${loginOf(u)}?`,"Change User Status"))return;
+ try{
+  await updateDoc(doc(db,"users",id),{status:next,statusUpdatedAt:new Date().toISOString()});
+  try{
+   await sendAuto48hNotification({
+    title:next==="blocked"?"Account Deactivated":"Account Reactivated",
+    message:next==="blocked"?"Your account has been deactivated by Admin. Please contact support for assistance.":"Your account has been reactivated by Admin. You can now use Answer Site again.",
+    targetUid:String(u.uid||id),eventType:next==="blocked"?"account_blocked":"account_unblocked",
+    category:"admin_action",meta:{status:next}
+   });
+  }catch(notificationError){console.warn("Account status changed, but notification delivery could not be started:",notificationError);}
+  await logAction("Changed user status",loginOf(u)+" → "+next);
+  await loadUsers();if(selectedUserId===id)openProfile(id);toast("User status updated.");
+ }catch(e){toast("Status update failed: "+(e.code||e.message))}
+}
 
 async function permanentlyDeleteUser(id){
  const user=users.find(x=>x.id===id);if(!user)return;

@@ -2837,12 +2837,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           <div class="notif-card-top"><strong style="color:var(--neon-blue)">Replying to <span id="groupChatReplyName"></span></strong><button type="button" class="back-home-btn" onclick="cancelGroupChatReply()">Cancel</button></div>
           <div id="groupChatReplyText" class="form-help"></div>
         </div>
-        <div id="groupChatMessages" aria-live="polite" style="display:flex;flex-direction:column;gap:10px;min-height:180px;max-height:58vh;overflow-y:auto;padding:2px 1px 12px;">
+        <div id="groupChatMessages" aria-live="polite" style="display:flex;flex-direction:column;gap:8px;min-height:220px;max-height:62vh;overflow-y:auto;padding:12px;border:1px solid rgba(56,189,248,.3);border-radius:15px;background:rgba(4,10,24,.48);">
           <div class="form-help">Loading messages...</div>
         </div>
         <form id="groupChatForm" style="display:flex;gap:8px;align-items:flex-end;margin-top:12px;">
           <textarea id="groupChatInput" rows="2" maxlength="500" placeholder="Write a message..." required style="flex:1;min-width:0;resize:vertical;background:#080e1d;color:#fff;border:1px solid var(--border-color);border-radius:12px;padding:12px;font:inherit;"></textarea>
-          <button type="submit" id="groupChatSendBtn" class="deposit-renew-btn" style="min-height:44px;"><i class="fa-solid fa-paper-plane"></i> Send</button>
+          <button type="submit" id="groupChatSendBtn" class="deposit-renew-btn" style="min-height:44px;background:#2563eb;color:#fff;border-color:#3b82f6;"><i class="fa-solid fa-paper-plane"></i> Send</button>
         </form>
         <div class="form-help" style="margin-top:7px;">Maximum 500 characters per message.</div>
       </div>
@@ -3121,12 +3121,47 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     let groupChatUnsubscribe = null;
     let groupChatReplyTarget = null;
     let groupChatBusy = false;
+    let groupChatPressTimer = null;
+    let groupChatPressTriggered = false;
+    let groupChatPointerStart = null;
     const GROUP_CHAT_REACTIONS = ["👍", "❤️", "😂", "😮", "👏"];
 
     function escapeChatText(value) {
       return String(value || "").replace(/[&<>"']/g, ch => ({
         "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
       }[ch]));
+    }
+
+    function ensureGroupChatStyles() {
+      if (document.getElementById("groupChatMessengerStyles")) return;
+      const style = document.createElement("style");
+      style.id = "groupChatMessengerStyles";
+      style.textContent = `
+        #view-group-chat .panel-card.group-chat-shell { border:1px solid rgba(56,189,248,.55); border-radius:18px; padding:14px; }
+        #groupChatMessages { border:1px solid rgba(56,189,248,.25); border-radius:15px; padding:12px !important; background:rgba(4,10,24,.48); overscroll-behavior:contain; }
+        .gc-row { display:flex; width:100%; margin:2px 0; }
+        .gc-row.mine { justify-content:flex-end; }
+        .gc-row.other { justify-content:flex-start; }
+        .gc-bubble { position:relative; width:fit-content; max-width:min(84%,520px); min-width:90px; padding:9px 12px 8px; border:1px solid rgba(148,163,184,.2); border-radius:15px 15px 15px 5px; background:#111b31; color:#f8fafc; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; touch-action:pan-y; overflow-wrap:anywhere; }
+        .gc-row.mine .gc-bubble { background:#123d70; border-color:rgba(56,189,248,.48); border-radius:15px 15px 5px 15px; }
+        .gc-userline { display:flex; align-items:center; gap:6px; margin-bottom:5px; color:#a9c9ed; font-size:11px; font-weight:600; line-height:1.2; }
+        .gc-userline i { font-size:12px; opacity:.9; }
+        .gc-message-text { font-size:14px; line-height:1.45; white-space:pre-wrap; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+        .gc-time { display:block; text-align:right; margin-top:4px; font-size:9px; color:#b8c8dc; opacity:.75; }
+        .gc-reply-preview { margin:0 0 7px; padding:6px 8px; border-left:3px solid #38bdf8; border-radius:5px; background:rgba(2,8,23,.28); font-size:11px; color:#cbd5e1; }
+        .gc-reply-preview strong { display:block; font-size:10px; margin-bottom:2px; }
+        .gc-reaction-picker { display:flex; flex-wrap:wrap; gap:5px; margin-top:7px; padding:7px; border:1px solid rgba(56,189,248,.35); border-radius:20px; background:#071326; width:fit-content; max-width:100%; }
+        .gc-reaction-picker button { border:0; border-radius:18px; background:#172943; padding:6px 9px; font-size:18px; line-height:1; }
+        .gc-reaction-picker button:active { transform:scale(.94); }
+        .gc-reaction-picker .gc-delete { color:#fecaca; font-size:12px; padding:7px 10px; }
+        #groupChatInput { user-select:text; -webkit-user-select:text; }
+        #groupChatSendBtn { background:#2563eb !important; border:1px solid #3b82f6 !important; color:#fff !important; min-width:48px; }
+        #groupChatSendBtn:disabled { opacity:.55; }
+        #groupChatReplyBar { border-radius:10px; padding:9px 11px; margin-bottom:9px; }
+        #view-group-chat .gc-no-select, #view-group-chat .gc-no-select * { -webkit-user-select:none !important; user-select:none !important; -webkit-touch-callout:none !important; }
+      `;
+      document.head.appendChild(style);
+      document.querySelector("#view-group-chat .panel-card")?.classList.add("group-chat-shell");
     }
 
     function cancelGroupChatReply() {
@@ -3136,16 +3171,30 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     }
     window.cancelGroupChatReply = cancelGroupChatReply;
 
+    function setGroupChatReply(msg) {
+      groupChatReplyTarget = {
+        id:msg.id,
+        loginId:msg.loginId || "User",
+        text:String(msg.message || "").slice(0,180)
+      };
+      const name = document.getElementById("groupChatReplyName");
+      const text = document.getElementById("groupChatReplyText");
+      const bar = document.getElementById("groupChatReplyBar");
+      if (name) name.textContent = groupChatReplyTarget.loginId;
+      if (text) text.textContent = groupChatReplyTarget.text;
+      if (bar) bar.style.display = "block";
+      document.getElementById("groupChatInput")?.focus();
+    }
+
     function startGroupChat() {
       if (!currentUser || isDemoMode || groupChatUnsubscribe) return;
+      ensureGroupChatStyles();
       const host = document.getElementById("groupChatMessages");
       if (!host) return;
       const q = query(collection(db, "groupMessages"), orderBy("createdAt", "desc"), limit(50));
       groupChatUnsubscribe = onSnapshot(q, snapshot => {
         const messages = snapshot.docs.map(d => ({ id:d.id, ...d.data() })).reverse();
         renderGroupChatMessages(messages);
-        // Trigger trusted cleanup after authenticated activity. Configure URL after deploying
-        // the separate Group Chat Apps Script Web App.
         runGroupChatCleanup();
       }, error => {
         console.error("Group chat listener failed:", error);
@@ -3158,9 +3207,45 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       groupChatUnsubscribe = null;
     }
 
+    function openGroupChatActions(card, msg, bubble) {
+      card.querySelector(".gc-reaction-picker")?.remove();
+      const picker = document.createElement("div");
+      picker.className = "gc-reaction-picker";
+      GROUP_CHAT_REACTIONS.forEach(emoji => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = emoji;
+        button.setAttribute("aria-label", "React " + emoji);
+        button.addEventListener("click", () => {
+          toggleGroupChatReaction(msg.id, emoji);
+          picker.remove();
+        });
+        picker.appendChild(button);
+      });
+      if (msg.uid === currentUser?.uid) {
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "gc-delete";
+        del.textContent = "Delete";
+        del.addEventListener("click", async () => {
+          picker.remove();
+          if (!confirm("Delete your message?")) return;
+          try {
+            await deleteDoc(doc(db,"groupMessages",msg.id));
+          } catch(e) {
+            console.error(e);
+            showToast("Could not delete message.");
+          }
+        });
+        picker.appendChild(del);
+      }
+      bubble.appendChild(picker);
+    }
+
     function renderGroupChatMessages(messages) {
       const host = document.getElementById("groupChatMessages");
       if (!host) return;
+      const wasNearBottom = host.scrollHeight - host.scrollTop - host.clientHeight < 90;
       host.replaceChildren();
       if (!messages.length) {
         const empty = document.createElement("div");
@@ -3169,44 +3254,99 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         host.appendChild(empty);
         return;
       }
+
       messages.forEach(msg => {
-        const card = document.createElement("div");
-        card.className = "notif-card-item";
-        card.style.margin = "0";
-        const date = msg.createdAt?.toDate ? msg.createdAt.toDate().toLocaleString() : "";
-        const reply = msg.replyToText ? '<div style="margin:7px 0;padding:8px;border-left:3px solid var(--neon-blue);background:rgba(56,189,248,.07);border-radius:6px;"><b>'+escapeChatText(msg.replyToLoginId)+'</b><div>'+escapeChatText(msg.replyToText)+'</div></div>' : "";
-        card.innerHTML = '<div class="notif-card-top"><strong class="notif-card-title">'+escapeChatText(msg.loginId || "User")+'</strong><span class="form-help">'+escapeChatText(date)+'</span></div>'+reply+'<div class="notif-card-body">'+escapeChatText(msg.message)+'</div><div class="group-chat-actions" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;"></div>';
-        const actions = card.querySelector(".group-chat-actions");
-        GROUP_CHAT_REACTIONS.forEach(emoji => {
-          const b = document.createElement("button");
-          b.type = "button"; b.className = "back-home-btn"; b.textContent = emoji;
-          b.style.padding = "5px 10px";
-          b.addEventListener("click", () => toggleGroupChatReaction(msg.id, emoji));
-          actions.appendChild(b);
-        });
-        const replyBtn = document.createElement("button");
-        replyBtn.type = "button"; replyBtn.className = "back-home-btn"; replyBtn.textContent = "Reply";
-        replyBtn.addEventListener("click", () => {
-          groupChatReplyTarget = { id:msg.id, loginId:msg.loginId || "User", text:String(msg.message || "").slice(0,180) };
-          document.getElementById("groupChatReplyName").textContent = groupChatReplyTarget.loginId;
-          document.getElementById("groupChatReplyText").textContent = groupChatReplyTarget.text;
-          document.getElementById("groupChatReplyBar").style.display = "block";
-          document.getElementById("groupChatInput")?.focus();
-        });
-        actions.appendChild(replyBtn);
-        if (msg.uid === currentUser?.uid) {
-          const del = document.createElement("button");
-          del.type = "button"; del.className = "back-home-btn"; del.textContent = "Delete";
-          del.addEventListener("click", async () => {
-            if (!confirm("Delete your message?")) return;
-            try { await deleteDoc(doc(db,"groupMessages",msg.id)); }
-            catch(e) { showToast("Could not delete message."); }
-          });
-          actions.appendChild(del);
+        const mine = msg.uid === currentUser?.uid;
+        const row = document.createElement("div");
+        row.className = "gc-row " + (mine ? "mine" : "other");
+
+        const bubble = document.createElement("div");
+        bubble.className = "gc-bubble gc-no-select";
+        bubble.setAttribute("role","group");
+        bubble.setAttribute("aria-label","Message from " + (msg.loginId || "User"));
+
+        const userLine = document.createElement("div");
+        userLine.className = "gc-userline";
+        userLine.innerHTML = '<i class="fa-solid fa-circle-user" aria-hidden="true"></i><span></span>';
+        userLine.querySelector("span").textContent = msg.loginId || "User";
+        bubble.appendChild(userLine);
+
+        if (msg.replyToText) {
+          const preview = document.createElement("div");
+          preview.className = "gc-reply-preview";
+          const who = document.createElement("strong");
+          who.textContent = msg.replyToLoginId || "User";
+          const quoted = document.createElement("span");
+          quoted.textContent = String(msg.replyToText).slice(0,180);
+          preview.append(who,quoted);
+          bubble.appendChild(preview);
         }
-        host.appendChild(card);
+
+        const messageText = document.createElement("div");
+        messageText.className = "gc-message-text";
+        messageText.textContent = msg.message || "";
+        bubble.appendChild(messageText);
+
+        const date = msg.createdAt?.toDate ? msg.createdAt.toDate().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : "";
+        const time = document.createElement("span");
+        time.className = "gc-time";
+        time.textContent = date;
+        bubble.appendChild(time);
+
+        let startX = 0;
+        let startY = 0;
+        let longPressed = false;
+        let pressTimer = null;
+
+        bubble.addEventListener("pointerdown", event => {
+          if (event.pointerType === "mouse" && event.button !== 0) return;
+          startX = event.clientX;
+          startY = event.clientY;
+          longPressed = false;
+          clearTimeout(pressTimer);
+          pressTimer = setTimeout(() => {
+            longPressed = true;
+            openGroupChatActions(row, msg, bubble);
+          }, 480);
+        });
+
+        bubble.addEventListener("pointermove", event => {
+          if (!pressTimer) return;
+          const dx = event.clientX - startX;
+          const dy = event.clientY - startY;
+          if (Math.abs(dx) > 12 || Math.abs(dy) > 12) {
+            clearTimeout(pressTimer);
+            pressTimer = null;
+          }
+        });
+
+        const endPress = event => {
+          clearTimeout(pressTimer);
+          pressTimer = null;
+          if (event && startX - event.clientX > 55 && Math.abs(startY - event.clientY) < 65) {
+            setGroupChatReply(msg);
+          }
+        };
+
+        bubble.addEventListener("pointerup", endPress);
+        bubble.addEventListener("pointercancel", () => {
+          clearTimeout(pressTimer);
+          pressTimer = null;
+        });
+        bubble.addEventListener("contextmenu", event => event.preventDefault());
+        bubble.addEventListener("click", event => {
+          if (longPressed) {
+            event.preventDefault();
+            event.stopPropagation();
+            longPressed = false;
+          }
+        });
+
+        row.appendChild(bubble);
+        host.appendChild(row);
       });
-      host.scrollTop = host.scrollHeight;
+
+      if (wasNearBottom) host.scrollTop = host.scrollHeight;
     }
 
     async function toggleGroupChatReaction(messageId, emoji) {
@@ -3214,9 +3354,19 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const reactionRef = doc(db,"groupMessages",messageId,"reactions",currentUser.uid);
       try {
         const existing = await getDoc(reactionRef);
-        if (existing.exists() && existing.data().emoji === emoji) await deleteDoc(reactionRef);
-        else await setDoc(reactionRef,{uid:currentUser.uid,emoji,createdAt:serverTimestamp()});
-      } catch(e) { console.error(e); showToast("Reaction could not be saved."); }
+        if (existing.exists() && existing.data().emoji === emoji) {
+          await deleteDoc(reactionRef);
+        } else {
+          await setDoc(reactionRef,{
+            uid:currentUser.uid,
+            emoji:emoji,
+            createdAt:serverTimestamp()
+          });
+        }
+      } catch(e) {
+        console.error(e);
+        showToast("Reaction could not be saved.");
+      }
     }
 
     document.getElementById("groupChatForm")?.addEventListener("submit", async event => {
@@ -3225,9 +3375,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const input = document.getElementById("groupChatInput");
       const message = String(input?.value || "").trim();
       if (!message || message.length > 500) return;
+
       groupChatBusy = true;
       const btn = document.getElementById("groupChatSendBtn");
       if (btn) btn.disabled = true;
+
       try {
         await addDoc(collection(db,"groupMessages"),{
           uid:currentUser.uid,
@@ -3250,7 +3402,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     });
 
     async function runGroupChatCleanup() {
-      // Set this URL after deploying the separate Apps Script project.
       const endpoint = "https://script.google.com/macros/s/AKfycbxslOjpfNCTN0TQ7VOLnJKJCKxzeW7uwFWlHBK4pfTRafqdDXtSYoaMjI1DoxJsLPJW/exec";
       if (!endpoint || !currentUser || currentUser.uid !== ADMIN_UID) return;
       const last = Number(sessionStorage.getItem("groupChatCleanupAt") || 0);
@@ -3258,9 +3409,18 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       sessionStorage.setItem("groupChatCleanupAt",String(Date.now()));
       try {
         const token = await currentUser.getIdToken();
-        await fetch(endpoint,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},
-          body:JSON.stringify({action:"cleanupGroupMessages",idToken:token})});
-      } catch(e) { console.warn("Group chat cleanup request failed:",e); }
+        const response = await fetch(endpoint,{
+          method:"POST",
+          headers:{"Content-Type":"text/plain;charset=utf-8"},
+          body:JSON.stringify({action:"cleanupGroupMessages",idToken:token})
+        });
+        const result = await response.json();
+        if (!response.ok || !result || result.success !== true) {
+          console.warn("Group chat cleanup returned:", result || response.status);
+        }
+      } catch(e) {
+        console.warn("Group chat cleanup request failed:",e);
+      }
     }
     window.startGroupChat = startGroupChat;
 

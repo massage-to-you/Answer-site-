@@ -1047,9 +1047,21 @@ function renderGroupDeletedMessages(){
    </div>
    <div class="answer-text">${esc(m.message||"")}</div>
    ${m.replyToText?`<div class="small" style="margin-top:7px;">Reply to ${esc(m.replyToLoginId||"User")}: ${esc(m.replyToText)}</div>`:""}
-   <div class="user-profile-answer-meta"><span>Sent: ${esc(bdDate(m.createdAt))}</span><span>Message ID: ${esc(m.originalMessageId||m.id)}</span></div>
+   <div class="user-profile-answer-meta" style="align-items:center;gap:10px;flex-wrap:wrap"><span>Sent: ${esc(bdDate(m.createdAt))}</span><span>Message ID: ${esc(m.originalMessageId||m.id)}</span><button type="button" class="btn danger" data-delete-chat-history="${esc(m.id)}">Delete Permanently</button></div>
   </article>
  `).join("");
+ host.querySelectorAll("[data-delete-chat-history]").forEach(button=>button.addEventListener("click",()=>deleteUserDeletedGroupMessage(button.dataset.deleteChatHistory)));
+}
+async function deleteUserDeletedGroupMessage(id){
+ if(!id)return;
+ if(!await websiteConfirm("Permanently remove this deleted chat record from Firebase? This cannot be undone.","Delete Chat History Permanently"))return;
+ try{
+  await deleteDoc(doc(db,"groupDeletedMessages",id));
+  toast("Deleted chat history permanently removed.");
+ }catch(e){
+  console.error(e);
+  toast("Could not delete history: "+(e.code||e.message));
+ }
 }
 function renderGroupEditedMessages(){
  const host=$("groupEditedMessages");

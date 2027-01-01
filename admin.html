@@ -1613,6 +1613,24 @@ $("saveProfileBtn").addEventListener("click",async()=>{
      meta:{oldBalance,newBalance:syncedBal}
     });
    }
+   const oldDepositBalance=Math.max(0,Number(currentUser.depositBalance||0));
+   const newDepositBalance=Math.max(0,Number(depositVal||0));
+   if(Math.abs(oldDepositBalance-newDepositBalance)>0.001){
+    await sendAuto48hNotification({
+     title:"Deposit Balance Updated",
+     message:"Your Deposit Balance has been updated by Admin. New Deposit Balance: "+fmtMoney(newDepositBalance)+" BDT.",
+     targetUid:targetNotificationUid,eventType:"admin_deposit_balance_updated",category:"admin_action",
+     meta:{oldDepositBalance,newDepositBalance}
+    });
+   }
+   if(String(currentUser.validUntil||"")!==String(validUntil||"")){
+    await sendAuto48hNotification({
+     title:"Account Validity Updated",
+     message:"Admin updated your account validity. New valid-until date: "+String(validUntil||"Not set")+".",
+     targetUid:targetNotificationUid,eventType:"admin_validity_updated",category:"admin_action",
+     meta:{validUntil:String(validUntil||"")}
+    });
+   }
    const oldSuccess=Math.max(0,Number(currentUser.successfulAnswers||0));
    const oldFail=Math.max(0,Number(currentUser.unsuccessfulAnswers||0));
    if(oldSuccess!==success || oldFail!==fail){

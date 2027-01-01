@@ -967,6 +967,47 @@ match /users/{userId} {
       allow delete: if isAdmin();
     }
 
+    // PUBLIC GROUP CHAT
+    match /groupMessages/{messageId} {
+      allow read: if isRegularUser();
+      allow create: if isRegularUser() &&
+        request.resource.data.keys().hasOnly([
+          "uid", "loginId", "message", "createdAt",
+          "replyToId", "replyToLoginId", "replyToText"
+        ]) &&
+        request.resource.data.keys().hasAll([
+          "uid", "loginId", "message", "createdAt",
+          "replyToId", "replyToLoginId", "replyToText"
+        ]) &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.loginId is string &&
+        request.resource.data.loginId.size() >= 1 &&
+        request.resource.data.loginId.size() <= 40 &&
+        request.resource.data.message is string &&
+        request.resource.data.message.size() > 0 &&
+        request.resource.data.message.size() <= 500 &&
+        request.resource.data.createdAt is timestamp &&
+        request.resource.data.replyToId is string &&
+        request.resource.data.replyToLoginId is string &&
+        request.resource.data.replyToText is string &&
+        request.resource.data.replyToText.size() <= 180;
+      allow update: if false;
+      allow delete: if isAdmin() ||
+        (isRegularUser() && resource.data.uid == request.auth.uid);
+
+      match /reactions/{uid} {
+        allow read: if isRegularUser();
+        allow create, update: if isRegularUser() &&
+          request.auth.uid == uid &&
+          request.resource.data.keys().hasOnly(["uid", "emoji", "createdAt"]) &&
+          request.resource.data.keys().hasAll(["uid", "emoji", "createdAt"]) &&
+          request.resource.data.uid == uid &&
+          request.resource.data.emoji in ["👍", "❤️", "😂", "😮", "👏"] &&
+          request.resource.data.createdAt is timestamp;
+        allow delete: if isRegularUser() && request.auth.uid == uid;
+      }
+    }
+
     // ADMIN-ONLY KYC NOTES
     match /userKycNotes/{noteId} {
       allow read, write: if isAdmin();

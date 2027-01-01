@@ -3258,7 +3258,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         .gc-popup-reactions button { flex:1; border:0; border-radius:10px; background:#172943; padding:9px 2px; font-size:21px; }
         .gc-popup-actions { display:flex; gap:8px; margin-top:12px; }
         .gc-popup-actions button { flex:1; min-height:40px; border:1px solid #35506e; border-radius:10px; background:#172943; color:#eaf4ff; font-weight:700; }
-        .gc-popup-actions .gc-delete { color:#fecaca; border-color:#7f303d; background:#3b1721; }
+        .gc-popup-actions .gc-primary { background:#2563eb; color:#fff; border-color:#3b82f6; }
+        .gc-popup-actions .gc-delete { color:#fff; border-color:#dc2626; background:#dc2626; }
         #view-group-chat .gc-no-select, #view-group-chat .gc-no-select * { -webkit-user-select:none !important; user-select:none !important; -webkit-touch-callout:none !important; }
         #view-group-chat #groupChatInput { user-select:text !important; -webkit-user-select:text !important; }
       `;
@@ -3389,6 +3390,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       });
       const reply = document.createElement("button");
       reply.type = "button";
+      reply.className = "gc-primary";
       reply.textContent = "Reply";
       reply.addEventListener("click", () => {
         closeGroupChatActions();
@@ -3398,6 +3400,15 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       });
       actions.appendChild(reply);
       if (msg.uid === currentUser?.uid) {
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.className = "gc-primary";
+        edit.textContent = "Edit";
+        edit.addEventListener("click", () => {
+          closeGroupChatActions();
+          setGroupChatEdit(msg);
+        });
+        actions.appendChild(edit);
         const del = document.createElement("button");
         del.type = "button";
         del.className = "gc-delete";
@@ -3431,14 +3442,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           }
         });
         actions.appendChild(del);
-        const edit = document.createElement("button");
-        edit.type = "button";
-        edit.textContent = "Edit";
-        edit.addEventListener("click", () => {
-          closeGroupChatActions();
-          setGroupChatEdit(msg);
-        });
-        actions.appendChild(edit);
       }
       overlay.classList.add("active");
     }

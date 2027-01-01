@@ -3375,7 +3375,26 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           closeGroupChatActions();
           if (!confirm("Delete your message?")) return;
           try {
-            await deleteDoc(doc(db,"groupMessages",msg.id));
+            const batch = writeBatch(db);
+            const originalRef = doc(db,"groupMessages",msg.id);
+            const archiveRef = doc(db,"groupDeletedMessages",msg.id);
+            batch.set(archiveRef,{
+              originalMessageId:msg.id,
+              uid:msg.uid,
+              loginId:String(msg.loginId || "User").slice(0,40),
+              senderName:String(msg.senderName || msg.loginId || "User").slice(0,60),
+              senderPhotoUrl:String(msg.senderPhotoUrl || "").slice(0,2048),
+              message:String(msg.message || "").slice(0,500),
+              createdAt:msg.createdAt || null,
+              replyToId:String(msg.replyToId || ""),
+              replyToLoginId:String(msg.replyToLoginId || ""),
+              replyToText:String(msg.replyToText || "").slice(0,180),
+              deletedAt:serverTimestamp(),
+              deletedBy:currentUser.uid,
+              deleteReason:"user_deleted"
+            });
+            batch.delete(originalRef);
+            await batch.commit();
           } catch(e) {
             console.error(e);
             showToast("Could not delete message.");

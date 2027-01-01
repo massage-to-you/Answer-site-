@@ -221,6 +221,7 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
    <div class="nav-label">MAIN MENU</div>
    <button class="nav-btn active" data-section="overview"><i class="fa-solid fa-chart-pie"></i>Dashboard</button>
    <button class="nav-btn" data-section="users"><i class="fa-solid fa-users"></i>Users</button>
+   <button class="nav-btn" data-section="groupchat"><i class="fa-solid fa-comments"></i>Group Chat</button>
    <button class="nav-btn" data-section="groupdeleted"><i class="fa-solid fa-clock-rotate-left"></i>Chat Message History</button>
    <button class="nav-btn" data-section="workhistory"><i class="fa-solid fa-chart-column"></i>User Work History</button>
    <button class="nav-btn" data-section="loginhistory"><i class="fa-solid fa-clock"></i>Login History (48h)</button>
@@ -279,6 +280,10 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
     </div>
    </section>
 
+   <section id="section-groupchat" class="section">
+    <div class="page-head"><div><h1>Group Chat</h1><p>View recent user messages and permanently delete any message.</p></div><button class="btn secondary" id="refreshAdminGroupChat">Refresh</button></div>
+    <div class="panel"><div class="panel-head"><h3>Recent Messages <span class="tag info" id="adminGroupChatCount">0 MESSAGES</span></h3></div><div class="toolbar"><input class="search" id="adminGroupChatSearch" placeholder="Search message, Login ID or user name"></div><div id="adminGroupChatMessages"><div class="empty">Loading group chat messages...</div></div></div>
+   </section>
    <section id="section-groupdeleted" class="section">
     <div class="page-head"><div><h1>Chat Message History</h1><p>Deleted messages and every previous version of edited messages are preserved for Admin review.</p></div></div>
     <div class="panel">
@@ -858,7 +863,7 @@ try{
  setLoginMsg("Firebase init failed: " + (initErr?.code || initErr?.message || String(initErr)), true);
 }
 
-const {collection,getDocs,getDoc,doc,setDoc,updateDoc,deleteDoc,addDoc,increment,onSnapshot,writeBatch,runTransaction,Timestamp} = firestoreMod || {};
+const {collection,getDocs,getDoc,doc,setDoc,updateDoc,deleteDoc,addDoc,increment,onSnapshot,writeBatch,runTransaction,Timestamp,query,orderBy,limit} = firestoreMod || {};
 const {signInWithEmailAndPassword,onAuthStateChanged,signOut,getAuth,createUserWithEmailAndPassword,deleteUser} = authMod || {};
 
 let users=[],jobs=[],renewRequests=[],dwRequests=[],supportTickets=[],activity=[],fields=[],archivedJobs=[],notificationsList=[],loginHistory=[],demoLoginHistory=[],kycNotesList=[];
@@ -977,6 +982,22 @@ function showLogin(msg=""){
 }
 let renewWatchStarted=false,notifWatchStarted=false,dwWatchStarted=false,ticketWatchStarted=false,kycWatchStarted=false;
 let groupDeletedWatchStarted=false,groupDeletedMessagesList=[],groupEditedMessagesList=[];
+let adminGroupChatWatchStarted=false,adminGroupChatMessagesList=[];
+function startAdminGroupChatWatch(){if(adminGroupChatWatchStarted)return;adminGroupChatWatchStarted=true;
+ const liveQuery=query(collection(db,"groupMessages"),orderBy("createdAt","desc"),limit(100));
+ onSnapshot(liveQuery,snap=>{adminGroupChatMessagesList=snap.docs.map(d=>({id:d.id,...d.data()}));renderAdminGroupChatMessages();},err=>{const h=$("adminGroupChatMessages");if(h)h.textContent="Could not load group chat: "+(err.code||err.message);});}
+function renderAdminGroupChatMessages(){const host=$("adminGroupChatMessages");if(!host)return;const term=String($("adminGroupChatSearch")?.value||"").trim().toLowerCase();
+ const rows=adminGroupChatMessagesList.filter(m=>[m.loginId,m.senderName,m.message,m.uid].some(v=>String(v||"").toLowerCase().includes(term)));$("adminGroupChatCount").textContent=rows.length+" MESSAGES";host.replaceChildren();
+ if(!rows.length){host.textContent="No matching group chat messages.";return;}
+ rows.forEach(m=>{const card=document.createElement("article");card.className="user-profile-answer";const head=document.createElement("div");head.className="user-profile-answer-head";
+ const info=document.createElement("div");const name=document.createElement("h4");name.textContent=m.senderName||m.loginId||"User";const meta=document.createElement("div");meta.className="user-profile-answer-meta";meta.textContent="Login ID: "+(m.loginId||"—")+" | UID: "+(m.uid||"—");info.append(name,meta);
+ const date=document.createElement("div");date.className="small";date.textContent=bdDate(m.createdAt);head.append(info,date);card.append(head);
+ if(m.replyToText){const rp=document.createElement("div");rp.className="small";rp.textContent="Reply to "+(m.replyToLoginId||"User")+": "+m.replyToText;card.append(rp);}
+ const body=document.createElement("div");body.className="answer-text";body.textContent=m.message||"";card.append(body);const foot=document.createElement("div");foot.className="user-profile-answer-meta";
+ const id=document.createElement("span");id.textContent="Message ID: "+m.id;const del=document.createElement("button");del.type="button";del.className="btn";del.textContent="Delete Permanently";del.style.cssText="background:#ef4444;color:white;border-color:#ef4444";del.addEventListener("click",()=>deleteAdminGroupMessage(m.id));foot.append(id,del);card.append(foot);host.append(card);});}
+async function deleteAdminGroupMessage(id){if(!id)return;if(!await websiteConfirm("This permanently deletes the chat message and all its reactions from Firebase. This cannot be undone.","Permanently Delete Chat"))return;
+ try{const rs=await getDocs(collection(db,"groupMessages",id,"reactions"));const b=writeBatch(db);rs.forEach(r=>b.delete(r.ref));b.delete(doc(db,"groupMessages",id));await b.commit();toast("Chat message permanently deleted.");}catch(e){console.error(e);toast("Could not delete: "+(e.code||e.message));}}
+$("adminGroupChatSearch")?.addEventListener("input",renderAdminGroupChatMessages);$("refreshAdminGroupChat")?.addEventListener("click",renderAdminGroupChatMessages);
 
 function startGroupDeletedMessagesWatch(){
  if(groupDeletedWatchStarted)return;
@@ -1067,6 +1088,7 @@ function showDashboard(){
  $("dashboardView").classList.remove("hidden");
  setLoginMsg("",false);
  startGroupDeletedMessagesWatch();
+ startAdminGroupChatWatch();
  refreshAll();
  startTopUsersRealtime();
  loadNotificationTemplates();

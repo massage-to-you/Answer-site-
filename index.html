@@ -2832,19 +2832,19 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           <button type="button" class="back-home-btn" onclick="goToOurHomePage()"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>Back</span></button>
           <h3>Group Chat</h3>
         </div>
-        <p class="form-help" style="margin:4px 0 14px;">Everyone can chat here. Text messages only. Latest 50 messages are shown.</p>
-        <div id="groupChatReplyBar" class="notif-card-item" style="display:none;border-color:var(--neon-blue);">
-          <div class="notif-card-top"><strong style="color:var(--neon-blue)">Replying to <span id="groupChatReplyName"></span></strong><button type="button" class="back-home-btn" onclick="cancelGroupChatReply()">Cancel</button></div>
-          <div id="groupChatReplyText" class="form-help"></div>
+        <div class="group-chat-content">
+          <div id="groupChatReplyBar" class="notif-card-item" style="display:none;border-color:var(--neon-blue);">
+            <div class="notif-card-top"><strong style="color:var(--neon-blue)">Replying to <span id="groupChatReplyName"></span></strong><button type="button" class="back-home-btn" onclick="cancelGroupChatReply()">Cancel</button></div>
+            <div id="groupChatReplyText" class="form-help"></div>
+          </div>
+          <div id="groupChatMessages" aria-live="polite" style="display:flex;flex-direction:column;gap:8px;min-height:0;overflow-y:auto;padding:12px;border:0;border-radius:0;background:transparent;">
+            <div class="form-help">Loading messages...</div>
+          </div>
+          <form id="groupChatForm" style="display:flex;gap:8px;align-items:flex-end;margin-top:12px;">
+            <textarea id="groupChatInput" rows="2" maxlength="500" placeholder="Write a message..." required style="flex:1;min-width:0;resize:vertical;background:#080e1d;color:#fff;border:1px solid var(--border-color);border-radius:12px;padding:12px;font:inherit;"></textarea>
+            <button type="submit" id="groupChatSendBtn" class="deposit-renew-btn" style="min-height:44px;background:#2563eb;color:#fff;border-color:#3b82f6;"><i class="fa-solid fa-paper-plane"></i> Send</button>
+          </form>
         </div>
-        <div id="groupChatMessages" aria-live="polite" style="display:flex;flex-direction:column;gap:8px;min-height:0;overflow-y:auto;padding:12px;border:1px solid rgba(56,189,248,.3);border-radius:15px;background:rgba(4,10,24,.48);">
-          <div class="form-help">Loading messages...</div>
-        </div>
-        <form id="groupChatForm" style="display:flex;gap:8px;align-items:flex-end;margin-top:12px;">
-          <textarea id="groupChatInput" rows="2" maxlength="500" placeholder="Write a message..." required style="flex:1;min-width:0;resize:vertical;background:#080e1d;color:#fff;border:1px solid var(--border-color);border-radius:12px;padding:12px;font:inherit;"></textarea>
-          <button type="submit" id="groupChatSendBtn" class="deposit-renew-btn" style="min-height:44px;background:#2563eb;color:#fff;border-color:#3b82f6;"><i class="fa-solid fa-paper-plane"></i> Send</button>
-        </form>
-        <div class="form-help" style="margin-top:7px;">Maximum 500 characters per message.</div>
       </div>
     </section>
 
@@ -3161,35 +3161,39 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           border:0 !important; outline:0 !important; box-shadow:none !important;
         }
         #view-group-chat .panel-card.group-chat-shell {
-          padding:7px !important;
-        }
-        #view-group-chat .panel-card.group-chat-shell {
           height:100% !important; min-height:0 !important; max-height:100% !important;
           display:flex !important; flex-direction:column !important;
           gap:7px !important; padding:0 !important; margin:0 auto !important;
-          border:1px solid rgba(56,189,248,.55) !important;
-          border-radius:16px !important; overflow:hidden !important;
-          background:#080e1d !important; box-sizing:border-box !important;
+          border:0 !important; outline:0 !important; box-shadow:none !important;
+          border-radius:0 !important; overflow:hidden !important;
+          background:transparent !important; box-sizing:border-box !important;
         }
         #view-group-chat .panel-header { flex:0 0 auto !important; margin:0 !important; padding:5px 8px 7px !important; min-height:38px !important; }
         #view-group-chat .panel-header h3 { font-size:15px !important; }
         #view-group-chat .form-help { margin:0 !important; }
         #view-group-chat > .panel-card > p.form-help { display:none !important; }
+        #view-group-chat .group-chat-content {
+          flex:1 1 auto !important; min-height:0 !important; max-height:100% !important;
+          display:flex !important; flex-direction:column !important; gap:7px !important;
+          margin:0 !important; padding:7px !important; box-sizing:border-box !important;
+          border:1px solid rgba(56,189,248,.65) !important; border-radius:16px !important;
+          background:#080e1d !important; overflow:hidden !important;
+        }
         #groupChatMessages {
           flex:1 1 auto !important; min-height:0 !important; max-height:none !important;
           height:auto !important; overflow-y:auto !important; overflow-x:hidden !important;
           -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
-          border:1px solid rgba(56,189,248,.32) !important; border-radius:13px !important;
-          padding:10px !important; margin:0 8px !important;
-          background:rgba(4,10,24,.72) !important;
+          border:0 !important; border-radius:0 !important;
+          padding:10px !important; margin:0 !important;
+          background:rgba(4,10,24,.35) !important;
         }
-        #groupChatReplyBar { flex:0 0 auto !important; margin:0 8px !important; padding:7px 9px !important; }
+        #groupChatReplyBar { flex:0 0 auto !important; margin:0 !important; padding:7px 9px !important; }
         #groupChatReplyBar .notif-card-top { margin:0 !important; }
         #groupChatReplyText { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px !important; }
         #groupChatForm {
           flex:0 0 auto !important; display:flex !important; align-items:stretch !important;
-          gap:7px !important; margin:0 8px 8px !important; padding:0 !important;
-          width:auto !important;
+          gap:7px !important; margin:0 !important; padding:0 !important;
+          width:100% !important; box-sizing:border-box !important;
         }
         #groupChatInput {
           flex:1 1 0 !important; width:0 !important; min-width:0 !important;
@@ -3203,7 +3207,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           background:#2563eb !important; border:1px solid #3b82f6 !important; color:#fff !important;
           border-radius:12px !important; white-space:nowrap;
         }
-        #view-group-chat > .panel-card > .form-help:last-child { display:none !important; }
+        #view-group-chat .group-chat-content > .form-help:last-child { display:none !important; }
         .gc-row { display:flex; width:100%; margin:2px 0; }
         .gc-row.mine { justify-content:flex-end; }
         .gc-row.other { justify-content:flex-start; }

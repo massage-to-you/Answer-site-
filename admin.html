@@ -221,7 +221,7 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
    <div class="nav-label">MAIN MENU</div>
    <button class="nav-btn active" data-section="overview"><i class="fa-solid fa-chart-pie"></i>Dashboard</button>
    <button class="nav-btn" data-section="users"><i class="fa-solid fa-users"></i>Users</button>
-   <button class="nav-btn" data-section="groupdeleted"><i class="fa-solid fa-trash-can-arrow-up"></i>Deleted Chat Messages</button>
+   <button class="nav-btn" data-section="groupdeleted"><i class="fa-solid fa-clock-rotate-left"></i>Chat Message History</button>
    <button class="nav-btn" data-section="workhistory"><i class="fa-solid fa-chart-column"></i>User Work History</button>
    <button class="nav-btn" data-section="loginhistory"><i class="fa-solid fa-clock"></i>Login History (48h)</button>
    <button class="nav-btn" data-section="jobs"><i class="fa-solid fa-list-check"></i>Jobs</button>
@@ -280,11 +280,16 @@ body[data-admin-theme="classic"]{--accent:#e5a93c;--bg:#0b1220;--panel:#111c30;-
    </section>
 
    <section id="section-groupdeleted" class="section">
-    <div class="page-head"><div><h1>Deleted Chat Messages</h1><p>Messages removed by users are preserved here for Admin review.</p></div><span class="tag warn" id="groupDeletedCount">0 DELETED</span></div>
+    <div class="page-head"><div><h1>Chat Message History</h1><p>Deleted messages and every previous version of edited messages are preserved for Admin review.</p></div></div>
     <div class="panel">
-     <div class="panel-head"><h3><i class="fa-solid fa-box-archive"></i> User-deleted Group Chat Messages</h3><button class="btn secondary" id="refreshGroupDeleted">Refresh</button></div>
-     <div class="toolbar"><input class="search" id="groupDeletedSearch" placeholder="Search message, Login ID or user name"></div>
+     <div class="panel-head"><h3><i class="fa-solid fa-box-archive"></i> User-deleted Group Chat Messages <span class="tag warn" id="groupDeletedCount">0 DELETED</span></h3><button class="btn secondary" id="refreshGroupDeleted">Refresh</button></div>
+     <div class="toolbar"><input class="search" id="groupDeletedSearch" placeholder="Search deleted message, Login ID or user name"></div>
      <div id="groupDeletedMessages"><div class="empty">Loading deleted messages...</div></div>
+    </div>
+    <div class="panel" style="margin-top:13px">
+     <div class="panel-head"><h3><i class="fa-solid fa-pen-to-square"></i> Edited Chat Messages <span class="tag info" id="groupEditedCount">0 EDITS</span></h3><button class="btn secondary" id="refreshGroupEdited">Refresh</button></div>
+     <div class="toolbar"><input class="search" id="groupEditedSearch" placeholder="Search old/new message, Login ID or user name"></div>
+     <div id="groupEditedMessages"><div class="empty">Loading edit history...</div></div>
     </div>
    </section>
 
@@ -971,7 +976,7 @@ function showLogin(msg=""){
  if(msg)setLoginMsg(msg,true);
 }
 let renewWatchStarted=false,notifWatchStarted=false,dwWatchStarted=false,ticketWatchStarted=false,kycWatchStarted=false;
-let groupDeletedWatchStarted=false,groupDeletedMessagesList=[];
+let groupDeletedWatchStarted=false,groupDeletedMessagesList=[],groupEditedMessagesList=[];
 
 function startGroupDeletedMessagesWatch(){
  if(groupDeletedWatchStarted)return;
@@ -986,6 +991,17 @@ function startGroupDeletedMessagesWatch(){
  },err=>{
   const host=$("groupDeletedMessages");
   if(host)host.innerHTML='<div class="empty">Could not load deleted messages: '+esc(err.code||err.message)+'</div>';
+ });
+ onSnapshot(collection(db,"groupEditedMessages"),snap=>{
+  groupEditedMessagesList=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>{
+   const am=a.editedAt?.toMillis?a.editedAt.toMillis():Date.parse(a.editedAt||0)||0;
+   const bm=b.editedAt?.toMillis?b.editedAt.toMillis():Date.parse(b.editedAt||0)||0;
+   return bm-am;
+  });
+  renderGroupEditedMessages();
+ },err=>{
+  const host=$("groupEditedMessages");
+  if(host)host.innerHTML='<div class="empty">Could not load edit history: '+esc(err.code||err.message)+'</div>';
  });
 }
 function renderGroupDeletedMessages(){
@@ -1014,8 +1030,38 @@ function renderGroupDeletedMessages(){
   </article>
  `).join("");
 }
+function renderGroupEditedMessages(){
+ const host=$("groupEditedMessages");
+ if(!host)return;
+ const q=String($("groupEditedSearch")?.value||"").trim().toLowerCase();
+ const rows=groupEditedMessagesList.filter(m=>
+  [m.loginId,m.senderName,m.previousMessage,m.newMessage,m.uid].some(v=>String(v||"").toLowerCase().includes(q))
+ );
+ $("groupEditedCount").textContent=rows.length+" EDITS";
+ if(!rows.length){
+  host.innerHTML='<div class="empty">'+(q?'No matching edit history.':'No edited messages yet.')+'</div>';
+  return;
+ }
+ host.innerHTML=rows.map(m=>`
+  <article class="user-profile-answer">
+   <div class="user-profile-answer-head">
+    <div><h4>${esc(m.senderName||m.loginId||"User")} <span class="tag info">MESSAGE EDITED</span></h4>
+     <div class="user-profile-answer-meta"><span>Login ID: ${esc(m.loginId||"—")}</span><span>UID: ${esc(m.uid||"—")}</span></div>
+    </div>
+    <div class="small">Edited: ${esc(bdDate(m.editedAt))}</div>
+   </div>
+   <div class="small" style="margin:8px 0 4px;font-weight:700;">Previous message</div>
+   <div class="answer-text">${esc(m.previousMessage||"")}</div>
+   <div class="small" style="margin:10px 0 4px;font-weight:700;">Updated message</div>
+   <div class="answer-text">${esc(m.newMessage||"")}</div>
+   <div class="user-profile-answer-meta"><span>Message ID: ${esc(m.originalMessageId||"—")}</span><span>Edit record: ${esc(m.id)}</span></div>
+  </article>
+ `).join("");
+}
 $("groupDeletedSearch")?.addEventListener("input",renderGroupDeletedMessages);
 $("refreshGroupDeleted")?.addEventListener("click",renderGroupDeletedMessages);
+$("groupEditedSearch")?.addEventListener("input",renderGroupEditedMessages);
+$("refreshGroupEdited")?.addEventListener("click",renderGroupEditedMessages);
 function showDashboard(){
  $("loginView").classList.add("hidden");
  $("dashboardView").classList.remove("hidden");

@@ -6118,6 +6118,11 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
                 lastArchivedJobId: docId,
                 updatedAt: new Date().toISOString()
               });
+            } catch (countError) {
+              if (countError?.code !== "permission-denied") throw countError;
+              console.info("This failure ID was already counted or its owner profile is unavailable.");
+            }
+            try {
               await create48hNotification({
                 title: "Answer Marked Unsuccessful",
                 message: "Your answer for Job ID " + displayJobId + " was marked unsuccessful after receiving three dislikes.",
@@ -6126,9 +6131,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
                 category: "user_action",
                 meta: { jobId: displayJobId, dislikeCount: nextDislikes }
               });
-            } catch (countError) {
-              if (countError?.code !== "permission-denied") throw countError;
-              console.info("This failure ID was already counted or its owner profile is unavailable.");
+            } catch (notificationError) {
+              console.warn("Auto-archived answer notification could not be saved:", notificationError);
             }
           }
         } else {

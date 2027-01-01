@@ -1015,6 +1015,36 @@ match /users/{userId} {
       }
     }
 
+    // USER-DELETED GROUP CHAT MESSAGES: visible only to Admin.
+    // A user may archive only their own existing message before deleting it.
+    match /groupDeletedMessages/{messageId} {
+      allow read: if isAdmin();
+      allow create: if isRegularUser() &&
+        request.resource.data.keys().hasOnly([
+          "originalMessageId", "uid", "loginId", "senderName",
+          "senderPhotoUrl", "message", "createdAt",
+          "replyToId", "replyToLoginId", "replyToText",
+          "deletedAt", "deletedBy", "deleteReason"
+        ]) &&
+        request.resource.data.keys().hasAll([
+          "originalMessageId", "uid", "loginId", "message",
+          "createdAt", "replyToId", "replyToLoginId",
+          "replyToText", "deletedAt", "deletedBy", "deleteReason"
+        ]) &&
+        request.resource.data.originalMessageId == messageId &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.deletedBy == request.auth.uid &&
+        request.resource.data.deleteReason == "user_deleted" &&
+        request.resource.data.deletedAt is timestamp &&
+        request.resource.data.message is string &&
+        request.resource.data.message.size() > 0 &&
+        request.resource.data.message.size() <= 500 &&
+        exists(/databases/$(database)/documents/groupMessages/$(messageId)) &&
+        get(/databases/$(database)/documents/groupMessages/$(messageId)).data.uid == request.auth.uid;
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
     // ADMIN-ONLY KYC NOTES
     match /userKycNotes/{noteId} {
       allow read, write: if isAdmin();

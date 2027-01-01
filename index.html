@@ -3121,6 +3121,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
     // PUBLIC GROUP CHAT
     let groupChatUnsubscribe = null;
+    const groupChatReactionUnsubs = new Map();
     let groupChatReplyTarget = null;
     let groupChatBusy = false;
     let groupChatPressTimer = null;
@@ -3245,6 +3246,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           background:rgba(0,0,0,.68); backdrop-filter:blur(5px);
         }
         #gcActionOverlay.active { display:flex; }
+        #gcActionOverlay, #gcActionOverlay * { user-select:none !important; -webkit-user-select:none !important; -webkit-touch-callout:none !important; }
         #gcActionPopup {
           width:min(340px,100%); border:1px solid rgba(56,189,248,.55);
           border-radius:18px; padding:14px; background:#0b1426;
@@ -3338,6 +3340,8 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const reactions = document.getElementById("gcPopupReactions");
       const actions = document.getElementById("gcPopupActions");
       if (!overlay || !reactions || !actions) return;
+      overlay.onselectstart = event => event.preventDefault();
+      overlay.oncopy = event => event.preventDefault();
       title.textContent = "Message from " + (msg.loginId || "User");
       reactions.replaceChildren();
       actions.replaceChildren();
@@ -3386,6 +3390,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       const host = document.getElementById("groupChatMessages");
       if (!host) return;
       const wasNearBottom = host.scrollHeight - host.scrollTop - host.clientHeight < 90;
+      const activeReactionMessageIds = new Set(messages.map(msg => msg.id));
       host.replaceChildren();
       if (!messages.length) {
         const empty = document.createElement("div");
@@ -3399,6 +3404,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         const mine = msg.uid === currentUser?.uid;
         const row = document.createElement("div");
         row.className = "gc-row " + (mine ? "mine" : "other");
+        row.dataset.messageId = msg.id;
 
         const avatar = document.createElement("div");
         avatar.className = "gc-avatar";
@@ -3506,6 +3512,31 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         });
 
         messageWrap.appendChild(bubble);
+        const reactionCounts = document.createElement("div");
+        reactionCounts.className = "gc-reactions-counts";
+        reactionCounts.style.cssText = "display:flex;flex-wrap:wrap;gap:5px;margin-top:5px;min-height:0;";
+        messageWrap.appendChild(reactionCounts);
+        if (!groupChatReactionUnsubs.has(msg.id)) {
+          const reactionQuery = collection(db,"groupMessages",msg.id,"reactions");
+          const unsubscribe = onSnapshot(reactionQuery, reactionSnapshot => {
+            const counts = {};
+            reactionSnapshot.forEach(reactionDoc => {
+              const emoji = reactionDoc.data()?.emoji;
+              if (GROUP_CHAT_REACTIONS.includes(emoji)) counts[emoji] = (counts[emoji] || 0) + 1;
+            });
+            const targetRow = Array.from(host.querySelectorAll(".gc-row")).find(item => item.dataset.messageId === msg.id);
+            const target = targetRow?.querySelector(".gc-reactions-counts");
+            if (!target) return;
+            target.replaceChildren();
+            Object.entries(counts).forEach(([emoji,count]) => {
+              const chip = document.createElement("span");
+              chip.textContent = emoji + " " + count;
+              chip.style.cssText = "padding:2px 7px;border:1px solid rgba(56,189,248,.28);border-radius:12px;background:rgba(15,35,60,.8);font-size:11px;color:#e2e8f0;";
+              target.appendChild(chip);
+            });
+          }, error => console.warn("Group chat reaction listener failed:",error));
+          groupChatReactionUnsubs.set(msg.id,unsubscribe);
+        }
         if (mine) {
           row.appendChild(messageWrap);
         } else {
@@ -3514,6 +3545,12 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
         host.appendChild(row);
       });
 
+      for (const [messageId,unsubscribe] of groupChatReactionUnsubs) {
+        if (!activeReactionMessageIds.has(messageId)) {
+          unsubscribe();
+          groupChatReactionUnsubs.delete(messageId);
+        }
+      }
       if (wasNearBottom) host.scrollTop = host.scrollHeight;
     }
 

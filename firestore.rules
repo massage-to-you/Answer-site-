@@ -972,8 +972,9 @@ match /users/{userId} {
       allow read: if isRegularUser();
       allow create: if isRegularUser() &&
         request.resource.data.keys().hasOnly([
-          "uid", "loginId", "message", "createdAt",
-          "replyToId", "replyToLoginId", "replyToText"
+          "uid", "loginId", "senderName", "senderPhotoUrl",
+          "message", "createdAt", "replyToId",
+          "replyToLoginId", "replyToText"
         ]) &&
         request.resource.data.keys().hasAll([
           "uid", "loginId", "message", "createdAt",
@@ -990,7 +991,13 @@ match /users/{userId} {
         request.resource.data.replyToId is string &&
         request.resource.data.replyToLoginId is string &&
         request.resource.data.replyToText is string &&
-        request.resource.data.replyToText.size() <= 180;
+        request.resource.data.replyToText.size() <= 180 &&
+        (!("senderName" in request.resource.data) ||
+          (request.resource.data.senderName is string &&
+           request.resource.data.senderName.size() <= 60)) &&
+        (!("senderPhotoUrl" in request.resource.data) ||
+          (request.resource.data.senderPhotoUrl is string &&
+           request.resource.data.senderPhotoUrl.size() <= 2048));
       allow update: if false;
       allow delete: if isAdmin() ||
         (isRegularUser() && resource.data.uid == request.auth.uid);

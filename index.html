@@ -2833,10 +2833,6 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
           <h3>Group Chat</h3>
         </div>
         <div class="group-chat-content">
-          <div id="groupChatReplyBar" class="notif-card-item" style="display:none;border-color:var(--neon-blue);">
-            <div class="notif-card-top"><strong style="color:var(--neon-blue)">Replying to <span id="groupChatReplyName"></span></strong><button type="button" class="back-home-btn" onclick="cancelGroupChatReply()">Cancel</button></div>
-            <div id="groupChatReplyText" class="form-help"></div>
-          </div>
           <div id="groupChatMessages" aria-live="polite" style="display:flex;flex-direction:column;gap:8px;min-height:0;overflow-y:auto;padding:12px;border:0;border-radius:0;background:transparent;">
             <div class="form-help">Loading messages...</div>
           </div>
@@ -3120,6 +3116,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     // PUBLIC GROUP CHAT
     let groupChatUnsubscribe = null;
     let groupChatReplyTarget = null;
+    let groupChatReplyDraftPrefix = "";
     let groupChatBusy = false;
     let groupChatPressTimer = null;
     let groupChatPressTriggered = false;
@@ -3273,24 +3270,21 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
     function cancelGroupChatReply() {
       groupChatReplyTarget = null;
-      const bar = document.getElementById("groupChatReplyBar");
-      if (bar) bar.style.display = "none";
+      groupChatReplyDraftPrefix = "";
     }
-    window.cancelGroupChatReply = cancelGroupChatReply;
 
     function setGroupChatReply(msg) {
       groupChatReplyTarget = {
         id:msg.id,
-        loginId:msg.loginId || "User",
+        loginId:msg.senderName || msg.loginId || "User",
         text:String(msg.message || "").slice(0,180)
       };
-      const name = document.getElementById("groupChatReplyName");
-      const text = document.getElementById("groupChatReplyText");
-      const bar = document.getElementById("groupChatReplyBar");
-      if (name) name.textContent = groupChatReplyTarget.loginId;
-      if (text) text.textContent = groupChatReplyTarget.text;
-      if (bar) bar.style.display = "block";
-      document.getElementById("groupChatInput")?.focus();
+      const input = document.getElementById("groupChatInput");
+      if (!input) return;
+      groupChatReplyDraftPrefix = "↪ " + groupChatReplyTarget.loginId + ": " + groupChatReplyTarget.text + "\n";
+      input.value = groupChatReplyDraftPrefix;
+      input.focus();
+      input.setSelectionRange(input.value.length,input.value.length);
     }
 
     function startGroupChat() {
@@ -3532,7 +3526,10 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       event.preventDefault();
       if (!currentUser || groupChatBusy) return;
       const input = document.getElementById("groupChatInput");
-      const message = String(input?.value || "").trim();
+      const draft = String(input?.value || "");
+      const message = (groupChatReplyDraftPrefix && draft.startsWith(groupChatReplyDraftPrefix)
+        ? draft.slice(groupChatReplyDraftPrefix.length)
+        : draft).trim();
       if (!message || message.length > 500) return;
 
       groupChatBusy = true;

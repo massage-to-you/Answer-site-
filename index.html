@@ -3251,7 +3251,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
 
     async function runGroupChatCleanup() {
       // Set this URL after deploying the separate Apps Script project.
-      const endpoint = window.GROUP_CHAT_CLEANUP_URL || "";
+      const endpoint = "https://script.google.com/macros/s/AKfycbxslOjpfNCTN0TQ7VOLnJKJCKxzeW7uwFWlHBK4pfTRafqdDXtSYoaMjI1DoxJsLPJW/exec";
       if (!endpoint || !currentUser) return;
       const last = Number(sessionStorage.getItem("groupChatCleanupAt") || 0);
       if (Date.now() - last < 60000) return;

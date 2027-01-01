@@ -3894,6 +3894,18 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
             console.warn("Deposit server diagnostic (developer detail):", result.diagnostic);
           }
           showDepositStatus("error", messages[code] || "Deposit could not be verified. Please check the payment details or contact Admin.");
+          try {
+            await create48hNotification({
+              title: "Deposit Verification Failed",
+              message: "Your deposit verification could not be completed. Reason: " + (messages[code] || "Please check the payment details or contact Admin."),
+              targetUid: currentUser.uid,
+              eventType: "auto_deposit_failed",
+              category: "user_action",
+              meta: { amount, method, trxId, code }
+            });
+          } catch (notificationError) {
+            console.warn("Deposit failure notification could not be saved:", notificationError);
+          }
           return;
         }
 

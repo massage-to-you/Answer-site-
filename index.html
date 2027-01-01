@@ -5237,6 +5237,29 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
     });
     window.setInterval(enforceHomeSessionExpiry, 30000);
 
+    async function registerAndroidPushToken(user) {
+      if (!user || user.isAnonymous || !window.AnswerNativeBridge ||
+          typeof window.AnswerNativeBridge.getPushToken !== "function") return;
+      for (let attempt = 0; attempt < 8; attempt++) {
+        try {
+          const token = String(window.AnswerNativeBridge.getPushToken() || "").trim();
+          if (token) {
+            await setDoc(doc(db, "deviceTokens", user.uid + "_android"), {
+              uid: user.uid,
+              token,
+              platform: "android",
+              updatedAt: serverTimestamp()
+            });
+            return;
+          }
+        } catch (error) {
+          console.warn("Android push token registration unavailable:", error);
+          return;
+        }
+        await new Promise(resolve => setTimeout(resolve, 900));
+      }
+    }
+
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
         hideSmoothReloadSpinner();
@@ -5246,6 +5269,7 @@ body[data-home-theme='ocean']{--bg-dark:#07131c;--bg-card:#0d2231;--bg-card-hove
       }
 
       currentUser = user;
+      registerAndroidPushToken(user);
       startHomeSessionExpiry(user);
       if (homeSessionExpiryHandled) return;
       isDemoMode = !!user.isAnonymous;
